@@ -231,12 +231,15 @@ const boardUI=(()=>{
   const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(r.o);
   const badge=Object.keys(r.o)[0];
   return '<g class="unitBlock" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
    '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
    (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
-   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+'</g>';
+   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+
+   '<g transform="translate(.55 .55)" aria-hidden="true"><g class="selectionMark">'+
+   '<circle r="9" stroke="white" stroke-width="1.5"/><path d="M-4 0l2.7 2.8L4-3" fill="none" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>';
  }
  function camera(){
   clearHover();
@@ -246,6 +249,7 @@ const boardUI=(()=>{
   const step=scale<1?100:scale<5?10:1;
   board.style.setProperty('--tile',scale*step+'px');
   board.style.setProperty('--major',scale*step*5+'px');
+  board.style.setProperty('--markScale',Math.min(.083,1/scale));
   board.classList.toggle('far',scale<10);
   board.classList.toggle('distant',scale<2);
   $('zoomValue').textContent=Math.round(scale*5)+'%';

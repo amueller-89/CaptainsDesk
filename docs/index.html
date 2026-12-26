@@ -118,7 +118,7 @@ svg.pic{filter:drop-shadow(0 1px .8px #1127351c)}
 h1,h2,h3,p{margin:0}
 header{background:#20282b;color:#fff}
 .bar,main{max-width:1536px;margin:auto;padding-inline:clamp(20px,3.8vw,60px)}
-.bar,.brand,.titlebar,.tools,.heading,h2,.target,.qty,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
+.bar,.brand,.titlebar,.tools,.heading,h2,.target,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
 .bar{height:64px;gap:16px}
 .brand{font-weight:700;font-size:20px;letter-spacing:-.7px;gap:11px}
 .push{flex:1}
@@ -143,7 +143,7 @@ header{background:#20282b;color:#fff}
 .heading{padding:14px 21px;min-height:62px;border-bottom:1px solid var(--line);gap:6px}
 h2{font-size:18px;line-height:1.2;font-weight:700;letter-spacing:-.5px;gap:9px}
 small,.badge{display:inline-flex;font-size:12px;line-height:1.2;border-radius:5px;background:#edf0ee;color:#5e696d;font-weight:700;padding:3px 6px;letter-spacing:0}
-.target{gap:15px;min-height:82px;padding:16px 18px 16px 22px;border-bottom:1px solid var(--line)}
+.target{gap:15px;min-height:82px;padding:10px 18px 10px 22px;border-bottom:1px solid var(--line)}
 .target:last-child{border:0}
 .product{gap:10px;font-weight:700;letter-spacing:-.3px;flex:1;min-width:110px}
 .target .product{font-size:17px}
@@ -154,10 +154,13 @@ small,.badge{display:inline-flex;font-size:12px;line-height:1.2;border-radius:5p
 .seg{padding:3px;gap:2px;background:#eff1ef;border-radius:8px}
 .seg button{font-size:13px;color:#647073;padding:6px 10px;min-height:29px;white-space:nowrap}
 .seg .on{background:white;color:var(--ink);box-shadow:0 1px 3px #283e4920}
-.qty{gap:10px;justify-content:flex-end}
-.stepper{border:1px solid #cdd4d2;border-radius:7px;overflow:hidden;height:37px;box-shadow:0 1px 3px #253c4610}
+.qty{display:grid;grid-template-columns:max-content auto;gap:5px 12px;align-items:center}
+.qty label{min-width:84px;display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--muted);font-size:13px;cursor:text}
+.qty label.held{font-weight:700;color:var(--ink)}
+.qty label.held::before{content:"";width:6px;height:6px;background:var(--orange);border-radius:50%}
+.stepper{border:1px solid #cdd4d2;border-radius:7px;overflow:hidden;height:32px;box-shadow:0 1px 3px #253c4610}
 .stepper button{width:26px;height:100%;border-radius:0;color:#606b70}
-input[type=number]{font-weight:700;appearance:textfield;-moz-appearance:textfield;width:57px;background:#fff;border:0;text-align:center;padding:5px 0}
+input[type=number]{font-weight:700;appearance:textfield;-moz-appearance:textfield;width:90px;background:#fff;border:0;text-align:center;padding:5px 0}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none}
 .stepper:focus-within{border-color:var(--orange);box-shadow:0 0 0 2px #ff8c3930}
 .stepper input:focus{outline:none}
@@ -263,7 +266,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  main,.bar{padding-inline:22px}
  .columns,.work{gap:16px}
  .target{gap:8px;padding-inline:16px}
- .qty{gap:6px}
+ .qty{column-gap:8px}
  .seg button{padding-inline:7px}
  .gridrow{grid-template-columns:minmax(186px,1.22fr) 76px minmax(0,1fr) 15px minmax(0,1fr);gap:7px;padding-inline:15px}
  .part{font-size:13px;padding:5px 6px;gap:4px}
@@ -271,7 +274,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .entry{gap:4px}
  .target .choose{font-size:14px}
  .stepper button{width:23px}
- .stepper input{width:50px}
+ .stepper input[type=number]{width:75px}
 }
 @media(min-width:961px) and (max-width:1080px){
  .columns{grid-template-columns:minmax(0,1fr) 255px}
@@ -306,9 +309,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .target .product{font-size:15px;min-width:0;gap:6px}
  .target .product .pic{width:24px}
  .target .choose{font-size:13px;justify-self:end}
- .target .qty{grid-row:2;grid-column:1/-1;justify-content:space-between}
+ .target .qty{grid-row:2;grid-column:1/-1;grid-template-columns:max-content minmax(0,1fr);column-gap:16px}
+ .qty label{justify-content:flex-start}
+ .qty label:not(.held){padding-left:12px}
  .target>.icon{width:24px}
- .qty .stepper input{width:64px}
+ .qty .stepper input[type=number]{width:0;flex:1}
+ .qty .stepper{height:36px}
  .qty .stepper button{width:29px}
  .heading{padding:12px 14px;min-height:54px}
  h2{font-size:16px;gap:6px}
@@ -342,14 +348,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .help.icon{width:25px}
  .total>.ico{display:none}
  .total{font-size:12px}
- .qty .seg button{font-size:12px}
  .titlebar .planName{font-size:21px}
  .work,.columns{gap:13px}
 }
 @media(max-width:365px){
- .qty .stepper input{width:51px}
  .qty .stepper button{width:22px}
- .qty .seg button{padding-inline:5px}
  .bar .sample .ico,.part .ico{display:none}
  .tools .icon{width:24px}
  .target,.gridrow{padding-inline:10px}
@@ -386,14 +389,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .alternatives[aria-expanded=true] svg{transform:rotate(180deg)}
 .variants{margin:2px 6px 6px 24px;padding:3px;border-left:2px solid #e6a970;background:#fafaf8}
 .variants .option+.option{border-top:1px solid var(--line)}
-.stepper input[type=number]{width:clamp(54px,calc((var(--digits,4) + 1) * 1ch),100px)}
 @media(max-width:720px){
  .addRow .option{padding:9px 5px}
  .alternatives{font-size:12px}
  .variants{margin-left:4px}
- .stepper input[type=number]{max-width:70px}
 }
-@media(max-width:365px){.stepper input[type=number]{max-width:54px}}
 
 /* Factory floor */
 .tabs{display:flex;gap:6px;align-self:stretch;margin-left:12px}
@@ -417,8 +417,15 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .unitBlock>*{pointer-events:none}
 .unitBlock .base{pointer-events:all;stroke-width:1.55;vector-effect:non-scaling-stroke}
 .unitBlock:hover .base{stroke:#223d42;stroke-width:2}
-.unitBlock.selected .base{stroke:#2174bd;stroke-width:2.7;fill:#d7eaff}
+.selectionRim,.selectionMark{display:none}
+.unitBlock.selected{--selection:#0966d4}
+.unitBlock.selected .selectionRim{display:block;fill:none;stroke:white;stroke-width:6px;vector-effect:non-scaling-stroke}
+.unitBlock.selected .base{stroke:var(--selection);stroke-width:3.4px;fill:#c3e1ff}
+.unitBlock.selected .selectionMark{display:block;fill:var(--selection);transform:scale(var(--markScale))}
 .unitBlock.invalid .base{stroke:#c34330;fill:#ffded5}
+.unitBlock.invalid .selectionMark{display:none}
+#board.distant .selected:not(.invalid) .base{stroke-width:1.5px;fill:var(--selection)}
+#board.distant .selected :is(.selectionRim,.selectionMark){display:none}
 .unitBlock text{font-weight:700;fill:#243438;text-anchor:middle}
 .unitBlock .dimension{fill:#4a6066;font-weight:400}
 #board.far .detail,#board.distant .art{display:none}
@@ -483,7 +490,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .tracing .unitBlock:not(.related,.inspected,.selected){opacity:.48}
 .flowLink.activeLink .wire{stroke-width:3.6px}
 .flowLink.activeLink .halo{stroke-width:6px}
-.unitBlock.inspected .base{stroke-width:2.3px;stroke:#334847}
+.unitBlock.inspected:not(.selected,.invalid) .base{stroke-width:2.3px;stroke:#334847}
 #flowTip{position:fixed;z-index:16;pointer-events:none;background:#fff;border:1px solid #d5ddda;border-radius:11px;box-shadow:0 5px 20px #18282720,0 1px 3px #20343212;padding:13px 15px;min-width:212px;max-width:min(360px,96vw);font-size:13px;line-height:1.38}
 .tipTitle{font-size:15px;font-weight:700;letter-spacing:-.3px}
 .tipSub{color:#586769;margin-top:3px}
@@ -1631,16 +1638,47 @@ function chooseButton(a,k,text,hint){
  const id=a==='source'?plan.sources[k]:k;
  return '<button class="choose" data-recipe="'+id+'"'+act(a,k)+tip(hint)+'><span>'+esc(text)+'</span>'+down+'</button>';
 }
+function targetValue(t,mode){
+ if(t.mode===mode)return t.value;
+ if(mode==='count')return result.count[plan.sources[t.p]];
+ const b=result.balance[t.p];
+ return Math.max(0,b.made-b.used);
+}
+function setTarget(next,p,mode,value){
+ const id=next.sources[p],t=next.targets.find(t=>t.p===p);
+ if(mode==='count'&&result.locked[id]&&result.locked[id]!==p){
+  // A shared producer can only have one count. Keep the other product's net rate.
+  const other=next.targets.find(t=>t.p===result.locked[id]);
+  other.value=targetValue(other,'rate');other.mode='rate';
+  toast(products[other.p]+' now uses its net rate because these products share a recipe.');
+ }
+ if(mode==='count'||t.mode==='count')delete next.fixed[id];
+ t.mode=mode;t.value=value;
+}
+function targetField(t,mode){
+ const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
+ const hint=rate?'Net output per 60 seconds after internal use':'Machines at full load, including internal demand';
+ return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate / 60 s':'Machines')+'</label>'+
+ '<div class="stepper"><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
+ '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="0" max="1000000000">'+
+ '<button'+act('more',key)+' aria-label="Increase '+label+'">'+ico('plus',14)+'</button></div>';
+}
 function targetRow(t){
- const p=t.p,id=plan.sources[p],count=t.mode==='count';
+ const p=t.p,id=plan.sources[p];
  return '<div class="target"><div class="product" data-material="'+p+'">'+mat(p,32)+'<span>'+products[p]+'</span></div>'+
  chooseButton('source',p,recipes[id].name,'Change recipe for '+products[p])+
- '<div class="qty"><div class="seg" role="group" aria-label="'+products[p]+' target type">'+
- ['rate','count'].map((m,i)=>'<button'+act(m,p)+' class="'+(m===t.mode?'on':'')+'" aria-pressed="'+(m===t.mode)+'">'+(i?'Machines':'Rate / 60 s')+'</button>').join('')+'</div>'+
- '<div class="stepper"><button'+act('less',p)+' aria-label="Decrease '+products[p]+'">'+ico('minus',14)+'</button>'+
- '<input data-amount="'+p+'" aria-label="'+products[p]+(count?' machine count':' rate per 60 seconds')+'" type="number" step="any" min="0" max="1000000000" value="'+plain(t.value)+'" style="--digits:'+String(plain(t.value)).length+'">'+
- '<button'+act('more',p)+' aria-label="Increase '+products[p]+'">'+ico('plus',14)+'</button></div></div>'+
+ '<div class="qty">'+targetField(t,'rate')+targetField(t,'count')+'</div>'+
  iconButton('remove',p,'close','Remove '+products[p]+' target','danger')+'</div>';
+}
+function syncTargets(){
+ for(const t of plan.targets)for(const mode of ['rate','count']){
+  const input=$('target-'+t.p+':'+mode),held=t.mode===mode;
+  input.labels[0].classList.toggle('held',held);
+  input.setAttribute('aria-description',held?'Target value':'Calculated value. Edit to set as target.');
+  if(input===edit?.input)continue;
+  const value=targetValue(t,mode);
+  input.value=held||value<.001?plain(value):Number(value.toFixed(3));
+ }
 }
 function part(p,v,source){
  const side=source?'source':'sink',linked=!!plan[side+'s'][p];
@@ -1683,7 +1721,7 @@ function group(keys,input){
 }
 function calculate(){
  stopReorder();clearTrace();
- result=solve(plan);
+ result=solve(plan);syncTargets();
  const {rows,issues,installed,machines:load}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
@@ -1710,25 +1748,22 @@ function render(){
 }
 function finishEdit(){
  if(!edit)return;
- const t=plan.targets.find(t=>t.p===edit.p);
- if(t){edit.input.value=plain(t.value);edit.input.style.setProperty('--digits',String(plain(t.value)).length)}
  if(edit.recorded&&plan.layout&&result.installed<=layoutLimit){
   plan.layout=positions(layoutFor(plan,result));persist();
  }
- edit=null;
+ edit=null;syncTargets();
 }
 document.addEventListener('focusin',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p)return;
- edit={input,p,start:clone(plan),recorded:false};input.select();
+ edit={input,start:clone(plan),recorded:false};input.select();
 });
 document.addEventListener('focusout',e=>{if(e.target.dataset.amount)finishEdit()});
 document.addEventListener('input',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p||!input.validity.valid||input.value==='')return;
  if(edit&&!edit.recorded){remember(edit.start);edit.recorded=true}
- input.style.setProperty('--digits',input.value.length);
- plan.targets.find(t=>t.p===p).value=Number(input.value);
+ setTarget(plan,p,input.dataset.mode,Number(input.value));
  calculate();persist();
 });
 // Reorder a view of the recipe list. Commit once on drop for a single undo step.
@@ -1975,7 +2010,7 @@ function addTarget(key){
   next.sources[p]=id;
   next.targets.push({p,mode:'rate',value:recipes[id].o[p]*factor(next,id)});
  });
- const box=document.querySelector('[data-amount="'+p+'"]');box.focus();box.select();
+ const box=$('target-'+p+':rate');box.focus();box.select();
 }
 function formula(id,scale,named=false){
  const r=recipes[id];
@@ -2017,7 +2052,7 @@ function route(key){
  change(next=>{
   if(id)next[side][p]=id;else delete next[side][p];
   if(side==='sources'&&id&&next.targets.some(t=>t.p===p&&t.mode==='count')){
-   if(result.locked[id]&&result.locked[id]!==p)throw Error('Use rate mode for one of these shared targets first.');
+   if(result.locked[id]&&result.locked[id]!==p)throw Error('Edit the rate for one of these shared targets first.');
    delete next.fixed[id];
   }
  });
@@ -2038,16 +2073,6 @@ function fix(id,button){
   else next.fixed[id]=count;
  }),button,'<button type="button" class="plain" data-act="auto" data-key="'+id+'">Automatic</button>');
 }
-function setMode(p,mode){
- const t=plan.targets.find(t=>t.p===p),id=plan.sources[p];
- if(t.mode===mode)return;
- change(next=>{
-  const item=next.targets.find(t=>t.p===p);
-  if(mode==='count'&&result.locked[id])throw Error('This recipe already has a machine target. Use rate mode for the other product.');
-  item.mode=mode;item.value=mode==='count'?result.count[id]:Math.max(0,result.balance[p].made-result.balance[p].used);
-  delete next.fixed[id];
- });
-}
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id];
@@ -2057,7 +2082,7 @@ function sourceList(){
 }
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
- '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
+ '<p><b>Start with a product.</b> Edit either field. The orange dot marks the value you set. Rate is net output per 60 seconds after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
@@ -2120,16 +2145,21 @@ function action(a,k,button){
   next.targets=next.targets.filter(t=>next.sources[t.p]!==k);
   for(const {side,p} of result.links[k])delete next[side][p];
  });
- case 'rate':case 'count':return setMode(k,a);
  case 'remove':return change(next=>{next.targets=next.targets.filter(t=>t.p!==k)});
  case 'more':case 'less':return change(next=>{
-  const t=next.targets.find(t=>t.p===k);t.value=plain(Math.min(1e9,Math.max(0,t.value+(a==='more'?1:-1))));
+  const [p,mode]=k.split(':'),t=next.targets.find(t=>t.p===p);
+  const value=targetValue(t,mode)+(a==='more'?1:-1);
+  setTarget(next,p,mode,plain(Math.min(1e9,Math.max(0,value))));
  });
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
   if(!id)next.tier=t;else if(!t)delete next.tiers[id];else next.tiers[id]=t;
  });
- case 'auto':if(result.locked[k])return setMode(result.locked[k],'rate');else return change(next=>delete next.fixed[k]);
+ case 'auto':return change(next=>{
+  const t=next.targets.find(t=>t.p===result.locked[k]);
+  if(t)setTarget(next,t.p,'rate',targetValue(t,'rate'));
+  else delete next.fixed[k];
+ });
  }
 }
 document.addEventListener('click',e=>{
@@ -2395,12 +2425,15 @@ const boardUI=(()=>{
   const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(r.o);
   const badge=Object.keys(r.o)[0];
   return '<g class="unitBlock" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
    '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
    (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
-   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+'</g>';
+   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+
+   '<g transform="translate(.55 .55)" aria-hidden="true"><g class="selectionMark">'+
+   '<circle r="9" stroke="white" stroke-width="1.5"/><path d="M-4 0l2.7 2.8L4-3" fill="none" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>';
  }
  function camera(){
   clearHover();
@@ -2410,6 +2443,7 @@ const boardUI=(()=>{
   const step=scale<1?100:scale<5?10:1;
   board.style.setProperty('--tile',scale*step+'px');
   board.style.setProperty('--major',scale*step*5+'px');
+  board.style.setProperty('--markScale',Math.min(.083,1/scale));
   board.classList.toggle('far',scale<10);
   board.classList.toggle('distant',scale<2);
   $('zoomValue').textContent=Math.round(scale*5)+'%';

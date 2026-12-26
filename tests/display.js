@@ -101,3 +101,39 @@ const testOrder=Function('assert',actions+reorder+`
 `);
 testOrder(assert);
 console.log('Recipe reorder, undo/redo, persistence, disconnection and stable layout passed.');
+
+// Both fields share a single saved target. Only an edit changes which one is held.
+assert(content.includes('data-amount="diesel" data-mode="rate"'));
+assert(content.includes('data-amount="diesel" data-mode="count"'));
+assert(!content.includes('target type'));
+const targetCode=js.slice(js.indexOf('function targetValue('),js.indexOf('function targetField('));
+Function('assert',actions+targetCode+`
+ function persist(){} function finishEdit(){} function dismiss(){} function render(){result=solve(plan)}
+ function toast(message){assert(message.includes('share a recipe'))}
+ function check(p,mode,rate,count){
+  const t=plan.targets.find(t=>t.p===p);
+  assert.equal(t.mode,mode);
+  assert(Math.abs(targetValue(t,'rate')-rate)<1e-7);
+  assert(Math.abs(targetValue(t,'count')-count)<1e-7);
+  assert.deepEqual(validate(clone(plan)),plan);
+ }
+ plan=example();db={plans:[plan],index:0};render();
+ check('diesel','rate',72,2);
+ action('more','diesel:count');check('diesel','count',108,3);
+ action('undo');check('diesel','rate',72,2);
+ change(q=>setTarget(q,'diesel','count',2.5));
+ action('tier','hydro:3');check('diesel','count',180,2.5);
+ action('less','diesel:rate');check('diesel','rate',179,179/72);
+ change(q=>setTarget(q,'diesel','rate',0));check('diesel','rate',0,0);
+ action('more','diesel:count');action('auto','hydro');check('diesel','rate',72,1);
+ change(q=>{q.targets.push({p:'gas',mode:'rate',value:6});q.sources.gas='hydro'});
+ action('more','diesel:count');action('more','gas:count');
+ check('diesel','rate',144,3);check('gas','count',36,3);
+ plan=wikiStarter(true);render();
+ check('lab1','rate',6,.75);
+ change(q=>setTarget(q,'lab1','count',1));
+ check('lab1','count',12,1);
+ change(q=>setTarget(q,'lab2','rate',18));
+ check('lab1','count',6,1);
+`)(assert);
+console.log('Paired target fields, steppers, tiers, shared recipes, internal use and undo passed.');

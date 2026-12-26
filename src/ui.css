@@ -13,7 +13,7 @@ svg.pic{filter:drop-shadow(0 1px .8px #1127351c)}
 h1,h2,h3,p{margin:0}
 header{background:#20282b;color:#fff}
 .bar,main{max-width:1536px;margin:auto;padding-inline:clamp(20px,3.8vw,60px)}
-.bar,.brand,.titlebar,.tools,.heading,h2,.target,.qty,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
+.bar,.brand,.titlebar,.tools,.heading,h2,.target,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
 .bar{height:64px;gap:16px}
 .brand{font-weight:700;font-size:20px;letter-spacing:-.7px;gap:11px}
 .push{flex:1}
@@ -38,7 +38,7 @@ header{background:#20282b;color:#fff}
 .heading{padding:14px 21px;min-height:62px;border-bottom:1px solid var(--line);gap:6px}
 h2{font-size:18px;line-height:1.2;font-weight:700;letter-spacing:-.5px;gap:9px}
 small,.badge{display:inline-flex;font-size:12px;line-height:1.2;border-radius:5px;background:#edf0ee;color:#5e696d;font-weight:700;padding:3px 6px;letter-spacing:0}
-.target{gap:15px;min-height:82px;padding:16px 18px 16px 22px;border-bottom:1px solid var(--line)}
+.target{gap:15px;min-height:82px;padding:10px 18px 10px 22px;border-bottom:1px solid var(--line)}
 .target:last-child{border:0}
 .product{gap:10px;font-weight:700;letter-spacing:-.3px;flex:1;min-width:110px}
 .target .product{font-size:17px}
@@ -49,10 +49,13 @@ small,.badge{display:inline-flex;font-size:12px;line-height:1.2;border-radius:5p
 .seg{padding:3px;gap:2px;background:#eff1ef;border-radius:8px}
 .seg button{font-size:13px;color:#647073;padding:6px 10px;min-height:29px;white-space:nowrap}
 .seg .on{background:white;color:var(--ink);box-shadow:0 1px 3px #283e4920}
-.qty{gap:10px;justify-content:flex-end}
-.stepper{border:1px solid #cdd4d2;border-radius:7px;overflow:hidden;height:37px;box-shadow:0 1px 3px #253c4610}
+.qty{display:grid;grid-template-columns:max-content auto;gap:5px 12px;align-items:center}
+.qty label{min-width:84px;display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--muted);font-size:13px;cursor:text}
+.qty label.held{font-weight:700;color:var(--ink)}
+.qty label.held::before{content:"";width:6px;height:6px;background:var(--orange);border-radius:50%}
+.stepper{border:1px solid #cdd4d2;border-radius:7px;overflow:hidden;height:32px;box-shadow:0 1px 3px #253c4610}
 .stepper button{width:26px;height:100%;border-radius:0;color:#606b70}
-input[type=number]{font-weight:700;appearance:textfield;-moz-appearance:textfield;width:57px;background:#fff;border:0;text-align:center;padding:5px 0}
+input[type=number]{font-weight:700;appearance:textfield;-moz-appearance:textfield;width:90px;background:#fff;border:0;text-align:center;padding:5px 0}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none}
 .stepper:focus-within{border-color:var(--orange);box-shadow:0 0 0 2px #ff8c3930}
 .stepper input:focus{outline:none}
@@ -158,7 +161,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  main,.bar{padding-inline:22px}
  .columns,.work{gap:16px}
  .target{gap:8px;padding-inline:16px}
- .qty{gap:6px}
+ .qty{column-gap:8px}
  .seg button{padding-inline:7px}
  .gridrow{grid-template-columns:minmax(186px,1.22fr) 76px minmax(0,1fr) 15px minmax(0,1fr);gap:7px;padding-inline:15px}
  .part{font-size:13px;padding:5px 6px;gap:4px}
@@ -166,7 +169,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .entry{gap:4px}
  .target .choose{font-size:14px}
  .stepper button{width:23px}
- .stepper input{width:50px}
+ .stepper input[type=number]{width:75px}
 }
 @media(min-width:961px) and (max-width:1080px){
  .columns{grid-template-columns:minmax(0,1fr) 255px}
@@ -201,9 +204,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .target .product{font-size:15px;min-width:0;gap:6px}
  .target .product .pic{width:24px}
  .target .choose{font-size:13px;justify-self:end}
- .target .qty{grid-row:2;grid-column:1/-1;justify-content:space-between}
+ .target .qty{grid-row:2;grid-column:1/-1;grid-template-columns:max-content minmax(0,1fr);column-gap:16px}
+ .qty label{justify-content:flex-start}
+ .qty label:not(.held){padding-left:12px}
  .target>.icon{width:24px}
- .qty .stepper input{width:64px}
+ .qty .stepper input[type=number]{width:0;flex:1}
+ .qty .stepper{height:36px}
  .qty .stepper button{width:29px}
  .heading{padding:12px 14px;min-height:54px}
  h2{font-size:16px;gap:6px}
@@ -237,14 +243,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .help.icon{width:25px}
  .total>.ico{display:none}
  .total{font-size:12px}
- .qty .seg button{font-size:12px}
  .titlebar .planName{font-size:21px}
  .work,.columns{gap:13px}
 }
 @media(max-width:365px){
- .qty .stepper input{width:51px}
  .qty .stepper button{width:22px}
- .qty .seg button{padding-inline:5px}
  .bar .sample .ico,.part .ico{display:none}
  .tools .icon{width:24px}
  .target,.gridrow{padding-inline:10px}
@@ -281,14 +284,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .alternatives[aria-expanded=true] svg{transform:rotate(180deg)}
 .variants{margin:2px 6px 6px 24px;padding:3px;border-left:2px solid #e6a970;background:#fafaf8}
 .variants .option+.option{border-top:1px solid var(--line)}
-.stepper input[type=number]{width:clamp(54px,calc((var(--digits,4) + 1) * 1ch),100px)}
 @media(max-width:720px){
  .addRow .option{padding:9px 5px}
  .alternatives{font-size:12px}
  .variants{margin-left:4px}
- .stepper input[type=number]{max-width:70px}
 }
-@media(max-width:365px){.stepper input[type=number]{max-width:54px}}
 
 /* Factory floor */
 .tabs{display:flex;gap:6px;align-self:stretch;margin-left:12px}
@@ -312,8 +312,15 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .unitBlock>*{pointer-events:none}
 .unitBlock .base{pointer-events:all;stroke-width:1.55;vector-effect:non-scaling-stroke}
 .unitBlock:hover .base{stroke:#223d42;stroke-width:2}
-.unitBlock.selected .base{stroke:#2174bd;stroke-width:2.7;fill:#d7eaff}
+.selectionRim,.selectionMark{display:none}
+.unitBlock.selected{--selection:#0966d4}
+.unitBlock.selected .selectionRim{display:block;fill:none;stroke:white;stroke-width:6px;vector-effect:non-scaling-stroke}
+.unitBlock.selected .base{stroke:var(--selection);stroke-width:3.4px;fill:#c3e1ff}
+.unitBlock.selected .selectionMark{display:block;fill:var(--selection);transform:scale(var(--markScale))}
 .unitBlock.invalid .base{stroke:#c34330;fill:#ffded5}
+.unitBlock.invalid .selectionMark{display:none}
+#board.distant .selected:not(.invalid) .base{stroke-width:1.5px;fill:var(--selection)}
+#board.distant .selected :is(.selectionRim,.selectionMark){display:none}
 .unitBlock text{font-weight:700;fill:#243438;text-anchor:middle}
 .unitBlock .dimension{fill:#4a6066;font-weight:400}
 #board.far .detail,#board.distant .art{display:none}
@@ -378,7 +385,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .tracing .unitBlock:not(.related,.inspected,.selected){opacity:.48}
 .flowLink.activeLink .wire{stroke-width:3.6px}
 .flowLink.activeLink .halo{stroke-width:6px}
-.unitBlock.inspected .base{stroke-width:2.3px;stroke:#334847}
+.unitBlock.inspected:not(.selected,.invalid) .base{stroke-width:2.3px;stroke:#334847}
 #flowTip{position:fixed;z-index:16;pointer-events:none;background:#fff;border:1px solid #d5ddda;border-radius:11px;box-shadow:0 5px 20px #18282720,0 1px 3px #20343212;padding:13px 15px;min-width:212px;max-width:min(360px,96vw);font-size:13px;line-height:1.38}
 .tipTitle{font-size:15px;font-weight:700;letter-spacing:-.3px}
 .tipSub{color:#586769;margin-top:3px}

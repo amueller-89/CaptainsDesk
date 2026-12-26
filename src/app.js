@@ -84,16 +84,47 @@ function chooseButton(a,k,text,hint){
  const id=a==='source'?plan.sources[k]:k;
  return '<button class="choose" data-recipe="'+id+'"'+act(a,k)+tip(hint)+'><span>'+esc(text)+'</span>'+down+'</button>';
 }
+function targetValue(t,mode){
+ if(t.mode===mode)return t.value;
+ if(mode==='count')return result.count[plan.sources[t.p]];
+ const b=result.balance[t.p];
+ return Math.max(0,b.made-b.used);
+}
+function setTarget(next,p,mode,value){
+ const id=next.sources[p],t=next.targets.find(t=>t.p===p);
+ if(mode==='count'&&result.locked[id]&&result.locked[id]!==p){
+  // A shared producer can only have one count. Keep the other product's net rate.
+  const other=next.targets.find(t=>t.p===result.locked[id]);
+  other.value=targetValue(other,'rate');other.mode='rate';
+  toast(products[other.p]+' now uses its net rate because these products share a recipe.');
+ }
+ if(mode==='count'||t.mode==='count')delete next.fixed[id];
+ t.mode=mode;t.value=value;
+}
+function targetField(t,mode){
+ const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
+ const hint=rate?'Net output per 60 seconds after internal use':'Machines at full load, including internal demand';
+ return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate / 60 s':'Machines')+'</label>'+
+ '<div class="stepper"><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
+ '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="0" max="1000000000">'+
+ '<button'+act('more',key)+' aria-label="Increase '+label+'">'+ico('plus',14)+'</button></div>';
+}
 function targetRow(t){
- const p=t.p,id=plan.sources[p],count=t.mode==='count';
+ const p=t.p,id=plan.sources[p];
  return '<div class="target"><div class="product" data-material="'+p+'">'+mat(p,32)+'<span>'+products[p]+'</span></div>'+
  chooseButton('source',p,recipes[id].name,'Change recipe for '+products[p])+
- '<div class="qty"><div class="seg" role="group" aria-label="'+products[p]+' target type">'+
- ['rate','count'].map((m,i)=>'<button'+act(m,p)+' class="'+(m===t.mode?'on':'')+'" aria-pressed="'+(m===t.mode)+'">'+(i?'Machines':'Rate / 60 s')+'</button>').join('')+'</div>'+
- '<div class="stepper"><button'+act('less',p)+' aria-label="Decrease '+products[p]+'">'+ico('minus',14)+'</button>'+
- '<input data-amount="'+p+'" aria-label="'+products[p]+(count?' machine count':' rate per 60 seconds')+'" type="number" step="any" min="0" max="1000000000" value="'+plain(t.value)+'" style="--digits:'+String(plain(t.value)).length+'">'+
- '<button'+act('more',p)+' aria-label="Increase '+products[p]+'">'+ico('plus',14)+'</button></div></div>'+
+ '<div class="qty">'+targetField(t,'rate')+targetField(t,'count')+'</div>'+
  iconButton('remove',p,'close','Remove '+products[p]+' target','danger')+'</div>';
+}
+function syncTargets(){
+ for(const t of plan.targets)for(const mode of ['rate','count']){
+  const input=$('target-'+t.p+':'+mode),held=t.mode===mode;
+  input.labels[0].classList.toggle('held',held);
+  input.setAttribute('aria-description',held?'Target value':'Calculated value. Edit to set as target.');
+  if(input===edit?.input)continue;
+  const value=targetValue(t,mode);
+  input.value=held||value<.001?plain(value):Number(value.toFixed(3));
+ }
 }
 function part(p,v,source){
  const side=source?'source':'sink',linked=!!plan[side+'s'][p];
@@ -136,7 +167,7 @@ function group(keys,input){
 }
 function calculate(){
  stopReorder();clearTrace();
- result=solve(plan);
+ result=solve(plan);syncTargets();
  const {rows,issues,installed,machines:load}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
@@ -163,25 +194,22 @@ function render(){
 }
 function finishEdit(){
  if(!edit)return;
- const t=plan.targets.find(t=>t.p===edit.p);
- if(t){edit.input.value=plain(t.value);edit.input.style.setProperty('--digits',String(plain(t.value)).length)}
  if(edit.recorded&&plan.layout&&result.installed<=layoutLimit){
   plan.layout=positions(layoutFor(plan,result));persist();
  }
- edit=null;
+ edit=null;syncTargets();
 }
 document.addEventListener('focusin',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p)return;
- edit={input,p,start:clone(plan),recorded:false};input.select();
+ edit={input,start:clone(plan),recorded:false};input.select();
 });
 document.addEventListener('focusout',e=>{if(e.target.dataset.amount)finishEdit()});
 document.addEventListener('input',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p||!input.validity.valid||input.value==='')return;
  if(edit&&!edit.recorded){remember(edit.start);edit.recorded=true}
- input.style.setProperty('--digits',input.value.length);
- plan.targets.find(t=>t.p===p).value=Number(input.value);
+ setTarget(plan,p,input.dataset.mode,Number(input.value));
  calculate();persist();
 });
 // Reorder a view of the recipe list. Commit once on drop for a single undo step.
@@ -428,7 +456,7 @@ function addTarget(key){
   next.sources[p]=id;
   next.targets.push({p,mode:'rate',value:recipes[id].o[p]*factor(next,id)});
  });
- const box=document.querySelector('[data-amount="'+p+'"]');box.focus();box.select();
+ const box=$('target-'+p+':rate');box.focus();box.select();
 }
 function formula(id,scale,named=false){
  const r=recipes[id];
@@ -470,7 +498,7 @@ function route(key){
  change(next=>{
   if(id)next[side][p]=id;else delete next[side][p];
   if(side==='sources'&&id&&next.targets.some(t=>t.p===p&&t.mode==='count')){
-   if(result.locked[id]&&result.locked[id]!==p)throw Error('Use rate mode for one of these shared targets first.');
+   if(result.locked[id]&&result.locked[id]!==p)throw Error('Edit the rate for one of these shared targets first.');
    delete next.fixed[id];
   }
  });
@@ -491,16 +519,6 @@ function fix(id,button){
   else next.fixed[id]=count;
  }),button,'<button type="button" class="plain" data-act="auto" data-key="'+id+'">Automatic</button>');
 }
-function setMode(p,mode){
- const t=plan.targets.find(t=>t.p===p),id=plan.sources[p];
- if(t.mode===mode)return;
- change(next=>{
-  const item=next.targets.find(t=>t.p===p);
-  if(mode==='count'&&result.locked[id])throw Error('This recipe already has a machine target. Use rate mode for the other product.');
-  item.mode=mode;item.value=mode==='count'?result.count[id]:Math.max(0,result.balance[p].made-result.balance[p].used);
-  delete next.fixed[id];
- });
-}
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id];
@@ -510,7 +528,7 @@ function sourceList(){
 }
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
- '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
+ '<p><b>Start with a product.</b> Edit either field. The orange dot marks the value you set. Rate is net output per 60 seconds after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
@@ -573,16 +591,21 @@ function action(a,k,button){
   next.targets=next.targets.filter(t=>next.sources[t.p]!==k);
   for(const {side,p} of result.links[k])delete next[side][p];
  });
- case 'rate':case 'count':return setMode(k,a);
  case 'remove':return change(next=>{next.targets=next.targets.filter(t=>t.p!==k)});
  case 'more':case 'less':return change(next=>{
-  const t=next.targets.find(t=>t.p===k);t.value=plain(Math.min(1e9,Math.max(0,t.value+(a==='more'?1:-1))));
+  const [p,mode]=k.split(':'),t=next.targets.find(t=>t.p===p);
+  const value=targetValue(t,mode)+(a==='more'?1:-1);
+  setTarget(next,p,mode,plain(Math.min(1e9,Math.max(0,value))));
  });
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
   if(!id)next.tier=t;else if(!t)delete next.tiers[id];else next.tiers[id]=t;
  });
- case 'auto':if(result.locked[k])return setMode(result.locked[k],'rate');else return change(next=>delete next.fixed[k]);
+ case 'auto':return change(next=>{
+  const t=next.targets.find(t=>t.p===result.locked[k]);
+  if(t)setTarget(next,t.p,'rate',targetValue(t,'rate'));
+  else delete next.fixed[k];
+ });
  }
 }
 document.addEventListener('click',e=>{
