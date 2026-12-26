@@ -8,6 +8,7 @@ for weight in (400,700):
  fonts+=f"@font-face{{font-family:DM;font-weight:{weight};src:url('data:font/ttf;base64,{data}') format('truetype');}}\n"
 script='\n'.join(read('src/'+f+'.js') for f in ('model','wiki','placement','flows','icons','app','layout'))
 assert '</script' not in script
-page=read('src/shell.html').replace('/*STYLE*/',fonts+read('src/ui.css')).replace('/*SCRIPT*/',script)
+brand=read('design/icon-options/A-cap.svg').strip().replace('<svg ', '<svg width="33" height="33" aria-hidden="true" ', 1)
+page=read('src/shell.html').replace('<!--BRAND-->',brand).replace('/*STYLE*/',fonts+read('src/ui.css')).replace('/*SCRIPT*/',script)
 (root/'docs').mkdir(exist_ok=True)
 (root/'docs/index.html').write_text(page)
