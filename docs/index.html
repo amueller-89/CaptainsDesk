@@ -155,9 +155,8 @@ small,.badge{display:inline-flex;font-size:12px;line-height:1.2;border-radius:5p
 .seg button{font-size:13px;color:#647073;padding:6px 10px;min-height:29px;white-space:nowrap}
 .seg .on{background:white;color:var(--ink);box-shadow:0 1px 3px #283e4920}
 .qty{display:grid;grid-template-columns:max-content auto;gap:5px 12px;align-items:center}
-.qty label{min-width:84px;display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--muted);font-size:13px;cursor:text}
-.qty label.held{font-weight:700;color:var(--ink)}
-.qty label.held::before{content:"";width:6px;height:6px;background:var(--orange);border-radius:50%}
+.qty label{text-align:right;font-size:13px;cursor:text}
+.qty label,.qty input[type=number]{font-weight:400;color:#757e82}
 .stepper{border:1px solid #cdd4d2;border-radius:7px;overflow:hidden;height:32px;box-shadow:0 1px 3px #253c4610}
 .stepper button{width:26px;height:100%;border-radius:0;color:#606b70}
 input[type=number]{font-weight:700;appearance:textfield;-moz-appearance:textfield;width:90px;background:#fff;border:0;text-align:center;padding:5px 0}
@@ -310,8 +309,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .target .product .pic{width:24px}
  .target .choose{font-size:13px;justify-self:end}
  .target .qty{grid-row:2;grid-column:1/-1;grid-template-columns:max-content minmax(0,1fr);column-gap:16px}
- .qty label{justify-content:flex-start}
- .qty label:not(.held){padding-left:12px}
+ .qty label{text-align:left}
  .target>.icon{width:24px}
  .qty .stepper input[type=number]{width:0;flex:1}
  .qty .stepper{height:36px}
@@ -1655,6 +1653,31 @@ function setTarget(next,p,mode,value){
  if(mode==='count'||t.mode==='count')delete next.fixed[id];
  t.mode=mode;t.value=value;
 }
+function preserveTargetCounts(next){
+ const ids=new Set(next.targets.map(t=>next.sources[t.p]));
+ if(!result.rows.some(id=>tierFor(next,id)!==tierFor(plan,id)))return;
+ // Size the rest of the chain with the original target loads. A target
+ // can also feed another target, so its net rate need not scale linearly.
+ const fixed={...next.fixed};
+ for(const id of ids)fixed[id]=result.count[id];
+ const {balance}=solve({...next,fixed});
+ for(const t of next.targets){
+  if(t.mode==='count')continue;
+  const before=result.balance[t.p],after=balance[t.p];
+  const net=after.made-after.used;
+  if(Math.abs(net-(before.made-before.used))>EPS)t.value=Math.max(0,Math.min(1e9,net));
+ }
+ // A rate alone cannot preserve a count if internal demand exceeds capacity.
+ while(ids.size){
+  const updated=solve(next);
+  const changed=[...ids].filter(id=>Math.abs(updated.count[id]-result.count[id])>EPS);
+  if(!changed.length)break;
+  for(const id of changed){
+   const t=next.targets.find(t=>next.sources[t.p]===id);
+   t.mode='count';t.value=result.count[id];ids.delete(id);
+  }
+ }
+}
 function targetField(t,mode){
  const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
  const hint=rate?'Net output per 60 seconds after internal use':'Machines at full load, including internal demand';
@@ -1672,12 +1695,10 @@ function targetRow(t){
 }
 function syncTargets(){
  for(const t of plan.targets)for(const mode of ['rate','count']){
-  const input=$('target-'+t.p+':'+mode),held=t.mode===mode;
-  input.labels[0].classList.toggle('held',held);
-  input.setAttribute('aria-description',held?'Target value':'Calculated value. Edit to set as target.');
+  const input=$('target-'+t.p+':'+mode);
   if(input===edit?.input)continue;
   const value=targetValue(t,mode);
-  input.value=held||value<.001?plain(value):Number(value.toFixed(3));
+  input.value=t.mode===mode||value<.001?plain(value):Number(value.toFixed(3));
  }
 }
 function part(p,v,source){
@@ -2082,7 +2103,7 @@ function sourceList(){
 }
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
- '<p><b>Start with a product.</b> Edit either field. The orange dot marks the value you set. Rate is net output per 60 seconds after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
+ '<p><b>Start with a product.</b> Edit either field. Rate is net output per 60 seconds after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
@@ -2154,6 +2175,7 @@ function action(a,k,button){
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
   if(!id)next.tier=t;else if(!t)delete next.tiers[id];else next.tiers[id]=t;
+  preserveTargetCounts(next);
  });
  case 'auto':return change(next=>{
   const t=next.targets.find(t=>t.p===result.locked[k]);

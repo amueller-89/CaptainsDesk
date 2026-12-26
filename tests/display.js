@@ -102,7 +102,7 @@ const testOrder=Function('assert',actions+reorder+`
 testOrder(assert);
 console.log('Recipe reorder, undo/redo, persistence, disconnection and stable layout passed.');
 
-// Both fields share a single saved target. Only an edit changes which one is held.
+// Both fields share a single saved target. Tier changes preserve full-load counts regardless of the last field edited.
 assert(content.includes('data-amount="diesel" data-mode="rate"'));
 assert(content.includes('data-amount="diesel" data-mode="count"'));
 assert(!content.includes('target type'));
@@ -119,6 +119,16 @@ Function('assert',actions+targetCode+`
  }
  plan=example();db={plans:[plan],index:0};render();
  check('diesel','rate',72,2);
+ action('tier','distill:3');check('diesel','rate',72,2);
+ assert.equal(result.count.distill,1);
+ action('tier','hydro:3');check('diesel','rate',144,2);
+ action('tier',':1');check('diesel','rate',144,2);
+ action('tier','hydro:0');check('diesel','rate',36,2);
+ action('tier',':2');check('diesel','rate',72,2);
+ change(q=>setTarget(q,'diesel','rate',31));
+ action('tier',':3');check('diesel','rate',62,31/36);
+ action('undo');check('diesel','rate',31,31/36);
+ action('undo');check('diesel','rate',72,2);
  action('more','diesel:count');check('diesel','count',108,3);
  action('undo');check('diesel','rate',72,2);
  change(q=>setTarget(q,'diesel','count',2.5));
@@ -129,8 +139,16 @@ Function('assert',actions+targetCode+`
  change(q=>{q.targets.push({p:'gas',mode:'rate',value:6});q.sources.gas='hydro'});
  action('more','diesel:count');action('more','gas:count');
  check('diesel','rate',144,3);check('gas','count',36,3);
+ action('tier','hydro:2');check('diesel','rate',108,3);check('gas','count',18,3);
  plan=wikiStarter(true);render();
- check('lab1','rate',6,.75);
+ const loads=plan.targets.map(t=>targetValue(t,'count'));
+ action('tier',':4');
+ plan.targets.forEach((t,i)=>assert(Math.abs(targetValue(t,'count')-loads[i])<1e-7));
+ check('lab1','rate',12,.75);check('lab2','rate',24,1);
+ action('undo');check('lab1','rate',6,.75);
+ action('tier','wlab2:4');
+ check('lab1','count',0,.75);check('lab2','rate',24,1);
+ action('undo');check('lab1','rate',6,.75);
  change(q=>setTarget(q,'lab1','count',1));
  check('lab1','count',12,1);
  change(q=>setTarget(q,'lab2','rate',18));
