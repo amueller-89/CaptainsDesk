@@ -1,6 +1,6 @@
 # Captain's Desk
 
-Work in this repository. Keep this guide current when behavior, architecture, checks or publication change. Keep the public README short.
+Work in this repository. Keep this guide current when behavior, architecture, checks or publication change. Keep the public README short. Track upcoming work and optional features in `ROADMAP.md`.
 
 ## Build and verify
 
@@ -36,7 +36,7 @@ Edit the sources, rebuild and commit `docs/index.html` with the source changes. 
 - `src/app.js` handles production controls, validation, undo history, local storage and files. Retain the existing storage key and JSON format for compatibility. Validate imports and escape user text. Optional `recipeOrder` controls the production table, source list and CSV. Use `recipeRows` for display only. Preserve the solver’s row order for machine placement and flows.
 - `src/placement.js` places copies on a tile grid. Automatic placement leaves five tiles between groups and one between copies. Keep each recipe in one horizontal row, splitting only even counts above four into two equal rows. Preserve manual positions by recipe and copy index.
 - `src/flows.js` allocates internal transfers and groups them by product. `src/layout.js` renders the SVG floor, selection, movement and hover details. Shared lines show product totals. Branches show a machine's share. Keep product colors stable on hover.
-- `src/shell.html`, `src/ui.css` and `src/icons.js` define the interface and illustrations. The production footer shows the build count. Leave Power and Workers as dashes until the wiki export supplies data. Font attribution is in `fonts/OFL.txt`. The header icon is embedded by `build.py`. To switch icons, change its SVG filename and rebuild. Keep the six options, comparison sheet and original parcel in `design/icon-options/`.
+- `src/shell.html`, `src/ui.css` and `src/icons.js` define the interface and illustrations. The production footer shows the build count. Leave Power and Workers as dashes until the wiki export supplies data. Font attribution is in `fonts/OFL.txt`. The header and favicon share one SVG embedded by `build.py`. To switch both, change the icon filename once and rebuild. Keep the six options, comparison sheet and original parcel in `design/icon-options/`.
 
 ## Manual checks and publication
 

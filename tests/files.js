@@ -1,6 +1,11 @@
 // Exercise the actual embedded data model, import validation and file serializers.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync(__dirname+'/../docs/index.html','utf8');
+const favicon=html.match(/<link rel="icon" [^>]*href="data:image\/svg\+xml;base64,([^"]+)"/);
+assert(favicon,'Missing embedded SVG favicon');
+const icon=Buffer.from(favicon[1],'base64').toString();
+const header=html.match(/<div class="brand"><svg [^>]+>([\s\S]*?)<\/svg>/);
+assert.equal(header[1],icon.match(/^<svg [^>]+>([\s\S]*?)<\/svg>$/)[1],'Favicon and header artwork differ');
 assert(!/<(?:script|link|img)[^>]+(?:src|href)="(?:https?:|\/|\.\/)/.test(html));
 const js=html.split('<script>')[1].split('</script>')[0];
 new Function(js);
