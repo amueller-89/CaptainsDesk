@@ -191,15 +191,20 @@ function wikiStarter(hub){
  });
  return p;
 }
+// These catalog variants have building names rather than numbered tiers.
+const buildingNames={
+ crusher:{2:'Large crusher'},evap:{2:'Heated evaporation pond'},cooling:{2:'Large cooling tower'}
+};
+function buildingName(r,t){
+ return (r.url&&buildingNames[r.m]?.[t])||machines[r.m];
+}
 function tierText(r,t){
- if(r.url&&r.m==='crusher')return t===2?'Large':'';
- if(r.url&&r.m==='evap')return t===2?'Heated':'';
- if(r.url&&r.m==='cooling')return t===2?'Large':'';
+ if(r.url&&buildingNames[r.m])return '';
  if(r.url&&r.tiers.length===1&&t===1&&!['blast','arc','glassMaker','oxygenFurnace'].includes(r.m))return '';
  return roman[t];
 }
-function machineName(r,t){
- return (machines[r.m]+' '+tierText(r,t)).trim();
+function machineName(r,t,shortName){
+ return ((shortName||buildingName(r,t))+' '+tierText(r,t)).trim();
 }
 function catalogIds(ids,rows){
  // Keep legacy alternatives available while editing a plan with sample recipes.

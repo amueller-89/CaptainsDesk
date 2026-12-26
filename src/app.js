@@ -188,10 +188,10 @@ function parts(id,source){
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
- const tier=tierText(r,tierFor(plan,id));
+ const t=tierFor(plan,id),tier=tierText(r,t);
  const adjustable=r.tiers.length>1||machineAlternatives(id,result).length>0;
- const machine=adjustable?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
-  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
+ const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,t)+'</span></div>';
  const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  const handle=result.rows.length<2?plant(id,40):
@@ -648,7 +648,10 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus or unmet consumption','Overconsumption']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of recipeRows(plan,result.rows))grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of recipeRows(plan,result.rows)){
+   const r=recipes[id],t=tierFor(plan,id);
+   grid.push([r.name,buildingName(r,t),tierText(r,t),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  }
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');

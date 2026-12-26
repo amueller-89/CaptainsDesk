@@ -34,6 +34,16 @@ Function('assert',code+`
   }
  }
  start(wikiStarter(false));
+ const crusher=plan.sources.ironCrushed;
+ action('tier',crusher+':2');
+ assert(processRow(crusher).includes('<span>Large crusher</span>'));
+ assert(!processRow(crusher).includes('machine override'));
+ action('machine',crusher);
+ assert(menuHtml.includes('Large crusher')&&!menuHtml.includes('Crusher Large'));
+ assert.equal(machineName(recipes.wsalt,2),'Heated evaporation pond');
+ assert.equal(machineName(recipes.wcool2,2),'Large cooling tower');
+ assert.equal(machineName(recipes.gravel,2),'Crusher II');
+ action('undo');
  const before=clone(plan);swap('woxygen2','woxygen',1);
  eq(result.count.woxygen,8);eq(result.count.wsteel,4);
  eq(result.balance.steel.made,96);eq(result.balance.oxygen.used,144);

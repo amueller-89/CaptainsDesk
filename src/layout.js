@@ -222,9 +222,9 @@ const boardUI=(()=>{
    '<path transform="translate(0 3)" fill="#dc6717" d="'+path+'"/></g>';
  }
  function symbol(a){
-  const r=recipes[a.id],tier=tierText(r,tierFor(plan,a.id)),w=a.w,h=a.h,cx=w/2;
+  const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
   const [fill,stroke]=colors[a.type]||['#dfeeea','#6e9992'];
-  const name=((short[a.type]||machines[a.type])+' '+tier).trim();
+  const name=machineName(r,tierFor(plan,a.id),short[a.type]);
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
   const flow=o=>Object.keys(o).map(p=>products[p]).join(', ')||'—';

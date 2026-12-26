@@ -1058,15 +1058,20 @@ function wikiStarter(hub){
  });
  return p;
 }
+// These catalog variants have building names rather than numbered tiers.
+const buildingNames={
+ crusher:{2:'Large crusher'},evap:{2:'Heated evaporation pond'},cooling:{2:'Large cooling tower'}
+};
+function buildingName(r,t){
+ return (r.url&&buildingNames[r.m]?.[t])||machines[r.m];
+}
 function tierText(r,t){
- if(r.url&&r.m==='crusher')return t===2?'Large':'';
- if(r.url&&r.m==='evap')return t===2?'Heated':'';
- if(r.url&&r.m==='cooling')return t===2?'Large':'';
+ if(r.url&&buildingNames[r.m])return '';
  if(r.url&&r.tiers.length===1&&t===1&&!['blast','arc','glassMaker','oxygenFurnace'].includes(r.m))return '';
  return roman[t];
 }
-function machineName(r,t){
- return (machines[r.m]+' '+tierText(r,t)).trim();
+function machineName(r,t,shortName){
+ return ((shortName||buildingName(r,t))+' '+tierText(r,t)).trim();
 }
 function catalogIds(ids,rows){
  // Keep legacy alternatives available while editing a plan with sample recipes.
@@ -1843,10 +1848,10 @@ function parts(id,source){
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
- const tier=tierText(r,tierFor(plan,id));
+ const t=tierFor(plan,id),tier=tierText(r,t);
  const adjustable=r.tiers.length>1||machineAlternatives(id,result).length>0;
- const machine=adjustable?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
-  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
+ const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,t)+'</span></div>';
  const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  const handle=result.rows.length<2?plant(id,40):
@@ -2303,7 +2308,10 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus or unmet consumption','Overconsumption']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of recipeRows(plan,result.rows))grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of recipeRows(plan,result.rows)){
+   const r=recipes[id],t=tierFor(plan,id);
+   grid.push([r.name,buildingName(r,t),tierText(r,t),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  }
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
@@ -2630,9 +2638,9 @@ const boardUI=(()=>{
    '<path transform="translate(0 3)" fill="#dc6717" d="'+path+'"/></g>';
  }
  function symbol(a){
-  const r=recipes[a.id],tier=tierText(r,tierFor(plan,a.id)),w=a.w,h=a.h,cx=w/2;
+  const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
   const [fill,stroke]=colors[a.type]||['#dfeeea','#6e9992'];
-  const name=((short[a.type]||machines[a.type])+' '+tier).trim();
+  const name=machineName(r,tierFor(plan,a.id),short[a.type]);
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
   const flow=o=>Object.keys(o).map(p=>products[p]).join(', ')||'—';
