@@ -174,6 +174,27 @@ function simplex(A,b,basis,cost){
  }
  throw Error('Solver iteration limit');
 }
+// Only charge excess that a dedicated supplier can avoid. A co-product from
+// another row, or a supplier with a second job, can have unavoidable surplus.
+function competingSupplies(plan,rows,links,fixed){
+ const active=new Set(rows),supplies=new Set();
+ for(const [p,id] of Object.entries(plan.sources)){
+  if(!active.has(id)||own(fixed,id)||links[id].length!==1)continue;
+  if(makers[p].some(other=>other!==id&&active.has(other)))continue;
+  const r=recipes[id];
+  if(Object.keys(r.o).some(k=>k!==p&&users[k].some(other=>active.has(other))))continue;
+  for(const input of Object.keys(r.i)){
+   const handler=plan.sinks[input];
+   if(!handler||handler===id||!active.has(handler)||own(fixed,handler))continue;
+   // This priority is safe when the handler can take the surplus directly.
+   // Don't force extra imports or expand a second disposal chain to do it.
+   const h=recipes[handler];
+   if(Object.keys(h.i).length!==1||Object.keys(h.o).some(k=>plan.sinks[k]))continue;
+   supplies.add(p);break;
+  }
+ }
+ return supplies;
+}
 function solve(plan){
  const {rows,links}=network(plan),fixed={...plan.fixed},target={},locked={},keys=new Set();
  const consumers=new Set(),netConsumption=new Set();
@@ -194,7 +215,8 @@ function solve(plan){
  }
  for(const id of rows)for(const p of [...Object.keys(recipes[id].i),...Object.keys(recipes[id].o)])keys.add(p);
  const free=rows.filter(id=>!own(fixed,id)), goods=[...keys],n=free.length,m=goods.length;
- const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,0,1]);
+ const competing=competingSupplies(plan,rows,links,fixed);
+ const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,0,0,1]);
  const required=p=>!!plan.sources[p]&&!consumers.has(p);
  for(const [i,p] of goods.entries()){
   let rhs=target[p]||0;
@@ -205,14 +227,14 @@ function solve(plan){
   const a=n+2*i;
   row[a]=sign;row[a+1]=-sign;
   A.push(row);b.push(Math.abs(rhs));basis.push(rhs<0?a+1:a);
-  // After production shortages, minimize both directions of error on signed
-  // targets before optional surplus handling, external inputs and machine time.
+  // After shortages, signed targets and assigned surplus, avoid making extra
+  // supply (e.g. steam) to use up a handler's input. Then minimize imports and time.
   // A bottleneck in a pinned producer should surface there, not as an
   // arbitrary cancellation of the requested downstream recipe.
   const bottleneck=required(p)&&own(fixed,plan.sources[p]);
   const exact=netConsumption.has(p)?1:0;
-  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,1,0],
-            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,0,0]);
+  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,0,1,0],
+            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,required(p)&&competing.has(p)?1:0,0,0]);
  }
  const x=n?simplex(A,b,basis,cost):[];
  const count={},balance={},imports=[],outputs=[],issues=[];

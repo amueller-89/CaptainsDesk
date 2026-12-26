@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs');
-const {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,simplex,layoutFor,layoutLimit,intersects}=Function(
+const {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}=Function(
  ['model','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
- ';return {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,simplex,layoutFor,layoutLimit,intersects}')();
+ ';return {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 let t=example(),r=solve(t);
 eq(r.count.hydro,2);eq(r.count.boil,1.25);eq(r.machines,7.25);eq(r.installed,8);eq(r.balance.water.input,33);
@@ -69,6 +69,8 @@ for(let n=0;n<480;n++){
  const keys=Object.keys(res.balance);
  const total=fn=>keys.reduce((sum,p)=>sum+fn(res.balance[p],p),0);
  const consumes=p=>res.target[p]<0;
+ const competing=competingSupplies(t,rows,res.links,t.fixed);
+ const avoidable=p=>competing.has(p)&&!consumes(p);
  cases.push({keys,rows,fixed:t.fixed,
   A:keys.map(p=>rows.map(id=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(t,id))),
   target:keys.map(p=>res.target[p]||0),
@@ -76,8 +78,10 @@ for(let n=0;n<480;n++){
   unfixed:keys.map(p=>Number(!!t.sources[p]&&!consumes(p)&&!(t.sources[p] in t.fixed))),
   consume:keys.map(p=>Number(consumes(p))),
   sink:keys.map(p=>Number(!!t.sinks[p]&&!consumes(p))),
+  competing:keys.map(p=>Number(avoidable(p))),
   cost:[total((b,p)=>(t.sources[p] in t.fixed)?0:b.shortage),total(b=>b.shortage),
    total(b=>b.consume?b.over+b.left:0),total(b=>b.consume?0:b.left),
+   total((b,p)=>avoidable(p)?b.excess:0),
    total(b=>b.consume?b.over:b.input),res.machines]});
 }
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(cases));

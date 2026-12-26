@@ -68,6 +68,27 @@ const run=new Function('assert','document','URL','setTimeout',code+`
  start(blank());addTarget('-gas:gasboil');check('gas',-6);
  action('tier','gasboil:3');check('gas',-12);eq(result.count.gasboil,1);
  route('sinks:gas:flare');check('gas',-12);eq(result.count.flare,1);
+ // A supplier must not turn surplus water into unwanted steam just because
+ // the boiler uses fewer machines than the chosen water handler.
+ start(blank('Water loop',1));addTarget('-sour:wstrip');
+ route('sources:steamHigh:wsteame');check('sour',-36);
+ eq(result.balance.water.excess,18);eq(result.count.wsteame,3/24);
+ route('sinks:water:wwatercell');check('sour',-36);
+ eq(result.balance.steamHigh.made,3);eq(result.balance.steamHigh.excess,0);
+ eq(result.balance.water.used,21);eq(result.balance.water.input,0);
+ eq(result.count.wwatercell,9);eq(result.balance.oxygen.excess,72);
+ eq(result.balance.hydrogen.excess,36);assert.deepEqual(result.issues,[]);
+ const loop=materialFlows(plan,result,layoutFor(plan,result));
+ const waterTo=id=>loop.edges.filter(e=>e.p==='water'&&loop.rates.get(e.to).a.id===id).reduce((s,e)=>s+e.rate,0);
+ eq(waterTo('wsteame'),3);eq(waterTo('wwatercell'),18);
+ action('tier','wwatercell:2');eq(result.count.wwatercell,2.25);
+ eq(result.count.wsteame,3/24);
+ change(q=>q.targets.push({p:'steamHigh',mode:'rate',value:6}));
+ eq(result.balance.steamHigh.made,9);eq(result.count.wwatercell,1.5);
+ change(q=>q.fixed.wsteame=0.5);
+ eq(result.balance.steamHigh.made,12);eq(result.count.wwatercell,9/8);
+ action('undo');action('undo');action('undo');action('undo');
+ eq(result.balance.water.excess,18);assert(!result.rows.includes('wwatercell'));
  start(wikiStarter(true));
  assert.throws(()=>setTarget(plan,'cp3','rate',-12),/No recipe/);
  assert.deepEqual(validate(clone(plan)),plan);

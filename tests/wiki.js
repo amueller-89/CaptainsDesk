@@ -37,14 +37,29 @@ for(const hub of [false,true]){
  p.layout=positions(items);
  assert.deepEqual(validate(JSON.parse(JSON.stringify(p))),p);
  if(!hub){
+  eq(r.installed,16);eq(r.balance.coal.input,60);
   for(const id of ['wsteel','woxygen2','wironbf2'])eq(r.count[id],4);
   eq(r.balance.oxygen.used,72);
   eq(r.balance.moltenIron.used,192);
  }else{
+  // Medium oil is an unassigned co-product. Refining it just to eliminate
+  // the surplus would raise the coal bill and produce unrequested naphtha.
+  eq(r.installed,46);eq(r.balance.coal.input,52.84375);
+  eq(r.balance.medium.excess,17);eq(r.balance.naphtha.excess,0);
   eq(r.balance.lab1.made,18);
   eq(r.balance.lab1.used,12);
  }
 }
+// The same priority applies outside a recycling loop. Salt production needs
+// 48 of the 72 brine from distillation. Electrolyze the remaining 24.
+const brine=blank('Brine split',1);
+brine.targets=[{p:'water',mode:'rate',value:108},{p:'glassMix',mode:'rate',value:60}];
+brine.sources={water:'wdesal',glassMix:'wmix',salt:'wsaltb'};
+brine.sinks={brine:'wbrinecell'};
+const split=solve(brine);
+eq(split.balance.brine.made,72);eq(split.balance.brine.used,72);
+eq(split.balance.salt.made,6);eq(split.balance.chlorine.made,16);
+assert.deepEqual(split.issues,[]);
 const p=blank();
 p.sources.steel='wsteel';
 for(let n=1;n<=17;n++){

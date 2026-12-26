@@ -773,6 +773,27 @@ function simplex(A,b,basis,cost){
  }
  throw Error('Solver iteration limit');
 }
+// Only charge excess that a dedicated supplier can avoid. A co-product from
+// another row, or a supplier with a second job, can have unavoidable surplus.
+function competingSupplies(plan,rows,links,fixed){
+ const active=new Set(rows),supplies=new Set();
+ for(const [p,id] of Object.entries(plan.sources)){
+  if(!active.has(id)||own(fixed,id)||links[id].length!==1)continue;
+  if(makers[p].some(other=>other!==id&&active.has(other)))continue;
+  const r=recipes[id];
+  if(Object.keys(r.o).some(k=>k!==p&&users[k].some(other=>active.has(other))))continue;
+  for(const input of Object.keys(r.i)){
+   const handler=plan.sinks[input];
+   if(!handler||handler===id||!active.has(handler)||own(fixed,handler))continue;
+   // This priority is safe when the handler can take the surplus directly.
+   // Don't force extra imports or expand a second disposal chain to do it.
+   const h=recipes[handler];
+   if(Object.keys(h.i).length!==1||Object.keys(h.o).some(k=>plan.sinks[k]))continue;
+   supplies.add(p);break;
+  }
+ }
+ return supplies;
+}
 function solve(plan){
  const {rows,links}=network(plan),fixed={...plan.fixed},target={},locked={},keys=new Set();
  const consumers=new Set(),netConsumption=new Set();
@@ -793,7 +814,8 @@ function solve(plan){
  }
  for(const id of rows)for(const p of [...Object.keys(recipes[id].i),...Object.keys(recipes[id].o)])keys.add(p);
  const free=rows.filter(id=>!own(fixed,id)), goods=[...keys],n=free.length,m=goods.length;
- const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,0,1]);
+ const competing=competingSupplies(plan,rows,links,fixed);
+ const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,0,0,1]);
  const required=p=>!!plan.sources[p]&&!consumers.has(p);
  for(const [i,p] of goods.entries()){
   let rhs=target[p]||0;
@@ -804,14 +826,14 @@ function solve(plan){
   const a=n+2*i;
   row[a]=sign;row[a+1]=-sign;
   A.push(row);b.push(Math.abs(rhs));basis.push(rhs<0?a+1:a);
-  // After production shortages, minimize both directions of error on signed
-  // targets before optional surplus handling, external inputs and machine time.
+  // After shortages, signed targets and assigned surplus, avoid making extra
+  // supply (e.g. steam) to use up a handler's input. Then minimize imports and time.
   // A bottleneck in a pinned producer should surface there, not as an
   // arbitrary cancellation of the requested downstream recipe.
   const bottleneck=required(p)&&own(fixed,plan.sources[p]);
   const exact=netConsumption.has(p)?1:0;
-  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,1,0],
-            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,0,0]);
+  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,0,1,0],
+            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,required(p)&&competing.has(p)?1:0,0,0]);
  }
  const x=n?simplex(A,b,basis,cost):[];
  const count={},balance={},imports=[],outputs=[],issues=[];
@@ -2201,7 +2223,7 @@ function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
- '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then meeting consumption targets, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
+ '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
