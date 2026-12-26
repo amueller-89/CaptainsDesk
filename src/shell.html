@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain's Desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ff8a3d'/%3E%3Cpath d='M5 25V11l8-5v7l8-5v7l6-3v13z' fill='%23222930'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="art"></div>
+<header><div class="bar">
+ <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffb365" d="M2 9 18 1l16 8-16 8Z"/><path fill="#ff8a38" d="m2 12 14.5 7.5V35L2 27.5Z"/><path fill="#ec642b" d="m34 12-14.5 7.5V35L34 27.5Z"/><path fill="#21292c" d="m12 6 16 8-4 2-16-8Z"/></svg>Captain's Desk</div>
+ <nav class="tabs" aria-label="Plan views">
+  <button id="productionTab" aria-controls="production" aria-pressed="true"><i data-icon="factory"></i>Production</button>
+  <button id="layoutTab" aria-controls="layout" aria-pressed="false"><i data-icon="grid"></i>Layout</button>
+ </nav>
+ <div class="push"></div>
+ <button data-act="help" class="sample" title="About the sample rates"><i data-icon="flask"></i>Sample data</button>
+ <button data-act="help" class="help icon" aria-label="How to use the planner" title="How to use the planner"><i data-icon="help"></i></button>
+</div></header>
+<main>
+ <div class="titlebar">
+  <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
+  <div class="tools">
+   <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button><button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+   <span class="divider"></span>
+   <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
+   <button class="neutral" data-act="new" title="New plan" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
+  </div>
+ </div>
+ <div id="storageNotice" hidden>Browser storage is unavailable. Use File to export your plan before closing.</div>
+ <div id="problem" role="status"></div>
+ <div class="columns" id="production">
+  <div class="work">
+   <section class="panel">
+    <div class="heading"><h2>Production targets</h2><button data-act="add" class="primary"><i data-icon="plus"></i>Add product</button></div>
+    <div id="targets"></div>
+   </section>
+   <section class="panel">
+    <div class="heading"><h2>Recipes <small id="rowCount"></small></h2><button data-act="default" class="default" id="default" title="Default machine tier"></button></div>
+    <div id="chain"></div>
+    <div class="total" id="total"></div>
+   </section>
+  </div>
+  <aside class="panel" id="balance"><div class="heading"><h2>Material balance</h2><span class="unit">per 60 s</span></div><div id="summary"></div></aside>
+ </div>
+ <section id="layout" class="panel" hidden aria-label="Machine layout">
+  <div class="mapbar">
+   <div class="seg">
+    <button id="pointerMode" class="on" aria-pressed="true" title="Select and move" aria-label="Select and move"><i data-icon="select"></i></button>
+    <button id="panMode" aria-pressed="false" title="Pan (Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
+   </div>
+   <button id="rotate" class="icon" title="Rotate selection clockwise (R)" aria-label="Rotate selection clockwise"><i data-icon="rotate"></i></button>
+   <span class="divider"></span>
+   <div id="mapStats"></div>
+   <span class="push"></span>
+   <button id="flowToggle" aria-pressed="true" title="Toggle material flowlines"><span class="switchTrack"></span>Flowlines</button>
+   <button id="arrange" class="neutral" title="Reset positions with five tiles between groups"><i data-icon="network"></i>Auto-arrange</button>
+   <span class="divider"></span>
+   <div class="zoom">
+    <button id="zoomOut" class="icon" aria-label="Zoom out"><i data-icon="minus"></i></button>
+    <button id="zoomValue" title="Reset zoom">100%</button>
+    <button id="zoomIn" class="icon" aria-label="Zoom in"><i data-icon="plus"></i></button>
+    <button id="fit" class="icon" title="Fit all machines (F)" aria-label="Fit all machines"><i data-icon="fit"></i></button>
+   </div>
+  </div>
+  <div id="board" tabindex="0" aria-label="Factory floor. Drag to select, Shift-click to toggle, arrow keys to move.">
+   <svg id="floor" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><g id="flowLayer"></g><g id="world"></g><rect id="marquee" width="0" height="0"/></svg>
+   <div id="flowTip" hidden role="tooltip"></div>
+   <div id="mapEmpty" hidden><b id="emptyText"></b><button id="backProduction" class="neutral">Go to production</button></div>
+  </div>
+  <div class="mapfoot"><div id="selection"></div><button id="geometry" title="About footprint sizes and ports"><i data-icon="info"></i>Estimated footprints</button></div>
+ </section>
+</main>
+<div id="layer" hidden></div>
+<div id="toast" role="status"></div>
+<input type="file" id="upload" accept=".json,application/json" hidden>
+<script>/*SCRIPT*/</script>
+</body></html>

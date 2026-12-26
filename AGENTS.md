@@ -1,0 +1,43 @@
+# Captain's Desk
+
+Work in this repository. Keep this guide current when behavior, architecture, checks or publication change. Keep the public README short.
+
+## Build and verify
+
+Run from the repository root with Python 3 and Node.js 22 or later. No runtime packages or game files are needed.
+
+```sh
+python3 build.py
+node tests/check.js
+node tests/files.js
+node tests/display.js
+node tests/layout.js
+node tests/flows.js
+git diff --check
+```
+
+For solver changes, also compare the objectives against HiGHS with NumPy and SciPy installed.
+
+```sh
+cases=$(mktemp)
+node tests/check.js "$cases"
+python3 tests/compare.py "$cases"
+```
+
+Edit the sources, rebuild and commit `docs/index.html` with the source changes. The HTML embeds scripts, CSS, SVG art, DM Sans fonts and their license. Keep it self-contained and usable directly from disk. Several tests exercise the embedded code by locating function boundaries. Update those tests if moving functions.
+
+## Code map
+
+- `src/model.js` defines the sample catalog, plan graph and Simplex solver. Rates are per 60 seconds. Rate targets set net delivery. Machine targets pin gross output. Round up once per recipe for the build count.
+- `src/app.js` handles production controls, validation, undo history, local storage and files. Retain the existing storage key and JSON format for compatibility. Validate imports and escape user text.
+- `src/placement.js` places copies on a tile grid. Automatic placement leaves five tiles between groups and one between copies. Preserve manual positions by recipe and copy index.
+- `src/flows.js` allocates internal transfers and groups them by product. `src/layout.js` renders the SVG floor, selection, movement and hover details. Shared lines show product totals. Branches show a machine's share. Keep product colors stable on hover.
+- `src/shell.html`, `src/ui.css` and `src/icons.js` define the interface and illustrations. Font attribution is in `fonts/OFL.txt`.
+
+## Manual checks and publication
+
+Open `docs/index.html` in the in-app browser. Leave Chrome closed. Use a fresh browser origin for tests that edit plans. Advanced diesel at 72 per 60 seconds should show eight machines and five shared product lines. Check steam at 30 total, 15 per boiler and 12 per tower. Test group dragging, undo, reload and JSON round-trip.
+
+GitHub Pages serves `/docs` from `main` at https://amueller-89.github.io/CaptainsDesk/. A push to main publishes the rebuilt HTML. Check the Pages build status and compare the live response with the committed file. Keep local plans, user exports and unrelated blueprint or site files out of this public repository.
+
+Recipe rates and machine tiers are illustrative. Assembly geometry comes from an offline hub reference. Other footprints are estimates. Flowlines are schematic. No in-game validation, physical transport routing or blueprint export is implemented.
