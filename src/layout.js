@@ -1,6 +1,11 @@
 // SVG coordinates inside #world are tiles. The camera transform alone uses pixels.
 const boardUI=(()=>{
  const board=$('board'),world=$('world'),marquee=$('marquee');
+ // macOS sends Three Finger Drag as a normal primary-button drag.
+ const mac=/^Mac/i.test(navigator.userAgentData?.platform||navigator.platform);
+ board.classList.toggle('grabFloor',mac);
+ const selectionHint=mac?'Shift-drag to select · Drag empty space to pan':'Drag a box to select · Right-drag to pan';
+ board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
  const colors={
   tower:['#f7e4d9','#aa7660'],refinery:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
   cell:['#dceefa','#6093ae'],boiler:['#e4e9ef','#788b9f'],assembly:['#e1e9fa','#738ab7'],
@@ -270,7 +275,7 @@ const boardUI=(()=>{
    text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
-  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':'Drag a box or Shift-click to select · Space + drag to pan · Scroll to zoom';
+  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':selectionHint+' · Scroll to zoom';
   $('selection').innerHTML=text;
   $('rotate').disabled=!list.length;
  }
@@ -323,12 +328,13 @@ const boardUI=(()=>{
   return {x:e.clientX-rect.left,y:e.clientY-rect.top};
  }
  function start(e){
-  if(gesture||!items.length||e.button>1)return;
+  if(gesture||!items.length||e.button>2)return;
   clearHover();e.preventDefault();board.focus({preventScroll:true});
   const {x,y}=locate(e),key=e.target.closest('.unitBlock')?.dataset.key;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
-  const kind=pan||space||e.button===1?'pan':key?'move':'box';
-  gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
+  const grabFloor=mac&&!key&&!multi&&!pan&&!space&&e.button===0&&e.pointerType==='mouse';
+  const kind=pan||space||e.button===1||e.button===2||grabFloor?'pan':key?'move':'box';
+  gesture={kind,x,y,tx,ty,key,multi,grabFloor,before:new Set(selected),pointer:e.pointerId};
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -379,6 +385,7 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
+  if(g.grabFloor&&!g.dragged)select(new Set());
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -386,6 +393,7 @@ const boardUI=(()=>{
   if(g.move&&(g.mx||g.my))commit(g.move);
   details();
  }
+ board.addEventListener('contextmenu',e=>{if(items.length&&e.button===2)e.preventDefault()});
  board.addEventListener('pointerdown',start);
  board.addEventListener('pointermove',preview);
  board.addEventListener('pointerup',finish);
@@ -410,7 +418,7 @@ const boardUI=(()=>{
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
   '<p>The assembly uses the 5 × 6 footprint from the offline hub reference. Blue arrows mark three inputs and orange marks the output. Other sizes are estimates. Their port positions are unknown.</p>'+
-  '<p>Drag a box or Shift-click to select machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
+  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
  document.addEventListener('keydown',e=>{
   if($('layout').hidden||!layer.hidden||e.target.matches('input,textarea'))return;
   const key=e.key.toLowerCase();

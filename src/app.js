@@ -425,7 +425,7 @@ function help(){
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
- '<p><b>Layout.</b> Drag a rectangle or Shift-click to select several machines. Drag the selection to move it. Press R to rotate, F to fit, or hold Space and drag to pan. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Layout.</b> Shift-drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, drag empty space to pan. This also works with Three Finger Drag enabled in macOS. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){

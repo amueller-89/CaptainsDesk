@@ -12,6 +12,7 @@ node tests/check.js
 node tests/files.js
 node tests/display.js
 node tests/layout.js
+node tests/panning.js
 node tests/flows.js
 node tests/wiki.js
 git diff --check
@@ -38,7 +39,7 @@ Edit the sources, rebuild and commit `docs/index.html` with the source changes. 
 
 ## Manual checks and publication
 
-Open `docs/index.html` in the in-app browser. Leave Chrome closed. Use a fresh browser origin for tests that edit plans. Advanced diesel at 72 per 60 seconds should show eight machines and five shared product lines. Check steam at 30 total, 15 per boiler and 12 per tower. File → Steelworks should show four machines in one row for each of the three steel stages. File → Assembly hub should have no shortages or sample rates. Test group dragging, undo, reload and JSON round-trip.
+Open `docs/index.html` in the in-app browser. Leave Chrome closed. Use a fresh browser origin for tests that edit plans. Advanced diesel at 72 per 60 seconds should show eight machines and five shared product lines. Check steam at 30 total, 15 per boiler and 12 per tower. File → Steelworks should show four machines in one row for each of the three steel stages. File → Assembly hub should have no shortages or sample rates. Test group dragging, undo, reload and JSON round-trip. Right-drag anywhere on the canvas to pan without changing selection. On Mac, primary drag on the background also pans so macOS Three Finger Drag works. Shift-drag selects a box. Verify ordinary machine drags still move the selection.
 
 GitHub Pages serves `/docs` from `main` at https://amueller-89.github.io/CaptainsDesk/. A push to main publishes the rebuilt HTML. Check the Pages build status and compare the live response with the committed file. Keep local plans, user exports and unrelated blueprint or site files out of this public repository.
 

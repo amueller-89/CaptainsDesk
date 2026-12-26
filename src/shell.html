@@ -49,7 +49,7 @@
   <div class="mapbar">
    <div class="seg">
     <button id="pointerMode" class="on" aria-pressed="true" title="Select and move" aria-label="Select and move"><i data-icon="select"></i></button>
-    <button id="panMode" aria-pressed="false" title="Pan (Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
+    <button id="panMode" aria-pressed="false" title="Pan (right-drag or Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
    </div>
    <button id="rotate" class="icon" title="Rotate selection clockwise (R)" aria-label="Rotate selection clockwise"><i data-icon="rotate"></i></button>
    <span class="divider"></span>
@@ -65,7 +65,7 @@
     <button id="fit" class="icon" title="Fit all machines (F)" aria-label="Fit all machines"><i data-icon="fit"></i></button>
    </div>
   </div>
-  <div id="board" tabindex="0" aria-label="Factory floor. Drag to select, Shift-click to toggle, arrow keys to move.">
+  <div id="board" tabindex="0" aria-label="Factory floor">
    <svg id="floor" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><g id="flowLayer"></g><g id="world"></g><rect id="marquee" width="0" height="0"/></svg>
    <div id="flowTip" hidden role="tooltip"></div>
    <div id="mapEmpty" hidden><b id="emptyText"></b><button id="backProduction" class="neutral">Go to production</button></div>

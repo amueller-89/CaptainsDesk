@@ -414,8 +414,9 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .unitBlock text{font-weight:700;fill:#243438;text-anchor:middle}
 .unitBlock .dimension{fill:#4a6066;font-weight:400}
 #board.far .detail,#board.distant .art{display:none}
-#board.pan,#board.pan .unitBlock{cursor:grab}
+#board.grabFloor,#board.pan{cursor:grab}
 #board.moving,#board.moving .unitBlock{cursor:grabbing}
+#board:is(.grabFloor,.pan,.moving) .flowLink{cursor:inherit}
 #mapEmpty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;cursor:default;text-align:center;padding:12px;background:#f6f8f6b3}
 .mapfoot{border-top:1px solid var(--line);justify-content:space-between;padding:8px 16px;gap:8px;min-height:44px}
 .mapfoot button{padding:4px;white-space:nowrap;font-weight:400}
@@ -537,7 +538,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
   <div class="mapbar">
    <div class="seg">
     <button id="pointerMode" class="on" aria-pressed="true" title="Select and move" aria-label="Select and move"><i data-icon="select"></i></button>
-    <button id="panMode" aria-pressed="false" title="Pan (Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
+    <button id="panMode" aria-pressed="false" title="Pan (right-drag or Space + drag)" aria-label="Pan"><i data-icon="hand"></i></button>
    </div>
    <button id="rotate" class="icon" title="Rotate selection clockwise (R)" aria-label="Rotate selection clockwise"><i data-icon="rotate"></i></button>
    <span class="divider"></span>
@@ -553,7 +554,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
     <button id="fit" class="icon" title="Fit all machines (F)" aria-label="Fit all machines"><i data-icon="fit"></i></button>
    </div>
   </div>
-  <div id="board" tabindex="0" aria-label="Factory floor. Drag to select, Shift-click to toggle, arrow keys to move.">
+  <div id="board" tabindex="0" aria-label="Factory floor">
    <svg id="floor" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><g id="flowLayer"></g><g id="world"></g><rect id="marquee" width="0" height="0"/></svg>
    <div id="flowTip" hidden role="tooltip"></div>
    <div id="mapEmpty" hidden><b id="emptyText"></b><button id="backProduction" class="neutral">Go to production</button></div>
@@ -1953,7 +1954,7 @@ function help(){
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
- '<p><b>Layout.</b> Drag a rectangle or Shift-click to select several machines. Drag the selection to move it. Press R to rotate, F to fit, or hold Space and drag to pan. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Layout.</b> Shift-drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, drag empty space to pan. This also works with Three Finger Drag enabled in macOS. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
@@ -2056,6 +2057,11 @@ render();
 // SVG coordinates inside #world are tiles. The camera transform alone uses pixels.
 const boardUI=(()=>{
  const board=$('board'),world=$('world'),marquee=$('marquee');
+ // macOS sends Three Finger Drag as a normal primary-button drag.
+ const mac=/^Mac/i.test(navigator.userAgentData?.platform||navigator.platform);
+ board.classList.toggle('grabFloor',mac);
+ const selectionHint=mac?'Shift-drag to select · Drag empty space to pan':'Drag a box to select · Right-drag to pan';
+ board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
  const colors={
   tower:['#f7e4d9','#aa7660'],refinery:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
   cell:['#dceefa','#6093ae'],boiler:['#e4e9ef','#788b9f'],assembly:['#e1e9fa','#738ab7'],
@@ -2325,7 +2331,7 @@ const boardUI=(()=>{
    text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
-  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':'Drag a box or Shift-click to select · Space + drag to pan · Scroll to zoom';
+  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':selectionHint+' · Scroll to zoom';
   $('selection').innerHTML=text;
   $('rotate').disabled=!list.length;
  }
@@ -2378,12 +2384,13 @@ const boardUI=(()=>{
   return {x:e.clientX-rect.left,y:e.clientY-rect.top};
  }
  function start(e){
-  if(gesture||!items.length||e.button>1)return;
+  if(gesture||!items.length||e.button>2)return;
   clearHover();e.preventDefault();board.focus({preventScroll:true});
   const {x,y}=locate(e),key=e.target.closest('.unitBlock')?.dataset.key;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
-  const kind=pan||space||e.button===1?'pan':key?'move':'box';
-  gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
+  const grabFloor=mac&&!key&&!multi&&!pan&&!space&&e.button===0&&e.pointerType==='mouse';
+  const kind=pan||space||e.button===1||e.button===2||grabFloor?'pan':key?'move':'box';
+  gesture={kind,x,y,tx,ty,key,multi,grabFloor,before:new Set(selected),pointer:e.pointerId};
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -2434,6 +2441,7 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
+  if(g.grabFloor&&!g.dragged)select(new Set());
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -2441,6 +2449,7 @@ const boardUI=(()=>{
   if(g.move&&(g.mx||g.my))commit(g.move);
   details();
  }
+ board.addEventListener('contextmenu',e=>{if(items.length&&e.button===2)e.preventDefault()});
  board.addEventListener('pointerdown',start);
  board.addEventListener('pointermove',preview);
  board.addEventListener('pointerup',finish);
@@ -2465,7 +2474,7 @@ const boardUI=(()=>{
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
   '<p>The assembly uses the 5 × 6 footprint from the offline hub reference. Blue arrows mark three inputs and orange marks the output. Other sizes are estimates. Their port positions are unknown.</p>'+
-  '<p>Drag a box or Shift-click to select machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
+  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
  document.addEventListener('keydown',e=>{
   if($('layout').hidden||!layer.hidden||e.target.matches('input,textarea'))return;
   const key=e.key.toLowerCase();
