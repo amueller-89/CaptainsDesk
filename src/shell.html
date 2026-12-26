@@ -40,10 +40,14 @@
    <section class="panel">
     <div class="heading"><h2>Recipes <small id="rowCount"></small></h2><button data-act="default" class="default" id="default" title="Default machine tier"></button></div>
     <div id="chain"></div>
-    <div class="total" id="total"></div>
+    <div class="total" id="total" hidden>
+     <span><i data-icon="factory"></i><span><b id="buildCount"></b> <span id="buildLabel"></span><span class="buildSuffix"> to build</span></span></span>
+     <span data-tip="Power data unavailable"><i data-icon="power"></i>Power <b aria-label="Unavailable">—</b></span>
+     <span data-tip="Worker data unavailable"><i data-icon="workers"></i>Workers <b aria-label="Unavailable">—</b></span>
+    </div>
    </section>
   </div>
-  <aside class="panel" id="balance"><div class="heading"><h2>Material balance</h2><span class="unit">per 60 s</span></div><div id="summary"></div></aside>
+  <aside class="panel" id="balance" aria-label="Inputs and outputs"><div id="summary"></div></aside>
  </div>
  <section id="layout" class="panel" hidden aria-label="Machine layout">
   <div class="mapbar">

@@ -129,7 +129,7 @@ function preserveTargetCounts(next){
 function targetField(t,mode){
  const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
  const hint=rate?'Net output per 60 seconds after internal use':'Machines at full load, including internal demand';
- return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate / 60 s':'Machines')+'</label>'+
+ return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate':'Machines')+'</label>'+
  '<div class="stepper"><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
  '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="0" max="1000000000">'+
  '<button'+act('more',key)+' aria-label="Increase '+label+'">'+ico('plus',14)+'</button></div>';
@@ -185,13 +185,13 @@ function balanceRow(p,input){
  (goal?'<small>'+(b.shortage?'Short':b.need&&b.excess?'+'+esc(fmt(b.excess)):'Target')+'</small>':'')+'<span class="num">'+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
 }
 function group(keys,input){
- return '<div class="subhead '+(input?'':'output')+'"><h3>'+ico(input?'ins':'outs',18)+(input?'Inputs':'Outputs')+'</h3><small>'+keys.length+'</small></div><div class="balanceList">'+
+ return '<div class="subhead '+(input?'':'output')+'"><h2>'+ico(input?'ins':'outs',18)+(input?'Inputs':'Outputs')+'</h2><small>'+keys.length+'</small></div><div class="balanceList">'+
  (keys.map(p=>balanceRow(p,input)).join('')||'<p>'+(input?'No external inputs':'No net outputs')+'</p>')+'</div>';
 }
 function calculate(){
  stopReorder();clearTrace();
  result=solve(plan);syncTargets();
- const {rows,issues,installed,machines:load}=result;
+ const {rows,issues,installed}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
   const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
@@ -200,10 +200,11 @@ function calculate(){
  $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
  $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
  $('rowCount').textContent=rows.length;
- $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
+ $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs</span><span></span><span>Outputs</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
  $('total').hidden=!rows.length;
- $('total').innerHTML=ico('factory',17)+'<span><b>'+installed+'</b> machines to build</span><span class="push"></span><span'+tip('Total machine equivalents before rounding each recipe up.')+'><b>'+esc(fmt(load))+'</b> at full load</span>';
+ $('buildCount').textContent=installed;
+ $('buildLabel').textContent=installed===1?'machine':'machines';
  $('summary').innerHTML=group(result.imports,true)+group(result.outputs,false);
 }
 function render(){
@@ -420,7 +421,7 @@ function plans(button){
 }
 function files(button){
  openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
- option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('starter','steel',ico('factory'),'Steelworks','Wiki · 96 steel / 60 s')+
+ option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('starter','steel',ico('factory'),'Steelworks','Wiki · 96 steel')+
  option('starter','hub',ico('network'),'Assembly hub','Wiki · parts, labs and maintenance')+
  option('demo','',ico('reset'),'Advanced diesel','Sample recipes')+
  option('help','',ico('help'),'How it works')),button,true);
@@ -491,12 +492,12 @@ function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p),id=plan[side][p];
  const options=catalogIds(source?makers[p]:users[p],result.rows);
  const b=result.balance[p];
- const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):'')+'  / 60 s':'';
+ const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):''):'';
  let content=explain(signature);
  if(!source&&b?.need)content+=explain('The target is reserved first. These recipes use any extra output.');
  if(!source||!isTarget)content+=menu(option('route',side+':'+p+':',ico(source?'ins':'outs',20),source?'Import as needed':'Keep as output',source?'Import the remaining demand':'Leave surplus available for export',!id));
  if(options.length){
-  content+='<div class="line"><span class="eyebrow">One machine · per 60 s</span></div>'+menu(options.map(rid=>{
+  content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=tierFor(plan,rid);
    return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
@@ -529,7 +530,7 @@ function route(key){
 function tierPicker(id,button){
  const r=recipes[id],allowed=r?r.tiers:[1,2,3,4,5],selected=r?plan.tiers[id]:plan.tier;
  let choices=r?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!selected):'';
- choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),r?machineName(r,t):'Tier '+roman[t],r?(r.url?'Wiki · per 60 s':'Sample · per 60 s'):'',selected===t,r?formula(id,multiplier(id,t)):'')).join('');
+ choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),r?machineName(r,t):'Tier '+roman[t],r?(r.url?'Wiki':'Sample'):'',selected===t,r?formula(id,multiplier(id,t)):'')).join('');
  openBox(r?'Machine tier':'Default machine tier',explain(r?'Changing this machine overrides the plan default.':'Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
 }
 function fix(id,button){
@@ -547,11 +548,11 @@ function sourceList(){
   const r=recipes[id];
   return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
  }).join('');
- openBox('Recipe sources','<div class="block"><p>Wiki rates use Captain difficulty and show one machine at full load per 60 seconds. Sample recipes use illustrative values. Mining, crops, forestry and scrap can be supplied externally.</p><p>Choose a recipe name to change the process. File includes separate Steelworks and Assembly hub examples.</p>'+rows+'</div>');
+ openBox('Recipe sources','<div class="block"><p>Wiki rates use Captain difficulty and show one machine at full load. Sample recipes use illustrative values. Mining, crops, forestry and scrap can be supplied externally.</p><p>Choose a recipe name to change the process. File includes separate Steelworks and Assembly hub examples.</p>'+rows+'</div>');
 }
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
- '<p><b>Start with a product.</b> Edit either field. Rate is net output per 60 seconds after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
+ '<p><b>Start with a product.</b> Edit either field. Rate is net output after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+

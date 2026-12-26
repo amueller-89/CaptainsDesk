@@ -93,12 +93,13 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .part.linked{background:#eff6f2;border-color:#dbeae0}
 .part.linked .ico{color:var(--green)}
 .arrow{color:#9ba6a5}
-.total{padding:14px 21px;gap:6px;font-size:14px;color:#626e71;flex-wrap:wrap;background:#fbfcfb}
+.total{padding:15px 21px;gap:12px;font-size:14px;color:#626e71;background:#fbfcfb}
+.total>span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .total b{color:var(--ink)}
-.total .ico{margin-right:3px}
+.total .ico{color:#576568}
 .unit{font-size:13px;color:var(--muted);white-space:nowrap}
 .subhead{padding:16px 20px 8px}
-.subhead h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:-.2px}
+.subhead h2{gap:8px;font-size:15px;font-weight:700;letter-spacing:-.2px}
 .subhead .ico{color:var(--blue)}
 .output .ico{color:#ca641f}
 .balanceList{padding:0 11px 12px}
@@ -239,12 +240,15 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .balanceRow{padding:7px;gap:10px}
  .balanceRow .num{font-size:15px}
  .help.icon{width:25px}
- .total>.ico{display:none}
+ .total .buildSuffix{display:none}
+ .total>span{gap:4px}
  .total{font-size:12px}
+ .total .ico{width:15px}
  .titlebar .planName{font-size:21px}
  .work,.columns{gap:13px}
 }
 @media(max-width:365px){
+ .total .ico{display:none}
  .qty .stepper button{width:22px}
  .bar .sample .ico,.part .ico{display:none}
  .tools .icon{width:24px}
@@ -273,7 +277,6 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 }
 @media(min-width:961px){
 #balance{position:sticky;top:15px;max-height:calc(100dvh - 30px);overflow:auto;scrollbar-width:thin}
-#balance>.heading{position:sticky;top:0;background:white;z-index:1}
 }
 .addRow{display:flex;align-items:center}
 .addRow .option{flex:1}
