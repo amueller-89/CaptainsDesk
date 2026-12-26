@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs');
 const {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,simplex,layoutFor,layoutLimit,intersects}=Function(
- ['model','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
+ ['model','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
  ';return {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,simplex,layoutFor,layoutLimit,intersects}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 let t=example(),r=solve(t);
@@ -44,7 +44,7 @@ for(let n=0;n<360;n++){
   if(users[p].length&&rand()<.27)t.sinks[p]=pick(users[p]);
  }
  for(const p of Object.keys(t.sources))if(rand()<.15)t.targets.push({p,value:1+Math.floor(rand()*100),mode:'rate'});
- t.tier=pick([1,2,3]);prune(t);
+ t.tier=pick([1,2,3,4,5]);prune(t);
  const {rows}=network(t);
  for(const id of rows)if(rand()<.09)t.fixed[id]=Math.floor(rand()*4);
  const res=solve(t);

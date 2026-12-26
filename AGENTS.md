@@ -13,6 +13,7 @@ node tests/files.js
 node tests/display.js
 node tests/layout.js
 node tests/flows.js
+node tests/wiki.js
 git diff --check
 ```
 
@@ -29,15 +30,16 @@ Edit the sources, rebuild and commit `docs/index.html` with the source changes. 
 ## Code map
 
 - `src/model.js` defines the sample catalog, plan graph and Simplex solver. Rates are per 60 seconds. Rate targets set net delivery. Machine targets pin gross output. Round up once per recipe for the build count.
+- `src/wiki.js` adds manually entered Captain difficulty recipes from the official wiki. Record the product page and check inputs, byproducts and outputs per 60 seconds for every tier. Use a recipe-specific scale for proportional changes and separate recipes for different ratios. Keep IDs lowercase alphanumeric and stable for saved layouts. Give new products an icon and palette entry and new machines a footprint. The two wiki starters stop at raw imports.
 - `src/app.js` handles production controls, validation, undo history, local storage and files. Retain the existing storage key and JSON format for compatibility. Validate imports and escape user text.
-- `src/placement.js` places copies on a tile grid. Automatic placement leaves five tiles between groups and one between copies. Preserve manual positions by recipe and copy index.
+- `src/placement.js` places copies on a tile grid. Automatic placement leaves five tiles between groups and one between copies. Keep each recipe in one horizontal row, splitting only even counts above four into two equal rows. Preserve manual positions by recipe and copy index.
 - `src/flows.js` allocates internal transfers and groups them by product. `src/layout.js` renders the SVG floor, selection, movement and hover details. Shared lines show product totals. Branches show a machine's share. Keep product colors stable on hover.
 - `src/shell.html`, `src/ui.css` and `src/icons.js` define the interface and illustrations. Font attribution is in `fonts/OFL.txt`.
 
 ## Manual checks and publication
 
-Open `docs/index.html` in the in-app browser. Leave Chrome closed. Use a fresh browser origin for tests that edit plans. Advanced diesel at 72 per 60 seconds should show eight machines and five shared product lines. Check steam at 30 total, 15 per boiler and 12 per tower. Test group dragging, undo, reload and JSON round-trip.
+Open `docs/index.html` in the in-app browser. Leave Chrome closed. Use a fresh browser origin for tests that edit plans. Advanced diesel at 72 per 60 seconds should show eight machines and five shared product lines. Check steam at 30 total, 15 per boiler and 12 per tower. File → Steelworks should show four machines in one row for each of the three steel stages. File → Assembly hub should have no shortages or sample rates. Test group dragging, undo, reload and JSON round-trip.
 
 GitHub Pages serves `/docs` from `main` at https://amueller-89.github.io/CaptainsDesk/. A push to main publishes the rebuilt HTML. Check the Pages build status and compare the live response with the committed file. Keep local plans, user exports and unrelated blueprint or site files out of this public repository.
 
-Recipe rates and machine tiers are illustrative. Assembly geometry comes from an offline hub reference. Other footprints are estimates. Flowlines are schematic. No in-game validation, physical transport routing or blueprint export is implemented.
+Legacy sample recipes have no source URL. Preserve their original rates and IDs when updating wiki data. Assembly geometry comes from an offline hub reference. Other footprints are estimates. Flowlines are schematic. No in-game validation, physical transport routing or blueprint export is implemented.

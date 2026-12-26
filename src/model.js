@@ -1,5 +1,5 @@
 'use strict';
-// Fictional inputs and rates for the interface prototype. Rates are per 60 seconds at tier II.
+// Original sample catalog, retained for saved plans. Wiki data loads in wiki.js.
 const products={
  diesel:'Diesel',light:'Light oil',crude:'Crude oil',heavy:'Heavy oil',naphtha:'Naphtha',gas:'Fuel gas',
  steam:'Steam',water:'Water',sour:'Sour water',hydrogen:'Hydrogen',oxygen:'Oxygen',exhaust:'Exhaust',
@@ -15,7 +15,7 @@ const machines={
  oil:'Oil pump',reactor:'Chemical plant',flare:'Flare',furnace:'Furnace',assembly:'Assembly',mine:'Mine',
  crusher:'Crusher',pump:'Pump',waterworks:'Water treatment',farm:'Forestry',kiln:'Kiln',mixer:'Mixer',mill:'Mill'
 };
-const roman=['','I','II','III'], speeds=[0,.5,1,2];
+const roman=['','I','II','III','IV','V'], speeds=[0,.5,1,2];
 const recipes={}, makers={},users={};
 for(const key of Object.keys(products)){makers[key]=[];users[key]=[]}
 function recipe(id,name,m,i,o,tiers=[1,2,3]){
@@ -90,7 +90,8 @@ function tierFor(plan,id){
  const allowed=recipes[id].tiers;
  return plan.tiers[id]??allowed.reduce((a,b)=>Math.abs(a-plan.tier)<=Math.abs(b-plan.tier)?a:b);
 }
-function factor(plan,id){return speeds[tierFor(plan,id)]}
+function multiplier(id,t){return (recipes[id].scale||speeds)[t]}
+function factor(plan,id){return multiplier(id,tierFor(plan,id))}
 function network(plan){
  // Walk both ways, once per recipe. Unreachable branches are excluded immediately.
  const rows=[],links={},seen=new Set(),queue=plan.targets.map(t=>['sources',t.p]);

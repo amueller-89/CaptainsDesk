@@ -489,6 +489,10 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #flowToggle{order:7;margin:0 0 0 auto;padding:4px}
  #mapStats{width:auto;gap:6px}
 }
+.bar .sample.wiki{color:#b4edcf;background:#253e35;border-color:#416656}
+.sourceRow{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sourceRow a{color:var(--blue);white-space:nowrap}
+.sourceRow:first-of-type{margin-top:12px}
 </style>
 </head>
 <body>
@@ -500,7 +504,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
   <button id="layoutTab" aria-controls="layout" aria-pressed="false"><i data-icon="grid"></i>Layout</button>
  </nav>
  <div class="push"></div>
- <button data-act="help" class="sample" title="About the sample rates"><i data-icon="flask"></i>Sample data</button>
+ <button data-act="sources" class="sample" id="dataMode" title="Recipe sources and difficulty">Recipe data</button>
  <button data-act="help" class="help icon" aria-label="How to use the planner" title="How to use the planner"><i data-icon="help"></i></button>
 </div></header>
 <main>
@@ -561,7 +565,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 <div id="toast" role="status"></div>
 <input type="file" id="upload" accept=".json,application/json" hidden>
 <script>'use strict';
-// Fictional inputs and rates for the interface prototype. Rates are per 60 seconds at tier II.
+// Original sample catalog, retained for saved plans. Wiki data loads in wiki.js.
 const products={
  diesel:'Diesel',light:'Light oil',crude:'Crude oil',heavy:'Heavy oil',naphtha:'Naphtha',gas:'Fuel gas',
  steam:'Steam',water:'Water',sour:'Sour water',hydrogen:'Hydrogen',oxygen:'Oxygen',exhaust:'Exhaust',
@@ -577,7 +581,7 @@ const machines={
  oil:'Oil pump',reactor:'Chemical plant',flare:'Flare',furnace:'Furnace',assembly:'Assembly',mine:'Mine',
  crusher:'Crusher',pump:'Pump',waterworks:'Water treatment',farm:'Forestry',kiln:'Kiln',mixer:'Mixer',mill:'Mill'
 };
-const roman=['','I','II','III'], speeds=[0,.5,1,2];
+const roman=['','I','II','III','IV','V'], speeds=[0,.5,1,2];
 const recipes={}, makers={},users={};
 for(const key of Object.keys(products)){makers[key]=[];users[key]=[]}
 function recipe(id,name,m,i,o,tiers=[1,2,3]){
@@ -652,7 +656,8 @@ function tierFor(plan,id){
  const allowed=recipes[id].tiers;
  return plan.tiers[id]??allowed.reduce((a,b)=>Math.abs(a-plan.tier)<=Math.abs(b-plan.tier)?a:b);
 }
-function factor(plan,id){return speeds[tierFor(plan,id)]}
+function multiplier(id,t){return (recipes[id].scale||speeds)[t]}
+function factor(plan,id){return multiplier(id,tierFor(plan,id))}
 function network(plan){
  // Walk both ways, once per recipe. Unreachable branches are excluded immediately.
  const rows=[],links={},seen=new Set(),queue=plan.targets.map(t=>['sources',t.p]);
@@ -776,11 +781,208 @@ function solve(plan){
  return {rows,count,locked,links,target,machines,installed,balance,imports,outputs,issues};
 }
 
+// Hand-entered Captain difficulty, per 60 seconds. Each source is the wiki
+// product page containing the recipe. No network access is needed at runtime.
+Object.assign(products,{
+ vp1:'Vehicle parts I',vp2:'Vehicle parts II',lab1:'Lab equipment I',lab2:'Lab equipment II',maint1:'Maintenance I',
+ moltenIron:'Molten iron',moltenSteel:'Molten steel',moltenCopper:'Molten copper',impure:'Impure copper',
+ ironCrushed:'Crushed iron ore',copperCrushed:'Crushed copper ore',ironScrap:'Iron scrap',copperScrap:'Copper scrap',
+ graphite:'Graphite',nitrogen:'Nitrogen',co2:'Carbon dioxide',chlorine:'Chlorine',steamHigh:'Steam (high)',
+ steamLow:'Steam (low)',steamSpent:'Steam (depleted)',medium:'Medium oil',glassMix:'Glass mix',
+ moltenGlass:'Molten glass',brokenGlass:'Broken glass',slagCrushed:'Crushed slag',manufactured:'Manufactured sand',
+ quartz:'Quartz',quartzCrushed:'Crushed quartz',ethanol:'Ethanol',corn:'Corn',cornMash:'Corn mash',feed:'Animal feed',
+ cane:'Sugar cane',sugar:'Sugar',biomass:'Biomass',sludge:'Sludge',filter:'Filter media',
+ titaniumOre:'Titanium ore',titaniumCrushed:'Crushed titanium ore',titaniumSlag:'Titanium slag'
+});
+Object.assign(machines,{
+ blast:'Blast furnace',arc:'Arc furnace',oxygenFurnace:'Oxygen furnace',caster:'Metal caster',cooled:'Cooled caster',
+ separator:'Air separator',copperCell:'Copper electrolysis',glassMaker:'Glass maker',concrete:'Concrete mixer',
+ rotary:'Rotary kiln',gasKiln:'Rotary kiln (gas)',shredder:'Shredder',rubberMaker:'Rubber maker',evap:'Evaporation pond',
+ ground:'Groundwater pump',seaPump:'Seawater pump',basicDist:'Basic distiller',thermal:'Thermal desalinator',
+ stage1:'Distillation stage I',stage2:'Distillation stage II',stage3:'Distillation stage III',cracking:'Cracking unit',
+ scrubber:'Exhaust scrubber',gasBoiler:'Boiler (gas)',electricBoiler:'Boiler (electric)',coalMaker:'Coal maker',
+ depot:'Maintenance depot',basicDepot:'Maintenance depot (basic)',ferment:'Fermentation tank',food:'Food processor',
+ treatment:'Wastewater treatment',cooling:'Cooling tower',polymer:'Polymerization plant'
+});
+for(const p of Object.keys(products)){makers[p]??=[];users[p]??=[]}
+const wikiBase='https://coigame.com/Wiki/';
+function wiki(page,id,name,m,i,o,scale={1:1}){
+ recipe(id,name,m,i,o,Object.keys(scale).map(Number));
+ Object.assign(recipes[id],{scale,url:wikiBase+page});
+}
+const doubleRate={1:1,2:2},crushing={1:1,2:6},assembly={1:.25,2:.5,3:1,4:2,5:4};
+const fromII={2:.5,3:1,4:2,5:4},fromIII={3:1,4:2,5:4};
+// Hub assembly rates are based on Assembly III. Earlier tiers only exist for some recipes.
+wiki('457/Construction-Parts','wcp1','Construction I · steel','assembly',{steel:12,wood:12,slab:18},{cp1:24},fromIII);
+wiki('457/Construction-Parts','wcpiron','Construction I · iron','assembly',{iron:18,wood:18,slab:24},{cp1:24},assembly);
+wiki('458/Construction-Parts-II','wcp2','Construction parts II','assembly',{cp1:24,electronics:12},{cp2:12},assembly);
+wiki('459/Construction-Parts-III','wcp3','Construction parts III','assembly',{cp2:12,steel:6},{cp3:6},fromII);
+wiki('541/Mechanical-Parts','wparts','Mechanical parts · steel','assembly',{steel:12},{parts:24},fromIII);
+wiki('541/Mechanical-Parts','wpartsiron','Mechanical parts · iron','assembly',{iron:30},{parts:24},assembly);
+wiki('482/Electronics','welecs','Electronics','assembly',{rubber:4,copper:24},{electronics:24},assembly);
+wiki('641/Vehicle-Parts','wvp1','Vehicle parts I','assembly',{parts:24,electronics:8},{vp1:16},assembly);
+wiki('642/Vehicle-Parts-II','wvp2','Vehicle parts II','assembly',{vp1:8,steel:4,glass:2},{vp2:4},fromIII);
+wiki('528/Lab-Equipment','wlab1','Lab equipment I','assembly',{parts:16,electronics:8},{lab1:24},fromII);
+wiki('529/Lab-Equipment-II','wlab2','Lab equipment II','assembly',{lab1:12,paper:4,glass:4},{lab2:12},fromIII);
+wiki('648/Maintenance-I','wmaint','Maintenance I','depot',{parts:24,electronics:12},{maint1:480});
+wiki('648/Maintenance-I','wmaintbasic','Basic maintenance I','basicDepot',{parts:12,electronics:6},{maint1:220});
+
+// Distinct ratios at higher tiers are separate choices, never a global speed factor.
+wiki('619/Steel','wsteel','Steel casting','cooled',{moltenSteel:12,water:6},{steel:12},doubleRate);
+wiki('567/Molten-steel','woxygen','Steelmaking I','oxygenFurnace',{moltenIron:24,oxygen:18},{moltenSteel:12,exhaust:24});
+wiki('567/Molten-steel','woxygen2','Steelmaking II','oxygenFurnace',{moltenIron:48,oxygen:18},{moltenSteel:24,exhaust:36},{2:1});
+wiki('575/Oxygen','wair','Air separation','separator',{},{oxygen:36,nitrogen:36});
+wiki('575/Oxygen','wwatercell','Water electrolysis','cell',{water:2},{oxygen:8,hydrogen:4},{1:1,2:4});
+wiki('522/Iron','wiron','Iron casting','caster',{moltenIron:12},{iron:12},doubleRate);
+wiki('521/Impure-copper','wcastcu','Impure copper casting','caster',{moltenCopper:12},{impure:12},doubleRate);
+wiki('464/Copper','wcopper','Copper refining · acid','copperCell',{impure:24,acid:6},{copper:24});
+wiki('464/Copper','wcuwater','Copper refining · water','copperCell',{impure:24,water:6},{copper:19.5});
+wiki('421/Acid','wacid','Acid mixing','mixer',{sulfur:6,water:30},{acid:36},doubleRate);
+for(const [metal,page,ingot,flux] of [['iron','565/Molten-iron','moltenIron','limestone'],['copper','563/Molten-copper','moltenCopper','sand']]){
+ const ore=metal+'Ore',crushed=metal+'Crushed',scrap=metal+'Scrap',id='w'+metal;
+ wiki(page,id+'bf',products[ore]+' smelting','blast',{[ore]:30,coal:12},{[ingot]:24,slag:12,exhaust:24});
+ wiki(page,id+'bf2',products[crushed]+' smelting','blast',{[crushed]:48,[flux]:6,coal:15},{[ingot]:48,slag:18,exhaust:36},{2:1});
+ wiki(page,id+'arc',products[ore]+' · arc I','arc',{[crushed]:24,[flux]:3,graphite:3},{[ingot]:24,slag:9,exhaust:6});
+ wiki(page,id+'arc2',products[ore]+' · arc II','arc',{[crushed]:48,[flux]:6,graphite:3,water:6},{[ingot]:48,slag:18,steamLow:6,exhaust:12},{2:1});
+ wiki(page,id+'scrap',products[scrap]+' · blast I','blast',{[scrap]:24,coal:6},{[ingot]:24,exhaust:18});
+ wiki(page,id+'scrap2',products[scrap]+' · blast II','blast',{[scrap]:48,coal:9},{[ingot]:48,exhaust:27},{2:1});
+ wiki(page,id+'arcs',products[scrap]+' · arc I','arc',{[scrap]:24,graphite:3},{[ingot]:24,exhaust:3});
+ wiki(page,id+'arcs2',products[scrap]+' · arc II','arc',{[scrap]:48,graphite:3,water:6},{[ingot]:48,steamLow:6,exhaust:6},{2:1});
+}
+wiki('565/Molten-iron','wtitanium','Titanium smelting','arc',{titaniumCrushed:48,graphite:3,water:6},{moltenIron:12,titaniumSlag:36,steamLow:6,exhaust:36},{2:1});
+for(const [page,p,q,v] of [
+ ['525/Iron-ore-crushed','ironOre','ironCrushed',32],['467/Copper-ore-crushed','copperOre','copperCrushed',32],
+ ['627/Titanium-ore-crushed','titaniumOre','titaniumCrushed',16],['510/Gravel','stone','gravel',24],
+ ['538/Manufactured-sand','gravel','manufactured',8],['603/Slag-crushed','slag','slagCrushed',24],
+ ['584/Quartz-crushed','quartz','quartzCrushed',48],['594/Sand','quartzCrushed','sand',16]
+])wiki(page,'wcrush'+q.toLowerCase(),products[p]+' crushing','crusher',{[p]:v},{[q]:v},crushing);
+wiki('509/Graphite','wgraphite','Graphite from coal','reactor',{coal:4,chlorine:12},{graphite:12,sour:4},doubleRate);
+wiki('509/Graphite','wgraphiteco','Graphite from CO₂','reactor',{co2:144},{graphite:6},{2:1});
+wiki('447/Chlorine','wbrinecell','Brine electrolysis','cell',{brine:18},{chlorine:12},{1:1,2:4});
+
+// Concrete, paper and glass
+for(const fine of ['sand','manufactured'])for(const coarse of ['gravel','slagCrushed']){
+ const name=(fine==='sand'?'Sand':'M-sand')+' + '+(coarse==='gravel'?'gravel':'crushed slag');
+ wiki('456/Concrete-slab','wslab'+fine+coarse.toLowerCase(),name+' slabs','concrete',{cement:1.5,[fine]:3,[coarse]:9,water:6},{slab:12},{1:1,2:2,3:4});
+}
+wiki('456/Concrete-slab','wkiln','Kiln-fired slabs','kiln',{limestone:18,coal:3,water:6},{slab:12,exhaust:12});
+wiki('442/Cement','wcement','Cement · coal','rotary',{limestone:9,coal:1.5},{cement:3,exhaust:9});
+wiki('442/Cement','wcementgas','Cement · fuel gas','gasKiln',{limestone:18,gas:6},{cement:6,co2:18});
+wiki('442/Cement','wcementh','Cement · hydrogen','gasKiln',{limestone:18,hydrogen:6},{cement:6,steamSpent:4.5});
+wiki('663/Woodchips','wchips','Wood shredding','shredder',{wood:24},{chips:24});
+wiki('577/Paper','wpaper','Paper production','reactor',{chips:6,limestone:1.5,steamHigh:1.5},{paper:12},doubleRate);
+wiki('499/Glass','wglass','Glass forming I','glassMaker',{moltenGlass:24},{glass:12,brokenGlass:12});
+wiki('499/Glass','wglass2','Glass forming II','glassMaker',{moltenGlass:24},{glass:24},{2:1});
+wiki('500/Glass-mix','wmix','Glass mix','mixer',{sand:60,limestone:15,salt:6},{glassMix:60},doubleRate);
+wiki('500/Glass-mix','wmixacid','Glass mix · acid','mixer',{sand:48,limestone:12,salt:6,acid:12},{glassMix:60},doubleRate);
+wiki('564/Molten-glass','wglassbf','Glass melting · blast I','blast',{glassMix:30,coal:12},{moltenGlass:24,slag:12,exhaust:24});
+wiki('564/Molten-glass','wglassbf2','Glass melting · blast II','blast',{glassMix:60,coal:15},{moltenGlass:48,slag:24,exhaust:36},{2:1});
+wiki('564/Molten-glass','wglassarc','Glass melting · arc I','arc',{glassMix:30,graphite:3},{moltenGlass:24,slag:12,exhaust:6});
+wiki('564/Molten-glass','wglassarc2','Glass melting · arc II','arc',{glassMix:60,graphite:3,water:6},{moltenGlass:48,slag:24,steamLow:6,exhaust:12},{2:1});
+wiki('564/Molten-glass','wcullet','Broken glass · blast I','blast',{brokenGlass:36,coal:6},{moltenGlass:24,exhaust:18});
+wiki('564/Molten-glass','wcullet2','Broken glass · blast II','blast',{brokenGlass:72,coal:9},{moltenGlass:48,exhaust:27},{2:1});
+wiki('564/Molten-glass','wculletarc','Broken glass · arc I','arc',{brokenGlass:36,graphite:3},{moltenGlass:24,exhaust:3});
+wiki('564/Molten-glass','wculletarc2','Broken glass · arc II','arc',{brokenGlass:72,graphite:3,water:6},{moltenGlass:48,steamLow:6,exhaust:6},{2:1});
+
+// Rubber, petroleum, water and heat
+wiki('592/Rubber','wrubber','Rubber · naphtha and sulfur','rubberMaker',{naphtha:12,sulfur:3},{rubber:24});
+wiki('592/Rubber','wrubberd','Rubber · diesel and sulfur','rubberMaker',{diesel:12,sulfur:3},{rubber:24});
+wiki('592/Rubber','wrubbere','Rubber · ethanol and sulfur','rubberMaker',{ethanol:12,sulfur:3},{rubber:24});
+wiki('592/Rubber','wrubberdc','Rubber · diesel and coal','rubberMaker',{diesel:8,coal:2},{rubber:16,waste:4});
+wiki('592/Rubber','wrubbernc','Rubber · naphtha and coal','rubberMaker',{naphtha:8,coal:2},{rubber:16,waste:2});
+wiki('474/Crude-oil','woil','Crude oil pumping','oil',{},{crude:20});
+wiki('548/Medium-oil','wstage1','Crude oil distillation','stage1',{crude:60,steamHigh:6},{medium:48,heavy:12,sour:18});
+wiki('477/Diesel','wstage2','Medium oil distillation','stage2',{medium:48,steamHigh:3},{diesel:36,light:30});
+wiki('572/Naphtha','wstage3','Light oil distillation','stage3',{light:30,steamHigh:3},{naphtha:24,gas:12});
+wiki('477/Diesel','wbasic','Basic diesel distillation','basicDist',{crude:60,coal:6},{diesel:27,waste:15,exhaust:36});
+wiki('477/Diesel','wcrackd','Heavy oil to diesel','cracking',{heavy:24,hydrogen:9},{diesel:36,gas:6});
+wiki('572/Naphtha','wcrackn','Heavy oil to naphtha','cracking',{heavy:24,hydrogen:9},{naphtha:36,gas:6});
+wiki('572/Naphtha','wdton','Diesel to naphtha','cracking',{diesel:24,steamHigh:3},{naphtha:18,gas:6});
+wiki('477/Diesel','wntod','Naphtha to diesel','cracking',{naphtha:24,hydrogen:9},{diesel:24,gas:6});
+wiki('477/Diesel','wgtod','Fuel gas to diesel','cracking',{gas:36,oxygen:18},{diesel:24,water:6});
+wiki('518/Hydrogen','wntoh','Naphtha cracking','cracking',{naphtha:24,steamHigh:2},{gas:24,hydrogen:8});
+wiki('621/Sulfur','wstrip','Sour water stripping','stripper',{sour:36,steamHigh:3},{sulfur:9,ammonia:9,water:21});
+wiki('621/Sulfur','wscrub','Exhaust scrubbing','scrubber',{exhaust:480,water:48,limestone:9},{sulfur:12,co2:192,steamLow:48,slag:9});
+wiki('661/Water','wground','Groundwater pumping','ground',{},{water:48});
+wiki('598/Seawater','wsea','Seawater pumping','seaPump',{},{sea:216});
+wiki('593/Salt','wsalt','Salt from seawater','evap',{sea:48},{salt:3},doubleRate);
+wiki('593/Salt','wsaltb','Salt from brine','evap',{brine:48},{salt:6},doubleRate);
+wiki('438/Brine','wbrine','Brine evaporation','evap',{sea:48},{brine:24},doubleRate);
+wiki('438/Brine','wbrinemix','Dissolve salt','mixer',{salt:6,water:42},{brine:48},doubleRate);
+wiki('661/Water','wdesal','Seawater distillation','basicDist',{sea:60,coal:6},{water:36,brine:24,exhaust:12});
+wiki('661/Water','wthermal','Desalination · high steam','thermal',{sea:108,steamHigh:12},{water:78,brine:42});
+wiki('661/Water','wthermallow','Desalination · low steam','thermal',{sea:72,steamLow:24},{water:72,brine:24});
+wiki('661/Water','wthermalspent','Desalination · depleted steam','thermal',{sea:15,steamSpent:24},{water:33,brine:6});
+wiki('448/Coal','wcoal','Coal from wood','coalMaker',{wood:18},{coal:7.5,exhaust:6});
+wiki('616/Steam-high','wsteam','High steam · coal','boiler',{water:48,coal:30},{steamHigh:48,exhaust:60});
+wiki('616/Steam-high','wsteame','High steam · electric','electricBoiler',{water:24},{steamHigh:24});
+wiki('616/Steam-high','wsteamwood','High steam · wood chips','boiler',{water:48,chips:48},{steamHigh:48,exhaust:36});
+wiki('616/Steam-high','wsteamgas','High steam · fuel gas','gasBoiler',{water:48,gas:72},{steamHigh:48,co2:72});
+wiki('616/Steam-high','wsteamheavy','High steam · heavy oil','gasBoiler',{water:48,heavy:36},{steamHigh:48,exhaust:90});
+wiki('616/Steam-high','wsteamh','High steam · hydrogen','gasBoiler',{water:48,hydrogen:72},{steamHigh:48,steamSpent:36});
+wiki('487/Ethanol','wethanol','Sugar fermentation','ferment',{sugar:16,oxygen:16},{ethanol:12,co2:16});
+wiki('487/Ethanol','wethanolcorn','Corn mash fermentation','ferment',{cornMash:12,oxygen:16},{ethanol:8,co2:12});
+wiki('487/Ethanol','wethanolh','Ethanol synthesis','reactor',{hydrogen:36,co2:27},{ethanol:18,water:9},{2:1});
+wiki('620/Sugar','wsugar','Sugar processing','food',{cane:15,water:3},{sugar:12,biomass:6});
+wiki('472/Corn-mash','wcorn','Corn milling','mill',{corn:12,water:3},{cornMash:9,feed:3});
+wiki('492/Filter-media','wfilter','Filter media','mixer',{gravel:24,sand:12,coal:3},{filter:36},doubleRate);
+wiki('661/Water','wtreat','Wastewater treatment','treatment',{waste:160,filter:8,chlorine:16},{water:120,sludge:36});
+wiki('661/Water','wtreatsand','Wastewater treatment · sand','treatment',{waste:160,sand:8,chlorine:8},{water:80,sludge:24});
+wiki('661/Water','wcool','Low steam recovery','cooling',{steamLow:24},{water:12});
+wiki('661/Water','wcool2','Large low steam recovery','cooling',{steamLow:96},{water:72},{2:1});
+wiki('578/Plastic','wplastic','Plastic from naphtha','polymer',{naphtha:12,chlorine:8},{plastic:36,exhaust:24});
+
+// Put wiki routes first, keeping all original IDs available for existing files.
+for(const list of [...Object.values(makers),...Object.values(users)])list.sort((a,b)=>Number(!!recipes[b].url)-Number(!!recipes[a].url));
+const primary={steel:'wsteel',moltenIron:'wironbf',moltenSteel:'woxygen',oxygen:'wair',nitrogen:'wair',water:'wground',
+ steamHigh:'wsteam',sulfur:'wstrip',sour:'wstage1',hydrogen:'wwatercell',brine:'wbrine',moltenCopper:'wcopperbf',
+ glass:'wglass',moltenGlass:'wglassbf',slag:'wironbf',chlorine:'wbrinecell',gas:'wstage3',naphtha:'wstage3'};
+function wikiStarter(hub){
+ const p=blank(hub?'Assembly hub':'Steelworks',hub?3:2);
+ const targets=hub?{cp3:6,vp2:4,lab1:6,lab2:12,maint1:480}:{steel:96};
+ p.targets=Object.entries(targets).map(([p,value])=>({p,mode:'rate',value}));
+ p.sources={steel:'wsteel',moltenSteel:'woxygen2',moltenIron:'wironbf2',ironCrushed:'wcrushironcrushed',oxygen:'wair',water:'wground'};
+ if(hub)Object.assign(p.sources,{
+  cp3:'wcp3',cp2:'wcp2',cp1:'wcp1',vp2:'wvp2',vp1:'wvp1',lab1:'wlab1',lab2:'wlab2',maint1:'wmaint',
+  parts:'wparts',electronics:'welecs',slab:'wslabsandgravel',cement:'wcement',gravel:'wcrushgravel',
+  copper:'wcopper',impure:'wcastcu',moltenCopper:'wcopperbf',acid:'wacid',sulfur:'wstrip',sour:'wstage1',
+  rubber:'wrubber',naphtha:'wstage3',light:'wstage2',medium:'wstage1',crude:'woil',steamHigh:'wsteam',
+  glass:'wglass2',moltenGlass:'wglassbf',glassMix:'wmix',salt:'wsalt',sea:'wsea',paper:'wpaper',chips:'wchips'
+ });
+ return p;
+}
+function tierText(r,t){
+ if(r.url&&r.m==='crusher')return t===2?'Large':'';
+ if(r.url&&r.m==='evap')return t===2?'Heated':'';
+ if(r.url&&r.m==='cooling')return t===2?'Large':'';
+ if(r.url&&r.tiers.length===1&&t===1&&!['blast','arc','glassMaker','oxygenFurnace'].includes(r.m))return '';
+ return roman[t];
+}
+function machineName(r,t){
+ return (machines[r.m]+' '+tierText(r,t)).trim();
+}
+function catalogIds(ids,rows){
+ // Keep legacy alternatives available while editing a plan with sample recipes.
+ if(rows.some(id=>!recipes[id].url))return ids;
+ const wikiIds=ids.filter(id=>recipes[id].url);
+ return wikiIds.length?wikiIds:ids;
+}
+function productQuery(q){
+ return q.toLowerCase().trim().replace(/^(cp|construction parts|vp|vehicle parts|le|lab(?: eq(?:uipment)?)?)\s*(iii|ii|i|[123])$/,
+  (_,prefix,t)=>(prefix.startsWith('c')?'cp':prefix.startsWith('v')?'vp':'lab')+({i:1,ii:2,iii:3}[t]||t));
+}
+
 // Tile coordinates grow right and down. Only assembly geometry comes from the hub.
 const footprints={
  refinery:[8,7],tower:[8,8],boiler:[7,6],cell:[7,5],stripper:[7,6],
  oil:[5,5],reactor:[8,6],flare:[3,3],furnace:[6,7],assembly:[5,6],mine:[9,9],
- crusher:[6,5],pump:[5,4],waterworks:[8,6],farm:[9,9],kiln:[6,6],mixer:[5,5],mill:[6,5]
+ crusher:[6,5],pump:[5,4],waterworks:[8,6],farm:[9,9],kiln:[6,6],mixer:[5,5],mill:[6,5],
+ blast:[7,7],arc:[8,7],oxygenFurnace:[6,6],caster:[6,5],cooled:[6,5],separator:[6,6],
+ copperCell:[7,6],glassMaker:[6,6],concrete:[6,5],rotary:[7,6],gasKiln:[7,6],shredder:[5,5],
+ rubberMaker:[5,5],evap:[10,8],ground:[5,4],seaPump:[5,4],basicDist:[7,6],thermal:[8,6],
+ stage1:[8,8],stage2:[8,8],stage3:[8,8],cracking:[7,7],scrubber:[7,6],gasBoiler:[7,6],
+ electricBoiler:[7,6],coalMaker:[5,5],depot:[6,7],basicDepot:[6,7],ferment:[6,6],food:[6,6],
+ treatment:[8,6],cooling:[7,7],polymer:[7,6]
 };
 const layoutLimit=2000;
 function bounds(items){
@@ -826,7 +1028,7 @@ function autoLayout(plan,result){
  const aisle=5,items=[];
  const groups=columns.map(column=>column.map(id=>{
    const type=recipes[id].m,[w,h]=footprints[type],n=Math.ceil(result.count[id]-EPS);
-   const across=Math.min(n,Math.max(1,Math.round(Math.sqrt(n*h/w*(columns.length===1?1.5:.75)))));
+   const across=n>4&&n%2===0?n/2:n;
    return {id,type,n,w,h,across,width:across*(w+1)-1,height:Math.ceil(n/across)*(h+1)-1};
  }));
  // Fold long stages into adjacent lanes so independent production chains
@@ -1263,22 +1465,38 @@ const palette={
  stone:'#797d85',brine:'#5688a5',sea:'#328aab',salt:'#d2d7de',glass:'#6bc2c6',cement:'#908572',slab:'#9b9da7',
  ironOre:'#a35842',copperOre:'#c87140',iron:'#777d89',copper:'#cf7244',steel:'#5e8098',slag:'#845749',
  scrap:'#9e7764',parts:'#517d9a',electronics:'#469470',cp1:'#8c99a3',cp2:'#dc9b3b',cp3:'#c15a48',
- acid:'#8fb829',waste:'#917854',air:'#99bcc9'
+ acid:'#8fb829',waste:'#917854',air:'#99bcc9',
+ vp1:'#448eaa',vp2:'#d78431',lab1:'#3ba186',lab2:'#9262ba',maint1:'#687d91',
+ moltenIron:'#fa7026',moltenSteel:'#ffa326',moltenCopper:'#d84a25',moltenGlass:'#52c5c7',impure:'#906854',
+ ironCrushed:'#99502d',copperCrushed:'#b7773c',ironScrap:'#7b8892',copperScrap:'#ac693c',graphite:'#42484e',
+ nitrogen:'#7099c3',chlorine:'#80b752',co2:'#758595',steamHigh:'#d88963',steamLow:'#72a9c2',steamSpent:'#879498',
+ medium:'#925137',glassMix:'#9bb8a4',brokenGlass:'#5db6cc',slagCrushed:'#967964',manufactured:'#cfae87',
+ quartz:'#b5aada',quartzCrushed:'#aea0ba',ethanol:'#6dbca5',corn:'#e4ae2e',cornMash:'#d4ac51',feed:'#a88946',
+ cane:'#7da164',sugar:'#b8b4a0',biomass:'#7b9b4e',sludge:'#80613f',filter:'#6f7875',titaniumOre:'#7b768e',
+ titaniumCrushed:'#615b72',titaniumSlag:'#514869'
 };
 function materialSymbol(k){
  const c=palette[k],fill='url(#g-'+k+')';
  let art;
- if(['diesel','light','heavy','water','sour','brine','sea','waste','acid'].includes(k)){
+ if(k==='lab1'||k==='lab2'){
+  art='<path d="M11 3h10m-8 0v9L4 25q-2 4 3 4h18q5 0 3-4l-9-13V3" stroke="#435667" stroke-width="2.4" fill="#e1eff0" stroke-linejoin="round"/><path d="M11 17h10l6 10H5Z" fill="'+fill+'"/><circle cx="14" cy="21" r="1.7" fill="white"/><circle cx="18" cy="24" r="1.1" fill="white"/>';
+ }else if(k==='vp1'||k==='vp2'){
+  art='<path d="M3 19 6 8h14l4 7 5 2v8H3Z" fill="'+fill+'" stroke="#384650" stroke-width="1.6"/><path d="M9 10h8v6H8Zm10 0 3 6h-3Z" fill="#def1f6"/><path d="M9 24h14" stroke="#333f45" stroke-width="10" stroke-linecap="round"/><path d="M9 24h14" stroke="#aab7bf" stroke-width="5" stroke-dasharray="0 7" stroke-linecap="round"/>';
+ }else if(k==='maint1'){
+  art='<path d="M21 3a8 8 0 0 0-9 10L3 23a4 4 0 0 0 6 6l10-10A8 8 0 0 0 29 9l-6 6-7-6Z" fill="'+fill+'" stroke="#455560" stroke-width="1.5"/><circle cx="7" cy="25" r="1.7" fill="white"/>';
+ }else if(k.startsWith('molten')){
+  art='<path d="M3 11h26l-4 17H7Z" fill="url(#metal)" stroke="#4f5c64" stroke-width="1.6"/><ellipse cx="16" cy="11" rx="13" ry="5" fill="'+fill+'" stroke="#48565a" stroke-width="1.5"/><path d="M8 11q6-5 15-1m-4 1v10" fill="none" stroke="#fff195" stroke-linecap="round" stroke-width="2.5"/>';
+ }else if(['diesel','light','heavy','medium','water','sour','brine','sea','waste','acid','ethanol','sludge'].includes(k)){
   art='<path d="M16 1.5C12 8 5 14 5 20a11 10.4 0 1 0 22 0C27 14 20 8 16 1.5Z" fill="'+fill+'"/><path d="M14 11Q7 20 11 23" stroke="white" opacity=".8" fill="none" stroke-width="2.3" stroke-linecap="round"/><path d="M13 28Q25 23 22 12Q30 26 17 29Z" fill="#19263c" opacity=".14"/>';
  }else if(['crude','naphtha'].includes(k)){
   art='<rect x="6" y="5" width="20" height="22" rx="3" fill="'+fill+'"/><ellipse cx="16" cy="27" rx="10" ry="3" fill="'+c+'"/><ellipse cx="16" cy="5" rx="10" ry="3.3" fill="'+c+'"/><ellipse cx="20" cy="5" rx="2" ry="1" fill="#fff" opacity=".6"/><path d="M5 11Q16 15 27 11M5 21Q16 25 27 21" stroke="#181e2a" stroke-width="2" fill="none"/><path d="M15 14q-6 9 0 7 6 2 0-7" fill="#fff"/>';
- }else if(['hydrogen','oxygen','ammonia','air'].includes(k)){
-  art='<rect x="12" y="1" width="8" height="5" rx="1" fill="#4a5964"/><rect x="8" y="5" width="16" height="26" rx="6" fill="'+fill+'"/><path d="M8 13h16v10H8z" fill="#fff" opacity=".92"/><text x="16" y="21.4" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold" fill="#253b46">'+({hydrogen:'H₂',oxygen:'O₂',ammonia:'N',air:'A'})[k]+'</text>';
- }else if(['exhaust','steam'].includes(k)){
+ }else if(['hydrogen','oxygen','ammonia','air','nitrogen','chlorine','co2'].includes(k)){
+  art='<rect x="12" y="1" width="8" height="5" rx="1" fill="#4a5964"/><rect x="8" y="5" width="16" height="26" rx="6" fill="'+fill+'"/><path d="M8 13h16v10H8z" fill="#fff" opacity=".92"/><text x="16" y="21.4" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold" fill="#253b46">'+({hydrogen:'H₂',oxygen:'O₂',ammonia:'N',air:'A',nitrogen:'N₂',chlorine:'Cl₂',co2:'CO₂'})[k]+'</text>';
+ }else if(k==='exhaust'||k.startsWith('steam')){
   art='<g fill="'+fill+'"><circle cx="19" cy="10" r="8"/><circle cx="9" cy="15" r="7"/><circle cx="23" cy="17" r="7"/><circle cx="15" cy="21" r="6"/><circle cx="9" cy="28" r="2.8"/></g>';
  }else if(k==='gas'){
   art='<path d="M14 1Q25 7 22 16L26 11C36 33 4 37 4 20Q5 13 10 10L11 15Q17 10 14 1Z" fill="'+fill+'"/><path d="M16 16Q10 22 12 26Q19 33 21 24Z" fill="#ffd367"/>';
- }else if(['coal','sulfur','gravel','sand','chips','limestone','stone','salt','ironOre','copperOre','slag','scrap','cement','fert'].includes(k)){
+ }else if(/Crushed$|Scrap$|Ore$/.test(k)||['coal','sulfur','gravel','sand','chips','limestone','stone','salt','slag','scrap','cement','fert','manufactured','graphite','quartz','glassMix','brokenGlass','corn','sugar','biomass','titaniumSlag'].includes(k)){
   art=[[10,2,1],[0,11,.99],[15,14,.91],[9,20,.62]].map(([x,y,s])=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path fill="'+fill+'" d="M1 7 8 1 14 3 17 12 10 16 1 13Z"/><path fill="#fff" opacity=".25" d="M1 7 8 1 14 3 9 9Z"/><path fill="#000" opacity=".21" d="M9 9 14 3 17 12 10 16Z"/></g>').join('');
  }else if(k==='rubber'||k==='parts'){
   art='<circle cx="16" cy="16" r="11" fill="none" stroke="'+fill+'" stroke-width="8"/><circle cx="16" cy="16" r="13" fill="none" stroke="'+c+'" stroke-width="5" stroke-dasharray="4 3"/>';
@@ -1292,10 +1510,12 @@ function materialSymbol(k){
 function plantSymbol(k){
  const cylinder=(x,y,w,c)=>'<g transform="translate('+x+' '+y+')"><rect width="'+w+'" height="'+(36-y)+'" rx="2" fill="url(#metal)"/><ellipse cx="'+w/2+'" rx="'+w/2+'" ry="2.3" fill="#bdcbd0"/><path d="M0 5h'+w+'M0 '+(30-y)+'h'+w+'" stroke="'+c+'" stroke-width="3"/><path d="M2 1v'+(33-y)+'" stroke="#eaf1f3" opacity=".5"/></g>';
  let art='';
- if(['refinery','tower','stripper','reactor'].includes(k)){
-  const c={refinery:'#e89129',tower:'#ac6143',stripper:'#6c925b',reactor:'#7793bc'}[k];
+ if(['blast','arc','oxygenFurnace','rotary','gasKiln'].includes(k)){
+  art=cylinder(4,3,7,'#ad5934')+cylinder(14,7,20,'#b36333')+'<rect x="11" y="21" width="26" height="16" rx="2" fill="#475662"/><path d="M16 33v-5q8-10 16 0v5Z" fill="#f98331"/><path d="M19 33q4-11 10 0" fill="#ffe175"/><path d="M12 20h24" stroke="#dc9232" stroke-width="3"/>';
+ }else if(['refinery','tower','stripper','reactor','stage1','stage2','stage3','cracking','basicDist','scrubber'].includes(k)){
+  const c={refinery:'#e89129',tower:'#ac6143',stripper:'#6c925b',reactor:'#7793bc'}[k]||'#73958f';
   art=cylinder(5,k==='tower'?4:12,10,c)+cylinder(26,9,10,c)+cylinder(15,k==='refinery'?4:15,10,c)+'<path d="M8 35V19h10v10h14V14" fill="none" stroke="#40515a" stroke-width="3"/><path d="M8 35V19h10v10h14V14" fill="none" stroke="#e8b663" stroke-width="1.7"/><path fill="#384650" d="M3 35h35v3H3z"/>';
- }else if(['cell','waterworks','pump','oil'].includes(k)){
+ }else if(['cell','waterworks','pump','oil','ground','seaPump','separator','copperCell','treatment','thermal'].includes(k)){
   art=cylinder(4,11,14,'#5aa5bc')+cylinder(21,8,14,'#4e8eaf')+'<rect x="9" y="19" width="21" height="18" rx="2" fill="#465f6d"/><path d="M19 21 14 29h5l-1 6 7-9h-5l2-5Z" fill="#ffc65f"/><path d="M11 9V5h15v3" fill="none" stroke="#78868a" stroke-width="3"/>';
  }else{
   art=cylinder(26,5,8,'#ca6e3b')+'<path d="M3 36V17l10-6v7l11-6v7h11v17" fill="#657985"/><rect x="4" y="20" width="31" height="16" fill="url(#metal)"/><path d="M3 20h33" stroke="#e6a438" stroke-width="3"/><rect x="8" y="25" width="14" height="11" rx="2" fill="#354553"/><path d="M10 28h10m-10 3h10" stroke="'+(['boiler','kiln','furnace'].includes(k)?'#ff9551':'#9badb4')+'" stroke-width="2"/><path d="M26 26h6m-6 3h6" stroke="#334751" stroke-width="2"/>';
@@ -1411,11 +1631,14 @@ function parts(id,source){
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
+ const tier=tierText(r,tierFor(plan,id));
+ const machine=r.tiers.length>1?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
  const goals=plan.targets.filter(t=>plan.sources[t.p]===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+plant(id,40)+'<div>'+
  chooseButton('recipe',id,r.name,'Change recipe or disconnect')+
- '<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span><b>'+roman[tierFor(plan,id)]+'</b>'+down+'</button></div></div>'+
+ machine+'</div></div>'+
  '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+'"'+tip((locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load')+'>'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
  '<span class="util">'+(installed&&count<installed-EPS?installed+' at '+usage:locked?'Fixed':installed?'100%':'Idle')+'</span></div>'+
  parts(id,true)+'<span class="arrow">'+ico('next',16)+'</span>'+parts(id,false)+
@@ -1440,6 +1663,9 @@ function calculate(){
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
   const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
+ const verified=rows.filter(id=>recipes[id].url).length;
+ $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
+ $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
  $('rowCount').textContent=rows.length;
  $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+rows.map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
@@ -1582,7 +1808,9 @@ function plans(button){
 }
 function files(button){
  openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
- option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('demo','',ico('reset'),'Open fresh example','Creates a separate plan')+
+ option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('starter','steel',ico('factory'),'Steelworks','Wiki · 96 steel / 60 s')+
+ option('starter','hub',ico('network'),'Assembly hub','Wiki · parts, labs and maintenance')+
+ option('demo','',ico('reset'),'Advanced diesel','Sample recipes')+
  option('help','',ico('help'),'How it works')),button,true);
 }
 function add(){
@@ -1594,17 +1822,17 @@ function add(){
   return tier(a)-tier(b)||products[a].localeCompare(products[b]);
  });
  function list(q=''){
-  const text=q.toLowerCase().trim().replace(/^(cp|construction parts) *(iii|ii|i|[123])$/,(_,prefix,t)=>'cp'+({i:1,ii:2,iii:3}[t]||t));
+  const text=productQuery(q);
   const tokens=text.split(/\s+/);
   const hits=items.filter(k=>tokens.every(t=>[products[k],k,...makers[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
   hits.sort((a,b)=>score(a)-score(b));
   $('results').innerHTML=hits.map(p=>{
-   const id=preferred(p),choices=makers[p].length;
-   const quick=option('addTarget',p,mat(p,27),products[p],recipes[id].name,false,ico('plus',16));
+   const id=preferred(p),choices=catalogIds(makers[p],result.rows).length;
+   const quick=option('addTarget',p,mat(p,27),products[p],recipes[id].name+(recipes[id].url?'':' · Sample'),false,ico('plus',16));
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',p)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
-  }).join('')||'<div class="empty">No more matching products in the sample catalog.</div>';
+  }).join('')||'<div class="empty">No more matching products in the catalog.</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
@@ -1617,7 +1845,7 @@ function add(){
  };
 }
 function preferred(p){
- return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||makers[p][0];
+ return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||primary[p]||makers[p][0];
 }
 function alternatives(p,button){
  const box=button.parentElement.nextElementSibling;
@@ -1625,9 +1853,9 @@ function alternatives(p,button){
  layer.querySelectorAll('.variants').forEach(n=>n.hidden=true);
  layer.querySelectorAll('.alternatives').forEach(n=>n.setAttribute('aria-expanded','false'));
  if(!expand)return;
- box.innerHTML=makers[p].map(id=>{
+ box.innerHTML=catalogIds(makers[p],result.rows).map(id=>{
   const r=recipes[id],t=tierFor(plan,id);
-  return '<button class="option"'+act('addTarget',p+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machines[r.m]+' '+roman[t]+'</div>'+formula(id,speeds[t],true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option"'+act('addTarget',p+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -1649,7 +1877,7 @@ function formula(id,scale,named=false){
 }
 function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p),id=plan[side][p];
- const options=source?makers[p]:users[p];
+ const options=catalogIds(source?makers[p]:users[p],result.rows);
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):'')+'  / 60 s':'';
  let content=explain(signature);
@@ -1658,9 +1886,9 @@ function routePicker(side,p,button){
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine · per 60 s</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=tierFor(plan,rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machines[r.m]+' '+roman[t]+'</div>'+formula(rid,speeds[t],true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
- }else content+=explain('No '+(source?'producer':'consumer')+' in this sample catalog.');
+ }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||recipes[id].o[p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
@@ -1687,9 +1915,9 @@ function route(key){
  });
 }
 function tierPicker(id,button){
- const r=recipes[id],allowed=r?r.tiers:[1,2,3],selected=r?plan.tiers[id]:plan.tier;
- let choices=r?option('tier',id+':0',ico('reset'),'Use default','Currently Tier '+roman[tierFor({...plan,tiers:{}},id)],!selected):'';
- choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),(r?machines[r.m]+' ':'Tier ')+roman[t],speeds[t]+'× sample speed',selected===t,r?formula(id,speeds[t]):'')).join('');
+ const r=recipes[id],allowed=r?r.tiers:[1,2,3,4,5],selected=r?plan.tiers[id]:plan.tier;
+ let choices=r?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!selected):'';
+ choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),r?machineName(r,t):'Tier '+roman[t],r?(r.url?'Wiki · per 60 s':'Sample · per 60 s'):'',selected===t,r?formula(id,multiplier(id,t)):'')).join('');
  openBox(r?'Machine tier':'Default machine tier',explain(r?'Changing this machine overrides the plan default.':'Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
 }
 function fix(id,button){
@@ -1712,8 +1940,15 @@ function setMode(p,mode){
   delete next.fixed[id];
  });
 }
+function sourceList(){
+ const rows=result.rows.map(id=>{
+  const r=recipes[id];
+  return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
+ }).join('');
+ openBox('Recipe sources','<div class="block"><p>Wiki rates use Captain difficulty and show one machine at full load per 60 seconds. Sample recipes use illustrative values. Mining, crops, forestry and scrap can be supplied externally.</p><p>Choose a recipe name to change the process. File includes separate Steelworks and Assembly hub examples.</p>'+rows+'</div>');
+}
 function help(){
- openBox('How to plan', '<div class="block"><p><b>Sample data.</b> This prototype uses '+Object.keys(recipes).length+' illustrative recipes. The rates, tiers and ingredients are invented for planning tests.</p>'+
+ openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
  '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
@@ -1727,7 +1962,7 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],roman[tierFor(plan,id)],plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
@@ -1747,6 +1982,7 @@ function action(a,k,button){
  case 'plans':return plans(button);
  case 'files':return files(button);
  case 'help':return help();
+ case 'sources':return sourceList();
  case 'add':return add();
  case 'alternatives':return alternatives(k,button);
  case 'source':return routePicker('sources',k,button);
@@ -1765,6 +2001,7 @@ function action(a,k,button){
  case 'delete':return formBox('Delete plan?','<p>Delete <b>'+esc(plan.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(db.index,1);if(!db.plans.length)db.plans.push(blank());switchPlan(0);
  });
+ case 'starter':return create(wikiStarter(k==='hub'));
  case 'demo':return create(example());
  case 'switch':return switchPlan(Number(k));
  case 'export':case 'csv':return download(a==='csv');
@@ -1828,7 +2065,7 @@ const boardUI=(()=>{
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
  function label(a){
-  return machines[a.type]+' '+roman[tierFor(plan,a.id)];
+  return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
  let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
@@ -2036,9 +2273,9 @@ const boardUI=(()=>{
    '<path transform="translate(0 3)" fill="#dc6717" d="'+path+'"/></g>';
  }
  function symbol(a){
-  const r=recipes[a.id],tier=roman[tierFor(plan,a.id)],w=a.w,h=a.h,cx=w/2;
+  const r=recipes[a.id],tier=tierText(r,tierFor(plan,a.id)),w=a.w,h=a.h,cx=w/2;
   const [fill,stroke]=colors[a.type]||['#dfeeea','#6e9992'];
-  const name=(short[a.type]||machines[a.type])+' '+tier;
+  const name=((short[a.type]||machines[a.type])+' '+tier).trim();
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
   const flow=o=>Object.keys(o).map(p=>products[p]).join(', ')||'—';

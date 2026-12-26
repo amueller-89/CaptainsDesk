@@ -2,7 +2,13 @@
 const footprints={
  refinery:[8,7],tower:[8,8],boiler:[7,6],cell:[7,5],stripper:[7,6],
  oil:[5,5],reactor:[8,6],flare:[3,3],furnace:[6,7],assembly:[5,6],mine:[9,9],
- crusher:[6,5],pump:[5,4],waterworks:[8,6],farm:[9,9],kiln:[6,6],mixer:[5,5],mill:[6,5]
+ crusher:[6,5],pump:[5,4],waterworks:[8,6],farm:[9,9],kiln:[6,6],mixer:[5,5],mill:[6,5],
+ blast:[7,7],arc:[8,7],oxygenFurnace:[6,6],caster:[6,5],cooled:[6,5],separator:[6,6],
+ copperCell:[7,6],glassMaker:[6,6],concrete:[6,5],rotary:[7,6],gasKiln:[7,6],shredder:[5,5],
+ rubberMaker:[5,5],evap:[10,8],ground:[5,4],seaPump:[5,4],basicDist:[7,6],thermal:[8,6],
+ stage1:[8,8],stage2:[8,8],stage3:[8,8],cracking:[7,7],scrubber:[7,6],gasBoiler:[7,6],
+ electricBoiler:[7,6],coalMaker:[5,5],depot:[6,7],basicDepot:[6,7],ferment:[6,6],food:[6,6],
+ treatment:[8,6],cooling:[7,7],polymer:[7,6]
 };
 const layoutLimit=2000;
 function bounds(items){
@@ -48,7 +54,7 @@ function autoLayout(plan,result){
  const aisle=5,items=[];
  const groups=columns.map(column=>column.map(id=>{
    const type=recipes[id].m,[w,h]=footprints[type],n=Math.ceil(result.count[id]-EPS);
-   const across=Math.min(n,Math.max(1,Math.round(Math.sqrt(n*h/w*(columns.length===1?1.5:.75)))));
+   const across=n>4&&n%2===0?n/2:n;
    return {id,type,n,w,h,across,width:across*(w+1)-1,height:Math.ceil(n/across)*(h+1)-1};
  }));
  // Fold long stages into adjacent lanes so independent production chains

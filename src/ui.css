@@ -384,3 +384,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #flowToggle{order:7;margin:0 0 0 auto;padding:4px}
  #mapStats{width:auto;gap:6px}
 }
+.bar .sample.wiki{color:#b4edcf;background:#253e35;border-color:#416656}
+.sourceRow{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sourceRow a{color:var(--blue);white-space:nowrap}
+.sourceRow:first-of-type{margin-top:12px}

@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const program=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
-const {example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}=
+const {wikiStarter,example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}=
  Function(program.slice(0,program.indexOf('try{\n const saved='))+
- 'return {example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}')();
+ 'return {wikiStarter,example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 function check(plan){
  const r=solve(plan),items=layoutFor(plan,r);
@@ -60,6 +60,7 @@ function check(plan){
  }
  return {items,rates,edges,groups};
 }
+check(wikiStarter(false));check(wikiStarter(true));
 let p=example(),{items,rates,edges,groups}=check(p);
 assert.equal(edges.length,11);
 assert.equal(groups.length,5);

@@ -103,11 +103,14 @@ function parts(id,source){
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
+ const tier=tierText(r,tierFor(plan,id));
+ const machine=r.tiers.length>1?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
  const goals=plan.targets.filter(t=>plan.sources[t.p]===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+plant(id,40)+'<div>'+
  chooseButton('recipe',id,r.name,'Change recipe or disconnect')+
- '<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span><b>'+roman[tierFor(plan,id)]+'</b>'+down+'</button></div></div>'+
+ machine+'</div></div>'+
  '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+'"'+tip((locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load')+'>'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
  '<span class="util">'+(installed&&count<installed-EPS?installed+' at '+usage:locked?'Fixed':installed?'100%':'Idle')+'</span></div>'+
  parts(id,true)+'<span class="arrow">'+ico('next',16)+'</span>'+parts(id,false)+
@@ -132,6 +135,9 @@ function calculate(){
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
   const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
+ const verified=rows.filter(id=>recipes[id].url).length;
+ $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
+ $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
  $('rowCount').textContent=rows.length;
  $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+rows.map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
@@ -274,7 +280,9 @@ function plans(button){
 }
 function files(button){
  openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
- option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('demo','',ico('reset'),'Open fresh example','Creates a separate plan')+
+ option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('starter','steel',ico('factory'),'Steelworks','Wiki · 96 steel / 60 s')+
+ option('starter','hub',ico('network'),'Assembly hub','Wiki · parts, labs and maintenance')+
+ option('demo','',ico('reset'),'Advanced diesel','Sample recipes')+
  option('help','',ico('help'),'How it works')),button,true);
 }
 function add(){
@@ -286,17 +294,17 @@ function add(){
   return tier(a)-tier(b)||products[a].localeCompare(products[b]);
  });
  function list(q=''){
-  const text=q.toLowerCase().trim().replace(/^(cp|construction parts) *(iii|ii|i|[123])$/,(_,prefix,t)=>'cp'+({i:1,ii:2,iii:3}[t]||t));
+  const text=productQuery(q);
   const tokens=text.split(/\s+/);
   const hits=items.filter(k=>tokens.every(t=>[products[k],k,...makers[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
   hits.sort((a,b)=>score(a)-score(b));
   $('results').innerHTML=hits.map(p=>{
-   const id=preferred(p),choices=makers[p].length;
-   const quick=option('addTarget',p,mat(p,27),products[p],recipes[id].name,false,ico('plus',16));
+   const id=preferred(p),choices=catalogIds(makers[p],result.rows).length;
+   const quick=option('addTarget',p,mat(p,27),products[p],recipes[id].name+(recipes[id].url?'':' · Sample'),false,ico('plus',16));
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',p)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
-  }).join('')||'<div class="empty">No more matching products in the sample catalog.</div>';
+  }).join('')||'<div class="empty">No more matching products in the catalog.</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
@@ -309,7 +317,7 @@ function add(){
  };
 }
 function preferred(p){
- return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||makers[p][0];
+ return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||primary[p]||makers[p][0];
 }
 function alternatives(p,button){
  const box=button.parentElement.nextElementSibling;
@@ -317,9 +325,9 @@ function alternatives(p,button){
  layer.querySelectorAll('.variants').forEach(n=>n.hidden=true);
  layer.querySelectorAll('.alternatives').forEach(n=>n.setAttribute('aria-expanded','false'));
  if(!expand)return;
- box.innerHTML=makers[p].map(id=>{
+ box.innerHTML=catalogIds(makers[p],result.rows).map(id=>{
   const r=recipes[id],t=tierFor(plan,id);
-  return '<button class="option"'+act('addTarget',p+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machines[r.m]+' '+roman[t]+'</div>'+formula(id,speeds[t],true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option"'+act('addTarget',p+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -341,7 +349,7 @@ function formula(id,scale,named=false){
 }
 function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p),id=plan[side][p];
- const options=source?makers[p]:users[p];
+ const options=catalogIds(source?makers[p]:users[p],result.rows);
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):'')+'  / 60 s':'';
  let content=explain(signature);
@@ -350,9 +358,9 @@ function routePicker(side,p,button){
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine · per 60 s</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=tierFor(plan,rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machines[r.m]+' '+roman[t]+'</div>'+formula(rid,speeds[t],true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
- }else content+=explain('No '+(source?'producer':'consumer')+' in this sample catalog.');
+ }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||recipes[id].o[p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
@@ -379,9 +387,9 @@ function route(key){
  });
 }
 function tierPicker(id,button){
- const r=recipes[id],allowed=r?r.tiers:[1,2,3],selected=r?plan.tiers[id]:plan.tier;
- let choices=r?option('tier',id+':0',ico('reset'),'Use default','Currently Tier '+roman[tierFor({...plan,tiers:{}},id)],!selected):'';
- choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),(r?machines[r.m]+' ':'Tier ')+roman[t],speeds[t]+'× sample speed',selected===t,r?formula(id,speeds[t]):'')).join('');
+ const r=recipes[id],allowed=r?r.tiers:[1,2,3,4,5],selected=r?plan.tiers[id]:plan.tier;
+ let choices=r?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!selected):'';
+ choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),r?machineName(r,t):'Tier '+roman[t],r?(r.url?'Wiki · per 60 s':'Sample · per 60 s'):'',selected===t,r?formula(id,multiplier(id,t)):'')).join('');
  openBox(r?'Machine tier':'Default machine tier',explain(r?'Changing this machine overrides the plan default.':'Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
 }
 function fix(id,button){
@@ -404,8 +412,15 @@ function setMode(p,mode){
   delete next.fixed[id];
  });
 }
+function sourceList(){
+ const rows=result.rows.map(id=>{
+  const r=recipes[id];
+  return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
+ }).join('');
+ openBox('Recipe sources','<div class="block"><p>Wiki rates use Captain difficulty and show one machine at full load per 60 seconds. Sample recipes use illustrative values. Mining, crops, forestry and scrap can be supplied externally.</p><p>Choose a recipe name to change the process. File includes separate Steelworks and Assembly hub examples.</p>'+rows+'</div>');
+}
 function help(){
- openBox('How to plan', '<div class="block"><p><b>Sample data.</b> This prototype uses '+Object.keys(recipes).length+' illustrative recipes. The rates, tiers and ingredients are invented for planning tests.</p>'+
+ openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
  '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
@@ -419,7 +434,7 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],roman[tierFor(plan,id)],plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
@@ -439,6 +454,7 @@ function action(a,k,button){
  case 'plans':return plans(button);
  case 'files':return files(button);
  case 'help':return help();
+ case 'sources':return sourceList();
  case 'add':return add();
  case 'alternatives':return alternatives(k,button);
  case 'source':return routePicker('sources',k,button);
@@ -457,6 +473,7 @@ function action(a,k,button){
  case 'delete':return formBox('Delete plan?','<p>Delete <b>'+esc(plan.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(db.index,1);if(!db.plans.length)db.plans.push(blank());switchPlan(0);
  });
+ case 'starter':return create(wikiStarter(k==='hub'));
  case 'demo':return create(example());
  case 'switch':return switchPlan(Number(k));
  case 'export':case 'csv':return download(a==='csv');
