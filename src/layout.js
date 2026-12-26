@@ -20,7 +20,7 @@ const boardUI=(()=>{
  let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
  try{enabled=localStorage.getItem(storeKey+'.flowlines')!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
- const palette={water:'#318bb8',steam:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e'};
+ const flowColors={water:'#318bb8',steam:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
  function endpoint(key){
   const u=graph.rates.get(key);
   return label(u.a)+(u.copies>1?' #'+(Number(key.split(':')[1])+1):'');
@@ -44,7 +44,7 @@ const boardUI=(()=>{
    return {e,parts,dots};
   });
   const html=networks.map(({e,parts,dots},i)=>{
-   const color=palette[e.p]||['#527695','#a86d42','#527d70','#8266a9','#a25e79'][Object.keys(products).indexOf(e.p)%5];
+   const color=flowColors[e.p]||['#527695','#a86d42','#527d70','#8266a9','#a25e79'][Object.keys(products).indexOf(e.p)%5];
    const description=endLabel(e.from)+' → '+endLabel(e.to);
    const name=products[e.p]+' · '+fmt(e.rate)+' / 60 s · '+description;
    // Keep the product icon on the shared line and clear of crossings.

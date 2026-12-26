@@ -149,6 +149,29 @@ wiki('661/Water','wcool','Low steam recovery','cooling',{steamLow:24},{water:12}
 wiki('661/Water','wcool2','Large low steam recovery','cooling',{steamLow:96},{water:72},{2:1});
 wiki('578/Plastic','wplastic','Plastic from naphtha','polymer',{naphtha:12,chlorine:8},{plastic:36,exhaust:24});
 
+// Some equipment changes also change the ingredients or the output ratio.
+// Keep those recipes distinct and offer their real formulas in the row picker.
+const machineFamilies=[
+ ['wmaint','wmaintbasic'],['woxygen','woxygen2'],['wglass','wglass2'],
+ ['wsteam','wsteamwood','wsteame','wsteamgas','wsteamheavy','wsteamh'],
+ ['wcement','wcementgas','wcementh'],['wcool','wcool2'],
+ ['wglassbf','wglassbf2','wglassarc','wglassarc2'],
+ ['wcullet','wcullet2','wculletarc','wculletarc2'],
+ ['wdesal','wthermal','wthermallow','wthermalspent'],
+ ['wkiln','wslabsandgravel','wslabsandslagcrushed','wslabmanufacturedgravel','wslabmanufacturedslagcrushed'],
+ ...['wiron','wcopper'].flatMap(prefix=>[
+  ['bf','bf2','arc','arc2'].map(s=>prefix+s),
+  ['scrap','scrap2','arcs','arcs2'].map(s=>prefix+s)
+ ])
+];
+function machineAlternatives(id,result){
+ const family=machineFamilies.find(ids=>ids.includes(id))||[];
+ // A row may be supplying several products or handling a specific input.
+ // Never drop a connection or implicitly merge two existing rows.
+ return family.filter(other=>!result.rows.includes(other)&&result.links[id].every(({side,p})=>
+  own(side==='sources'?recipes[other].o:recipes[other].i,p)));
+}
+
 // Put wiki routes first, keeping all original IDs available for existing files.
 for(const list of [...Object.values(makers),...Object.values(users)])list.sort((a,b)=>Number(!!recipes[b].url)-Number(!!recipes[a].url));
 const primary={steel:'wsteel',moltenIron:'wironbf',moltenSteel:'woxygen',oxygen:'wair',nitrogen:'wair',water:'wground',

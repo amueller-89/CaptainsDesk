@@ -126,6 +126,24 @@ function layoutFor(plan,result){
 function positions(items){
  return Object.fromEntries(items.map(a=>[a.key,[a.x,a.y,a.r]]));
 }
+// Keep the row's manual positions and rotations where the new footprint fits.
+// layoutFor places any copies that would otherwise overlap.
+function replacePositions(layout,id,rid){
+ const placed=[],moving=[];
+ for(const [key,[x,y,r]] of Object.entries(layout)){
+  const [recipe,index]=key.split(':'),move=recipe===id;
+  const size=footprints[recipes[move?rid:recipe].m];
+  const box={x,y,w:size[r%2],h:size[1-r%2]};
+  if(move){
+   moving.push({box,index,pos:layout[key]});
+   delete layout[key];
+  }else placed.push(box);
+ }
+ for(const {box,index,pos} of moving){
+  if(placed.some(b=>intersects(box,b)))continue;
+  layout[rid+':'+index]=pos;placed.push(box);
+ }
+}
 function moveGroup(items,keys,dx,dy,rotate=false){
  const moving=items.filter(a=>keys.has(a.key)),fixed=items.filter(a=>!keys.has(a.key));
  const box=bounds(moving);

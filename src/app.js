@@ -115,13 +115,14 @@ function setTarget(next,p,mode,value){
  if(mode==='count'||t.mode==='count')delete next.fixed[id];
  writeTarget(t,mode,value,consume);
 }
-function preserveTargetCounts(next){
+function preserveTargetCounts(next,oldId,newId){
  const ids=new Set(next.targets.map(t=>targetRecipe(next,t)));
- if(!result.rows.some(id=>tierFor(next,id)!==tierFor(plan,id)))return;
+ if(!oldId&&!result.rows.some(id=>tierFor(next,id)!==tierFor(plan,id)))return;
+ const load=id=>result.count[id===newId?oldId:id];
  // Size the rest of the chain with the original target loads. A target
  // can also feed another target, so its net rate need not scale linearly.
  const fixed={...next.fixed};
- for(const id of ids)fixed[id]=result.count[id];
+ for(const id of ids)fixed[id]=load(id);
  const {balance}=solve({...next,fixed});
  for(const t of next.targets){
   if(t.mode==='count')continue;
@@ -135,11 +136,11 @@ function preserveTargetCounts(next){
  // A rate alone cannot preserve a count if internal demand exceeds capacity.
  while(ids.size){
   const updated=solve(next);
-  const changed=[...ids].filter(id=>Math.abs(updated.count[id]-result.count[id])>EPS);
+  const changed=[...ids].filter(id=>Math.abs(updated.count[id]-load(id))>EPS);
   if(!changed.length)break;
   for(const id of changed){
    const t=next.targets.find(t=>targetRecipe(next,t)===id);
-   writeTarget(t,'count',result.count[id],consuming(t));ids.delete(id);
+   writeTarget(t,'count',load(id),consuming(t));ids.delete(id);
   }
  }
 }
@@ -188,8 +189,9 @@ function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
  const tier=tierText(r,tierFor(plan,id));
- const machine=r.tiers.length>1?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
-  '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
+ const adjustable=r.tiers.length>1||machineAlternatives(id,result).length>0;
+ const machine=adjustable?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
  const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  const handle=result.rows.length<2?plant(id,40):
@@ -583,10 +585,36 @@ function route(key){
  });
 }
 function tierPicker(id,button){
- const r=recipes[id],allowed=r?r.tiers:[1,2,3,4,5],selected=r?plan.tiers[id]:plan.tier;
- let choices=r?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!selected):'';
- choices+=allowed.map(t=>option('tier',id+':'+t,r?plant(id,34):ico('factory',21),r?machineName(r,t):'Tier '+roman[t],r?(r.url?'Wiki':'Sample'):'',selected===t,r?formula(id,multiplier(id,t)):'')).join('');
- openBox(r?'Machine tier':'Default machine tier',explain(r?'Changing this machine overrides the plan default.':'Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
+ if(!id){
+  const choices=[1,2,3,4,5].map(t=>option('tier',':'+t,ico('factory',21),'Tier '+roman[t],'',plan.tier===t)).join('');
+  return openBox('Default machine tier',explain('Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
+ }
+ const r=recipes[id],alternatives=machineAlternatives(id,result);
+ const choice=(rid,t)=>{
+  const candidate=recipes[rid],same=rid===id,current=same&&(r.tiers.length===1||t===plan.tiers[id]);
+  const key=same?id+':'+t:id+':'+rid+':'+t;
+  const label=machineName(candidate,t);
+  const detail=alternatives.length?candidate.name:(r.url?'Wiki':'Sample');
+  return '<button class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
+   plant(rid,34)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
+   (current?ico('check',16):'')+'</button>';
+ };
+ let choices=r.tiers.length>1?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!plan.tiers[id]):'';
+ choices+=[id,...alternatives].map(rid=>recipes[rid].tiers.map(t=>choice(rid,t)).join('')).join('');
+ openBox('Change machine',menu(choices),button);
+}
+function replaceMachine(key){
+ const [id,rid,t]=key.split(':');
+ if(!machineAlternatives(id,result).includes(rid)||!recipes[rid].tiers.includes(Number(t)))return;
+ change(next=>{
+  for(const {side,p} of result.links[id])next[side][p]=rid;
+  if(own(next.fixed,id))next.fixed[rid]=next.fixed[id];
+  if(recipes[rid].tiers.length>1)next.tiers[rid]=Number(t);
+  if(next.recipeOrder)next.recipeOrder=next.recipeOrder.map(k=>k===id?rid:k);
+  if(next.layout)replacePositions(next.layout,id,rid);
+  prune(next);
+  preserveTargetCounts(next,id,rid);
+ });
 }
 function fix(id,button){
  const locked=result.locked[id];
@@ -610,7 +638,7 @@ function help(){
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
- '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
+ '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
@@ -666,6 +694,7 @@ function action(a,k,button){
  case 'import':return $('upload').click();
  case 'addTarget':return addTarget(k);
  case 'route':return route(k);
+ case 'replaceMachine':return replaceMachine(k);
  case 'disconnect':return change(next=>{
   next.targets=next.targets.filter(t=>targetRecipe(next,t)!==k);
   for(const {side,p} of result.links[k])delete next[side][p];
@@ -681,6 +710,7 @@ function action(a,k,button){
  });
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
+  if(id&&recipes[id].tiers.length===1)return;
   if(!id)next.tier=t;else if(!t)delete next.tiers[id];else next.tiers[id]=t;
   preserveTargetCounts(next);
  });

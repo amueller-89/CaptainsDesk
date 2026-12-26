@@ -33,7 +33,7 @@ const paths={
 const ico=(k,size=17)=>'<svg width="'+size+'" height="'+size+'" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
 const palette={
  diesel:'#ec9814',light:'#d47922',crude:'#454954',heavy:'#694436',naphtha:'#9f70ce',gas:'#d75c32',
- steam:'#94a7b6',water:'#3098dd',sour:'#759949',hydrogen:'#44afbd',oxygen:'#647dd9',exhaust:'#687582',
+ steam:'#94a7b6',water:'#3098dd',sour:'#759949',hydrogen:'#44afbd',oxygen:'#db4141',exhaust:'#687582',
  sulfur:'#eab624',ammonia:'#48ac8a',coal:'#414958',rubber:'#414753',plastic:'#e2dad1',fert:'#9aa75e',
  wood:'#ba733e',chips:'#cc9642',paper:'#c9b698',sand:'#e0bd79',gravel:'#90928f',limestone:'#c1b09c',
  stone:'#797d85',brine:'#5688a5',sea:'#328aab',salt:'#d2d7de',glass:'#6bc2c6',cement:'#908572',slab:'#9b9da7',
