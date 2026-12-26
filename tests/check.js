@@ -37,13 +37,16 @@ let seed=312;
 const rand=()=>((seed=seed*16807%2147483647)/2147483647);
 const pick=a=>a[Math.floor(rand()*a.length)];
 let cases=[];
-for(let n=0;n<360;n++){
+for(let n=0;n<480;n++){
  const t=blank();
  for(const p of Object.keys(products)){
   if(makers[p].length&&rand()<.8)t.sources[p]=pick(makers[p]);
   if(users[p].length&&rand()<.27)t.sinks[p]=pick(users[p]);
  }
  for(const p of Object.keys(t.sources))if(rand()<.15)t.targets.push({p,value:1+Math.floor(rand()*100),mode:'rate'});
+ if(n>=360)for(const p of Object.keys(t.sinks)){
+  if(!t.targets.some(t=>t.p===p)&&rand()<.25)t.targets.push({p,value:-1-Math.floor(rand()*100),mode:'rate'});
+ }
  t.tier=pick([1,2,3,4,5]);prune(t);
  const {rows}=network(t);
  for(const id of rows)if(rand()<.09)t.fixed[id]=Math.floor(rand()*4);
@@ -57,11 +60,25 @@ for(let n=0;n<360;n++){
   }
  }
  for(const b of Object.values(res.balance)){
-  eq(b.made+b.input,b.need+b.used+b.excess);
+  if(b.consume){
+   eq(b.made+b.input,b.used+b.excess);
+   eq(b.made-b.used-b.need,b.left-b.over);
+  }else eq(b.made+b.input,b.need+b.used+b.excess);
  }
  if(!rows.length)continue;
  const keys=Object.keys(res.balance);
- cases.push({keys,rows,fixed:t.fixed,A:keys.map(p=>rows.map(id=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(t,id))),target:keys.map(p=>res.target[p]||0),source:keys.map(p=>Number(!!t.sources[p])),unfixed:keys.map(p=>Number(!!t.sources[p]&&!(t.sources[p] in t.fixed))),sink:keys.map(p=>Number(!!t.sinks[p])),cost:[keys.reduce((sum,p)=>sum+((t.sources[p] in t.fixed)?0:res.balance[p].shortage),0)].concat(['shortage','left','input'].map(k=>Object.values(res.balance).reduce((s,b)=>s+b[k],0)).concat(res.machines))});
+ const total=fn=>keys.reduce((sum,p)=>sum+fn(res.balance[p],p),0);
+ const consumes=p=>res.target[p]<0;
+ cases.push({keys,rows,fixed:t.fixed,
+  A:keys.map(p=>rows.map(id=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(t,id))),
+  target:keys.map(p=>res.target[p]||0),
+  source:keys.map(p=>Number(!!t.sources[p]&&!consumes(p))),
+  unfixed:keys.map(p=>Number(!!t.sources[p]&&!consumes(p)&&!(t.sources[p] in t.fixed))),
+  consume:keys.map(p=>Number(consumes(p))),
+  sink:keys.map(p=>Number(!!t.sinks[p]&&!consumes(p))),
+  cost:[total((b,p)=>(t.sources[p] in t.fixed)?0:b.shortage),total(b=>b.shortage),
+   total(b=>b.consume?b.over+b.left:0),total(b=>b.consume?0:b.left),
+   total(b=>b.consume?b.over:b.input),res.machines]});
 }
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(cases));
 console.log(cases.length,'randomized networks balanced');

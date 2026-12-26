@@ -1,0 +1,79 @@
+// Test the same embedded model, editor, actions and exports that ship on Pages.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const js=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const section=(a,b)=>js.slice(js.indexOf(a),js.indexOf(b));
+const code=js.slice(0,js.indexOf('try{\n const saved='))+
+ section('function change(','function switchPlan(')+section('function tip(','function calculate(')+
+ section('function targetOptions(','function formula(')+section('function route(key)','function tierPicker(')+
+ section('function download(csv)',"$('upload').onchange=")+section('function action(',"document.addEventListener('click'");
+const file=[];
+const document={getElementById(){return {focus(){},select(){}}},createElement(){return {click(){}}}};
+const run=new Function('assert','document','URL','setTimeout',code+`
+ function persist(){} function finishEdit(){} function dismiss(){} function render(){result=solve(plan)}
+ function toast(message){throw Error(message)}
+ function start(p){plan=p;db={plans:[p],index:0};render()}
+ function eq(a,b){assert(Math.abs(a-b)<1e-6,a+' != '+b)}
+ function check(p,rate){
+  const b=result.balance[p];
+  eq(b.made-b.used,rate);
+  eq(b.input,-rate);
+  assert(result.imports.includes(p));
+  assert(!result.outputs.includes(p));
+  assert(!result.issues.includes(p));
+  assert.deepEqual(validate(clone(plan)),plan);
+ }
+ for(const [p,ids] of Object.entries(users))for(const id of ids){
+  const q=blank();
+  q.sinks[p]=id;q.targets.push({p,mode:'rate',value:-17});
+  start(q);check(p,-17);
+ }
+ start(blank());addTarget('-gas');check('gas',-12);
+ eq(result.count.flare,1);
+ assert(targetRow(plan.targets[0]).includes('data-act="sink"'));
+ assert(balanceRow('gas',true).includes('>Target<'));
+ action('less','gas:rate');check('gas',-13);
+ action('more','gas:rate');check('gas',-12);
+ action('more','gas:count');check('gas',-24);
+ eq(result.count.flare,2);
+ action('auto','flare');check('gas',-24);
+ change(q=>setTarget(q,'gas','rate',0));check('gas',0);
+ action('more','gas:rate');eq(result.balance.gas.made,1);
+ assert(!plan.sinks.gas);
+ change(q=>setTarget(q,'gas','rate',-12));check('gas',-12);
+ assert(!plan.sources.gas);
+ assert.throws(()=>validate({...plan,sinks:{}}));
+ assert.throws(()=>validate({...plan,targets:[{p:'gas',mode:'count',value:-1,consume:true}]}));
+ assert.throws(()=>validate({...plan,targets:[{p:'gas',mode:'rate',value:-1e10}]}));
+ start(example());addTarget('-gas');check('gas',-12);
+ eq(result.balance.gas.made,12);eq(result.balance.gas.used,24);
+ eq(result.count.flare,2);
+ const graph=materialFlows(plan,result,layoutFor(plan,result));
+ eq(graph.edges.filter(e=>e.p==='gas').reduce((s,e)=>s+e.rate,0),12);
+ download(true);
+ change(q=>setTarget(q,'gas','count',0.5));
+ eq(result.balance.gas.excess,6);assert(!result.issues.includes('gas'));
+ action('auto','flare');check('gas',0);eq(result.count.flare,1);
+ action('undo');action('undo');check('gas',-12);
+ route('sources:steam:gasboil');check('gas',-12);
+ eq(result.count.flare,16.5/12);
+ change(q=>{q.fixed.hydro=2;q.fixed.gasboil=1.25;q.fixed.flare=1});
+ eq(result.balance.gas.left,4.5);eq(result.balance.gas.input,7.5);
+ assert(result.issues.includes('gas'));
+ change(q=>q.fixed.flare=2);
+ eq(result.balance.gas.over,7.5);eq(result.balance.gas.input,19.5);
+ assert(result.issues.includes('gas'));
+ action('disconnect','flare');assert(!plan.targets.some(t=>t.p==='gas'));
+ action('undo');eq(result.balance.gas.over,7.5);
+ action('remove','gas');assert(!result.rows.includes('flare'));
+ start(blank());addTarget('-gas:gasboil');check('gas',-6);
+ action('tier','gasboil:3');check('gas',-12);eq(result.count.gasboil,1);
+ route('sinks:gas:flare');check('gas',-12);eq(result.count.flare,1);
+ start(wikiStarter(true));
+ assert.throws(()=>setTarget(plan,'cp3','rate',-12),/No recipe/);
+ assert.deepEqual(validate(clone(plan)),plan);
+`);
+run(assert,document,{createObjectURL(blob){file.push(blob)}},()=>{});
+file[0].text().then(csv=>{
+ assert(csv.includes('Fuel gas,12,24,-12,12,0,0,0,0'));
+ console.log('Consumption targets, shared usage, fixed limits, flows, editing and exports passed.');
+});

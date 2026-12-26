@@ -22,8 +22,10 @@ function validate(input){
   p.fixed[id]=q;
  }
  for(const t of input.targets){
-  if(typeof t.p!=='string'||!own(p.sources,t.p)||p.targets.some(u=>u.p===t.p)||!['rate','count'].includes(t.mode)||!Number.isFinite(t.value)||t.value<0||t.value>1e9)throw Error('Invalid target');
-  p.targets.push({p:t.p,value:t.value,mode:t.mode});
+  if(!t||typeof t.p!=='string'||!own(p[targetSide(t)],t.p)||p.targets.some(u=>u.p===t.p)||!['rate','count'].includes(t.mode)||!Number.isFinite(t.value)||(t.mode==='count'&&t.value<0)||Math.abs(t.value)>1e9)throw Error('Invalid target');
+  const target={p:t.p};
+  writeTarget(target,t.mode,t.value,consuming(t));
+  p.targets.push(target);
  }
  if(input.recipeOrder!==undefined){
   const ids=input.recipeOrder;
@@ -81,28 +83,40 @@ function iconButton(a,k,icon,label,extra=''){
 }
 const down=ico('down',14);
 function chooseButton(a,k,text,hint){
- const id=a==='source'?plan.sources[k]:k;
+ const id=a==='recipe'?k:plan[a+'s'][k];
  return '<button class="choose" data-recipe="'+id+'"'+act(a,k)+tip(hint)+'><span>'+esc(text)+'</span>'+down+'</button>';
 }
 function targetValue(t,mode){
  if(t.mode===mode)return t.value;
- if(mode==='count')return result.count[plan.sources[t.p]];
+ if(mode==='count')return result.count[targetRecipe(plan,t)];
  const b=result.balance[t.p];
- return Math.max(0,b.made-b.used);
+ return consuming(t)?b.made-b.used:Math.max(0,b.made-b.used);
+}
+function unlockedRate(t){
+ const rate=targetValue(t,'rate');
+ return consuming(t)?Math.min(0,rate):rate;
 }
 function setTarget(next,p,mode,value){
- const id=next.sources[p],t=next.targets.find(t=>t.p===p);
+ const t=next.targets.find(t=>t.p===p);
+ const consume=mode==='rate'&&value!==0?value<0:consuming(t);
+ if(consume!==consuming(t)){
+  const recipe=preferred(p,consume);
+  if(!recipe)throw Error('No recipe in the catalog '+(consume?'consumes ':'produces ')+products[p]+'.');
+  delete next[targetSide(t)][p];
+  next[consume?'sinks':'sources'][p]=recipe;
+ }
+ const id=next[consume?'sinks':'sources'][p];
  if(mode==='count'&&result.locked[id]&&result.locked[id]!==p){
-  // A shared producer can only have one count. Keep the other product's net rate.
+  // A shared recipe can only have one count. Keep the other product's net rate.
   const other=next.targets.find(t=>t.p===result.locked[id]);
-  other.value=targetValue(other,'rate');other.mode='rate';
+  writeTarget(other,'rate',unlockedRate(other),consuming(other));
   toast(products[other.p]+' now uses its net rate because these products share a recipe.');
  }
  if(mode==='count'||t.mode==='count')delete next.fixed[id];
- t.mode=mode;t.value=value;
+ writeTarget(t,mode,value,consume);
 }
 function preserveTargetCounts(next){
- const ids=new Set(next.targets.map(t=>next.sources[t.p]));
+ const ids=new Set(next.targets.map(t=>targetRecipe(next,t)));
  if(!result.rows.some(id=>tierFor(next,id)!==tierFor(plan,id)))return;
  // Size the rest of the chain with the original target loads. A target
  // can also feed another target, so its net rate need not scale linearly.
@@ -113,7 +127,10 @@ function preserveTargetCounts(next){
   if(t.mode==='count')continue;
   const before=result.balance[t.p],after=balance[t.p];
   const net=after.made-after.used;
-  if(Math.abs(net-(before.made-before.used))>EPS)t.value=Math.max(0,Math.min(1e9,net));
+  if(Math.abs(net-(before.made-before.used))>EPS){
+   const consume=consuming(t);
+   writeTarget(t,'rate',consume?Math.max(-1e9,Math.min(0,net)):Math.max(0,Math.min(1e9,net)),consume);
+  }
  }
  // A rate alone cannot preserve a count if internal demand exceeds capacity.
  while(ids.size){
@@ -121,37 +138,45 @@ function preserveTargetCounts(next){
   const changed=[...ids].filter(id=>Math.abs(updated.count[id]-result.count[id])>EPS);
   if(!changed.length)break;
   for(const id of changed){
-   const t=next.targets.find(t=>next.sources[t.p]===id);
-   t.mode='count';t.value=result.count[id];ids.delete(id);
+   const t=next.targets.find(t=>targetRecipe(next,t)===id);
+   writeTarget(t,'count',result.count[id],consuming(t));ids.delete(id);
   }
  }
 }
 function targetField(t,mode){
  const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
- const hint=rate?'Net output per 60 seconds after internal use':'Machines at full load, including internal demand';
+ const hint=rate?'Made minus used per 60 seconds. Enter a negative rate to consume a product.':'Machines at full load, including internal demand';
  return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate':'Machines')+'</label>'+
  '<div class="stepper"><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
- '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="0" max="1000000000">'+
+ '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="'+(rate?-1e9:0)+'" max="1000000000">'+
  '<button'+act('more',key)+' aria-label="Increase '+label+'">'+ico('plus',14)+'</button></div>';
 }
+function targetChoice(t){
+ const id=targetRecipe(plan,t);
+ return chooseButton(consuming(t)?'sink':'source',t.p,recipes[id].name,'Change recipe for '+products[t.p]);
+}
 function targetRow(t){
- const p=t.p,id=plan.sources[p];
+ const p=t.p;
  return '<div class="target"><div class="product" data-material="'+p+'">'+mat(p,32)+'<span>'+products[p]+'</span></div>'+
- chooseButton('source',p,recipes[id].name,'Change recipe for '+products[p])+
+ targetChoice(t)+
  '<div class="qty">'+targetField(t,'rate')+targetField(t,'count')+'</div>'+
  iconButton('remove',p,'close','Remove '+products[p]+' target','danger')+'</div>';
 }
 function syncTargets(){
  for(const t of plan.targets)for(const mode of ['rate','count']){
   const input=$('target-'+t.p+':'+mode);
+  if(mode==='rate'){
+   const button=input.closest('.target').querySelector('.choose');
+   if(button.dataset.recipe!==targetRecipe(plan,t)||button.dataset.act!==(consuming(t)?'sink':'source'))button.outerHTML=targetChoice(t);
+  }
   if(input===edit?.input)continue;
   const value=targetValue(t,mode);
-  input.value=t.mode===mode||value<.001?plain(value):Number(value.toFixed(3));
+  input.value=t.mode===mode||Math.abs(value)<.001?plain(value):Number(value.toFixed(3));
  }
 }
 function part(p,v,source){
  const side=source?'source':'sink',linked=!!plan[side+'s'][p];
- const info=result.balance[p],issue=source?info.shortage:info.left;
+ const info=result.balance[p],issue=source?info.shortage||info.over:info.left;
  const label=products[p]+' · '+fmt(v)+' / 60 s · '+(source?'Choose supply':'Choose use');
  return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+'">'+mat(p,21)+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
 }
@@ -165,7 +190,7 @@ function processRow(id){
  const tier=tierText(r,tierFor(plan,id));
  const machine=r.tiers.length>1?'<button class="machine '+(plan.tiers[id]?'override':'')+'"'+act('machine',id)+tip('Choose machine tier for '+r.name)+'><span>'+machines[r.m]+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
   '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
- const goals=plan.targets.filter(t=>plan.sources[t.p]===id).map(t=>products[t.p]);
+ const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  const handle=result.rows.length<2?plant(id,40):
   '<button class="reorder" aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
@@ -178,11 +203,20 @@ function processRow(id){
  iconButton('disconnect',id,'close',disconnect,'disconnect danger')+'</div>';
 }
 function balanceRow(p,input){
- const b=result.balance[p],goal=b.goal;
+ const b=result.balance[p],goal=b.goal&&input===b.consume;
  const total=input?b.input:Math.max(0,b.made-b.used);
- const hint=input?'Choose a recipe for '+products[p]:goal&&!b.need?'Net after internal consumption · '+fmt(b.used)+' used':goal?'Target '+fmt(b.need)+(b.excess?' · Extra '+fmt(b.excess):'')+' · Choose a use for surplus':'Use surplus '+products[p];
+ let hint=input?'Choose a recipe for '+products[p]:'Use surplus '+products[p];
+ let badge='Target';
+ if(goal&&input){
+  hint='Made '+fmt(b.made)+' · Used '+fmt(b.used)+' · Choose supply';
+  if(b.over||b.left)badge=b.over?'Over':'Short';
+ }else if(goal){
+  hint=b.need?'Target '+fmt(b.need)+(b.excess?' · Extra '+fmt(b.excess):'')+' · Choose a use for surplus':'Net after internal consumption · '+fmt(b.used)+' used';
+  if(b.shortage)badge='Short';
+  else if(b.need&&b.excess)badge='+'+fmt(b.excess);
+ }
  return '<button data-material="'+p+'" class="balanceRow"'+act(input?'source':'sink',p)+tip(hint)+'>'+mat(p,23)+'<span>'+products[p]+'</span>'+
- (goal?'<small>'+(b.shortage?'Short':b.need&&b.excess?'+'+esc(fmt(b.excess)):'Target')+'</small>':'')+'<span class="num">'+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
+ (goal?'<small>'+esc(badge)+'</small>':'')+'<span class="num">'+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
 }
 function group(keys,input){
  return '<div class="subhead '+(input?'':'output')+'"><h2>'+ico(input?'ins':'outs',18)+(input?'Inputs':'Outputs')+'</h2><small>'+keys.length+'</small></div><div class="balanceList">'+
@@ -194,7 +228,12 @@ function calculate(){
  const {rows,issues,installed}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
  $('problem').innerHTML=issues.length?ico('alert')+'<b>Check balance</b>'+issues.map(k=>{
-  const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
+  const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];
+  if(b.consume){
+   const edit=result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.over?'source':'sink',k);
+   return '<button'+edit+'>'+products[k]+' · '+esc(fmt(b.over||b.left))+(b.over?' over':' short of')+' consumption target</button>';
+  }
+  return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
  const verified=rows.filter(id=>recipes[id].url).length;
  $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
@@ -212,7 +251,7 @@ function render(){
  document.title=plan.name+" · Captain's Desk";
  $('name').textContent=plan.name;
  $('default').innerHTML='Default <b>Tier '+roman[plan.tier]+'</b>'+down;
- $('targets').innerHTML=plan.targets.map(targetRow).join('')||'<div class="empty">Choose a product, then set its output rate or machine count.</div>';
+ $('targets').innerHTML=plan.targets.map(targetRow).join('')||'<div class="empty">Choose a product, then set its net rate or machine count.</div>';
  calculate();
  if(!$('layout').hidden)boardUI.refresh();
 }
@@ -232,8 +271,10 @@ document.addEventListener('focusout',e=>{if(e.target.dataset.amount)finishEdit()
 document.addEventListener('input',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p||!input.validity.valid||input.value==='')return;
+ try{setTarget(plan,p,input.dataset.mode,Number(input.value))}
+ catch(err){toast(err.message);return}
  if(edit&&!edit.recorded){remember(edit.start);edit.recorded=true}
- setTarget(plan,p,input.dataset.mode,Number(input.value));
+ prune(plan);
  calculate();persist();
 });
 // Reorder a view of the recipe list. Commit once on drop for a single undo step.
@@ -427,28 +468,36 @@ function files(button){
  option('help','',ico('help'),'How it works')),button,true);
 }
 function add(){
- openBox('Add product','<label class="search">'+ico('search',19)+'<input autofocus type="search" autocomplete="off" placeholder="Find a product or recipe" aria-label="Search products"></label><div class="results" id="results"></div>');
+ let consume=false;
+ openBox('Add product','<div class="seg direction"><button class="on" aria-pressed="true">Produce</button><button aria-pressed="false">Consume</button></div><label class="search">'+ico('search',19)+'<input autofocus type="search" autocomplete="off" placeholder="Find a product or recipe" aria-label="Search products"></label><div class="results" id="results"></div>');
  const selected=new Set(plan.targets.map(t=>t.p));
  const existing=Object.keys(result.balance);
- const items=Object.keys(products).filter(k=>makers[k].length&&!selected.has(k)).sort((a,b)=>{
+ const items=Object.keys(products).filter(k=>!selected.has(k)).sort((a,b)=>{
   const tier=k=>result.imports.includes(k)?0:result.outputs.includes(k)?1:existing.includes(k)?2:3;
   return tier(a)-tier(b)||products[a].localeCompare(products[b]);
  });
  function list(q=''){
   const text=productQuery(q);
   const tokens=text.split(/\s+/);
-  const hits=items.filter(k=>tokens.every(t=>[products[k],k,...makers[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
+  const routes=consume?users:makers;
+  const hits=items.filter(k=>routes[k].length&&tokens.every(t=>[products[k],k,...routes[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
-  hits.sort((a,b)=>score(a)-score(b));
+  hits.sort((a,b)=>score(a)-score(b)||(consume?Number(result.outputs.includes(b))-Number(result.outputs.includes(a)):0));
   $('results').innerHTML=hits.map(p=>{
-   const id=preferred(p),choices=catalogIds(makers[p],result.rows).length;
-   const quick=option('addTarget',p,mat(p,27),products[p],recipes[id].name+(recipes[id].url?'':' · Sample'),false,ico('plus',16));
+   const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
+   const quick=option('addTarget',key,mat(p,27),products[p],recipes[id].name+(recipes[id].url?'':' · Sample'),false,ico('plus',16));
    if(choices===1)return quick;
-   return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',p)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
+   return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
   }).join('')||'<div class="empty">No more matching products in the catalog.</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
+ const buttons=layer.querySelectorAll('.direction button');
+ buttons.forEach((button,i)=>button.onclick=()=>{
+  consume=i===1;
+  buttons.forEach(b=>{b.classList.toggle('on',b===button);b.setAttribute('aria-pressed',String(b===button))});
+  list(input.value);input.focus();
+ });
  searchHandler=e=>{
   const buttons=[...$('results').querySelectorAll('.option')].filter(n=>n.getClientRects().length),idx=buttons.indexOf(document.activeElement);
   if(e.key==='Enter'&&idx<0){e.preventDefault();buttons[0]?.click()}
@@ -457,28 +506,34 @@ function add(){
   }
  };
 }
-function preferred(p){
+function targetOptions(p,consume){
+ return consume?users[p]:catalogIds(makers[p],result.rows);
+}
+function preferred(p,consume=false){
+ if(consume)return plan.sinks[p]||users[p].find(id=>!Object.keys(recipes[id].o).length)||users[p].find(id=>result.rows.includes(id))||users[p][0];
  return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||primary[p]||makers[p][0];
 }
-function alternatives(p,button){
+function alternatives(key,button){
+ const consume=key.startsWith('-'),p=consume?key.slice(1):key;
  const box=button.parentElement.nextElementSibling;
  const expand=box.hidden;
  layer.querySelectorAll('.variants').forEach(n=>n.hidden=true);
  layer.querySelectorAll('.alternatives').forEach(n=>n.setAttribute('aria-expanded','false'));
  if(!expand)return;
- box.innerHTML=catalogIds(makers[p],result.rows).map(id=>{
+ box.innerHTML=targetOptions(p,consume).map(id=>{
   const r=recipes[id],t=tierFor(plan,id);
-  return '<button class="option"'+act('addTarget',p+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
 }
 function addTarget(key){
- const [p,selected]=key.split(':');
+ const consume=key.startsWith('-'),[p,selected]=(consume?key.slice(1):key).split(':');
  change(next=>{
-  const id=selected||preferred(p);
-  next.sources[p]=id;
-  next.targets.push({p,mode:'rate',value:recipes[id].o[p]*factor(next,id)});
+  const id=selected||preferred(p,consume);
+  next[consume?'sinks':'sources'][p]=id;
+  const rate=consume?-recipes[id].i[p]:recipes[id].o[p];
+  next.targets.push({p,mode:'rate',value:rate*factor(next,id)});
  });
  const box=$('target-'+p+':rate');box.focus();box.select();
 }
@@ -489,13 +544,13 @@ function formula(id,scale,named=false){
  return '<div class="inout">'+(items(r.i)||'Extract')+ico('next',14)+(items(r.o)||'Dispose')+'</div>';
 }
 function routePicker(side,p,button){
- const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p),id=plan[side][p];
- const options=catalogIds(source?makers[p]:users[p],result.rows);
+ const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p&&targetSide(t)===side),id=plan[side][p];
+ const options=!source&&isTarget?users[p]:catalogIds(source?makers[p]:users[p],result.rows);
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):''):'';
  let content=explain(signature);
- if(!source&&b?.need)content+=explain('The target is reserved first. These recipes use any extra output.');
- if(!source||!isTarget)content+=menu(option('route',side+':'+p+':',ico(source?'ins':'outs',20),source?'Import as needed':'Keep as output',source?'Import the remaining demand':'Leave surplus available for export',!id));
+ if(!source&&b?.need>0)content+=explain('The target is reserved first. These recipes use any extra output.');
+ if(!isTarget)content+=menu(option('route',side+':'+p+':',ico(source?'ins':'outs',20),source?'Import as needed':'Keep as output',source?'Import the remaining demand':'Leave surplus available for export',!id));
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=tierFor(plan,rid);
@@ -521,7 +576,7 @@ function route(key){
  if(old===id)return;
  change(next=>{
   if(id)next[side][p]=id;else delete next[side][p];
-  if(side==='sources'&&id&&next.targets.some(t=>t.p===p&&t.mode==='count')){
+  if(id&&next.targets.some(t=>t.p===p&&targetSide(t)===side&&t.mode==='count')){
    if(result.locked[id]&&result.locked[id]!==p)throw Error('Edit the rate for one of these shared targets first.');
    delete next.fixed[id];
   }
@@ -535,7 +590,7 @@ function tierPicker(id,button){
 }
 function fix(id,button){
  const locked=result.locked[id];
- formBox(recipes[id].name,'<label>Machines at full load'+quantityField(result.count[id])+'</label><p style="margin-top:10px">'+(locked?'This fixes gross production of '+products[locked]+' before internal use.':'Fixing a count overrides automatic sizing. Any shortfall will appear above the plan.')+'</p>',
+ formBox(recipes[id].name,'<label>Machines at full load'+quantityField(result.count[id])+'</label><p style="margin-top:10px">'+(locked?'This fixes gross '+(result.balance[locked].consume?'consumption':'production')+' of '+products[locked]+'.':'Fixing a count overrides automatic sizing. Any shortfall will appear above the plan.')+'</p>',
  'Fix count',d=>change(next=>{
   const value=Number(d.get('value'));
   const count=value===Number(result.count[id].toPrecision(14))?result.count[id]:value;
@@ -552,9 +607,9 @@ function sourceList(){
 }
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
- '<p><b>Start with a product.</b> Edit either field. Rate is net output after internal use. Machines sets how many run at full load. Press / to find another product.</p>'+
+ '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
- '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
+ '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then meeting consumption targets, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
@@ -562,8 +617,8 @@ function help(){
 function download(csv){
  let data;
  if(csv){
-  const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus']];
-  for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left].map(plain)]);
+  const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus or unmet consumption','Overconsumption']];
+  for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
   for(const id of recipeRows(plan,result.rows))grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   data=grid.map(row=>row.join(',')).join('\r\n');
@@ -612,14 +667,17 @@ function action(a,k,button){
  case 'addTarget':return addTarget(k);
  case 'route':return route(k);
  case 'disconnect':return change(next=>{
-  next.targets=next.targets.filter(t=>next.sources[t.p]!==k);
+  next.targets=next.targets.filter(t=>targetRecipe(next,t)!==k);
   for(const {side,p} of result.links[k])delete next[side][p];
  });
- case 'remove':return change(next=>{next.targets=next.targets.filter(t=>t.p!==k)});
+ case 'remove':return change(next=>{
+  if(consuming(next.targets.find(t=>t.p===k)))delete next.sinks[k];
+  next.targets=next.targets.filter(t=>t.p!==k);
+ });
  case 'more':case 'less':return change(next=>{
   const [p,mode]=k.split(':'),t=next.targets.find(t=>t.p===p);
   const value=targetValue(t,mode)+(a==='more'?1:-1);
-  setTarget(next,p,mode,plain(Math.min(1e9,Math.max(0,value))));
+  setTarget(next,p,mode,plain(Math.min(1e9,Math.max(mode==='rate'?-1e9:0,value))));
  });
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
@@ -628,7 +686,7 @@ function action(a,k,button){
  });
  case 'auto':return change(next=>{
   const t=next.targets.find(t=>t.p===result.locked[k]);
-  if(t)setTarget(next,t.p,'rate',targetValue(t,'rate'));
+  if(t)setTarget(next,t.p,'rate',unlockedRate(t));
   else delete next.fixed[k];
  });
  }

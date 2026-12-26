@@ -141,6 +141,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .inout span{display:inline-flex;align-items:center;gap:3px}
 .inout>.ico{margin-inline:2px}
 .search,.field{border:1px solid #cdd5d3;border-radius:8px;gap:9px;padding:10px 12px;font-size:15px;color:var(--ink)}
+.direction{margin:0 17px 10px}
+.direction button{flex:1}
 .search{margin:2px 17px 9px;color:#647075}
 .search:focus-within,.field:focus{border-color:#f0844d;box-shadow:0 0 0 2px #ff8c3925}
 .search input{border:0;background:transparent;outline:0;min-width:0;flex:1;color:var(--ink)}

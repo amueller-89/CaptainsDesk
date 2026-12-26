@@ -92,9 +92,18 @@ function tierFor(plan,id){
 }
 function multiplier(id,t){return (recipes[id].scale||speeds)[t]}
 function factor(plan,id){return multiplier(id,tierFor(plan,id))}
+// A zero rate or a machine count needs an explicit direction. Otherwise the sign decides.
+function consuming(t){return t.mode==='rate'&&t.value!==0?t.value<0:t.consume===true}
+function targetSide(t){return consuming(t)?'sinks':'sources'}
+function targetRecipe(plan,t){return plan[targetSide(t)][t.p]}
+function writeTarget(t,mode,value,consume){
+ t.mode=mode;t.value=value;
+ if(consume&&(mode==='count'||value===0))t.consume=true;
+ else delete t.consume;
+}
 function network(plan){
  // Walk both ways, once per recipe. Unreachable branches are excluded immediately.
- const rows=[],links={},seen=new Set(),queue=plan.targets.map(t=>['sources',t.p]);
+ const rows=[],links={},seen=new Set(),queue=plan.targets.map(t=>[targetSide(t),t.p]);
  for(let idx=0;idx<queue.length;idx++){
   const [side,p]=queue[idx],id=plan[side][p];
   if(!id)continue;
@@ -167,22 +176,26 @@ function simplex(A,b,basis,cost){
 }
 function solve(plan){
  const {rows,links}=network(plan),fixed={...plan.fixed},target={},locked={},keys=new Set();
+ const consumers=new Set(),netConsumption=new Set();
  const item=(id,p)=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(plan,id);
  for(const t of plan.targets){
-  const id=plan.sources[t.p];
+  const id=targetRecipe(plan,t);
+  if(consuming(t)){
+   consumers.add(t.p);
+   if(t.mode==='rate')netConsumption.add(t.p);
+  }
   if(t.mode==='count'){
    if(locked[id])throw Error('Only one machine target per shared recipe.');
    locked[id]=t.p;fixed[id]=t.value;
   }
-  // Rate targets are net deliveries. A machine target pins gross production,
-  // part of which may legitimately supply other rows in this plan.
+  // Rates constrain made minus used. Counts pin the selected recipe instead.
   target[t.p]=t.mode==='count'?0:t.value;
   keys.add(t.p);
  }
  for(const id of rows)for(const p of [...Object.keys(recipes[id].i),...Object.keys(recipes[id].o)])keys.add(p);
  const free=rows.filter(id=>!own(fixed,id)), goods=[...keys],n=free.length,m=goods.length;
- const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,1]);
- const required=p=>!!plan.sources[p];
+ const A=[],b=[],basis=[],cost=free.map(id=>[0,0,0,0,0,1]);
+ const required=p=>!!plan.sources[p]&&!consumers.has(p);
  for(const [i,p] of goods.entries()){
   let rhs=target[p]||0;
   for(const id of rows)if(own(fixed,id))rhs-=item(id,p)*fixed[id];
@@ -192,13 +205,14 @@ function solve(plan){
   const a=n+2*i;
   row[a]=sign;row[a+1]=-sign;
   A.push(row);b.push(Math.abs(rhs));basis.push(rhs<0?a+1:a);
-  // Fulfil selected production first, then consume assigned surplus. Minimize
-  // imported volume before machine time. External products have no fixed source.
+  // After production shortages, minimize both directions of error on signed
+  // targets before optional surplus handling, external inputs and machine time.
   // A bottleneck in a pinned producer should surface there, not as an
   // arbitrary cancellation of the requested downstream recipe.
   const bottleneck=required(p)&&own(fixed,plan.sources[p]);
-  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,0,1,0],
-            [0,0,plan.sinks[p]?1:0,0,0]);
+  const exact=netConsumption.has(p)?1:0;
+  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,1,0],
+            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,0,0]);
  }
  const x=n?simplex(A,b,basis,cost):[];
  const count={},balance={},imports=[],outputs=[],issues=[];
@@ -215,12 +229,17 @@ function solve(plan){
    made+=f*(recipes[id].o[p]||0);used+=f*(recipes[id].i[p]||0);
   }
   const need=target[p]||0,delta=made-used-need;
-  const input=delta< -EPS?-delta:0,excess=delta>EPS?delta:0;
-  const shortage=required(p)?input:0, left=plan.sinks[p]?excess:0;
-  balance[p]={made,used,need,input,excess,shortage,left,goal:own(target,p)};
-  if(input&&!shortage)imports.push(p);
-  if(own(target,p)||excess)outputs.push(p);
-  if(shortage||left)issues.push(p);
+  // At a negative target the LP slack is a target error, not the physical import.
+  const consume=consumers.has(p),exact=netConsumption.has(p);
+  const deficit=delta< -EPS?-delta:0,extra=delta>EPS?delta:0;
+  const input=consume?(used-made>EPS?used-made:0):deficit;
+  const excess=consume?(made-used>EPS?made-used:0):extra;
+  const shortage=required(p)?deficit:0,over=exact?deficit:0;
+  const left=plan.sinks[p]&&(!consume||exact)?extra:0;
+  balance[p]={made,used,need,input,excess,shortage,left,over,consume,goal:own(target,p)};
+  if(exact||input&&!shortage)imports.push(p);
+  if((own(target,p)&&!consume)||excess)outputs.push(p);
+  if(shortage||left||over)issues.push(p);
  }
  return {rows,count,locked,links,target,machines,installed,balance,imports,outputs,issues};
 }
