@@ -25,6 +25,11 @@ function validate(input){
   if(typeof t.p!=='string'||!own(p.sources,t.p)||p.targets.some(u=>u.p===t.p)||!['rate','count'].includes(t.mode)||!Number.isFinite(t.value)||t.value<0||t.value>1e9)throw Error('Invalid target');
   p.targets.push({p:t.p,value:t.value,mode:t.mode});
  }
+ if(input.recipeOrder!==undefined){
+  const ids=input.recipeOrder;
+  if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!own(recipes,id))||new Set(ids).size!==ids.length)throw Error('Invalid recipe order');
+  p.recipeOrder=ids.slice();
+ }
  prune(p);
  const solved=solve(p);
  if(input.layout!==undefined){
@@ -108,7 +113,9 @@ function processRow(id){
   '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
  const goals=plan.targets.filter(t=>plan.sources[t.p]===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
- return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+plant(id,40)+'<div>'+
+ const handle=result.rows.length<2?plant(id,40):
+  '<button class="reorder" aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
+ return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+handle+'<div>'+
  chooseButton('recipe',id,r.name,'Change recipe or disconnect')+
  machine+'</div></div>'+
  '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+'"'+tip((locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load')+'>'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
@@ -128,7 +135,7 @@ function group(keys,input){
  (keys.map(p=>balanceRow(p,input)).join('')||'<p>'+(input?'No external inputs':'No net outputs')+'</p>')+'</div>';
 }
 function calculate(){
- clearTrace();
+ stopReorder();clearTrace();
  result=solve(plan);
  const {rows,issues,installed,machines:load}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
@@ -139,7 +146,7 @@ function calculate(){
  $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
  $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
  $('rowCount').textContent=rows.length;
- $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+rows.map(processRow).join(''):
+ $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
  $('total').hidden=!rows.length;
  $('total').innerHTML=ico('factory',17)+'<span><b>'+installed+'</b> machines to build</span><span class="push"></span><span'+tip('Total machine equivalents before rounding each recipe up.')+'><b>'+esc(fmt(load))+'</b> at full load</span>';
@@ -177,6 +184,88 @@ document.addEventListener('input',e=>{
  plan.targets.find(t=>t.p===p).value=Number(input.value);
  calculate();persist();
 });
+// Reorder a view of the recipe list. Commit once on drop for a single undo step.
+function reorderRecipe(from,to){
+ const order=recipeRows(plan,result.rows).slice();
+ if(from===to||to<0||to>=order.length)return;
+ order.splice(to,0,order.splice(from,1)[0]);
+ change(next=>{next.recipeOrder=order});
+}
+const chain=$('chain');
+let dragRow=null;
+chain.addEventListener('keydown',e=>{
+ if(dragRow||!e.target.matches('.reorder')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ e.preventDefault();
+ const id=e.target.closest('.gridrow').dataset.recipe,from=recipeRows(plan,result.rows).indexOf(id);
+ reorderRecipe(from,from+(e.key==='ArrowUp'?-1:1));
+ const handle=chain.querySelector('[data-recipe="'+id+'"] .reorder');
+ handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest'});
+});
+chain.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.reorder');
+ if(!handle||e.button!==0||dragRow)return;
+ e.preventDefault();finishEdit();hideTip();clearTrace();
+ const row=handle.closest('.gridrow'),rows=[...chain.querySelectorAll('.gridrow[data-recipe]')];
+ const from=rows.indexOf(row),boxes=rows.map(n=>n.getBoundingClientRect());
+ dragRow={row,rows,from,to:from,boxes,start:e.clientY,y:e.clientY,scroll:window.scrollY,pointer:e.pointerId};
+ chain.setPointerCapture(e.pointerId);
+});
+function previewOrder(){
+ const d=dragRow;
+ const {row,rows,boxes,from}=d,box=boxes[from];
+ const dy=Math.max(boxes[0].top-box.top,Math.min(boxes.at(-1).bottom-box.bottom,d.y-d.start+window.scrollY-d.scroll));
+ row.style.transform='translateY('+dy+'px)';
+ // Use the leading edge and the original row midpoints, even for uneven heights.
+ let to=from;
+ while(to>0&&box.top+dy<boxes[to-1].top+boxes[to-1].height/2)to--;
+ while(dy>0&&to<rows.length-1&&box.bottom+dy>boxes[to+1].top+boxes[to+1].height/2)to++;
+ if(to===d.to)return;
+ d.to=to;
+ rows.forEach((n,i)=>{
+  if(i===from)return;
+  const offset=i>from&&i<=to?-box.height:i<from&&i>=to?box.height:0;
+  n.style.transform=offset?'translateY('+offset+'px)':'';
+ });
+}
+function scrollOrder(){
+ const d=dragRow;
+ d.frame=0;
+ const edge=56,delta=Math.min(0,d.y-edge)||Math.max(0,d.y-innerHeight+edge);
+ if(!delta)return;
+ const before=window.scrollY;
+ window.scrollBy(0,Math.sign(delta)*Math.min(18,Math.ceil(Math.abs(delta)/3)));
+ if(window.scrollY!==before){previewOrder();d.frame=requestAnimationFrame(scrollOrder)}
+}
+chain.addEventListener('pointermove',e=>{
+ const d=dragRow;
+ if(!d||d.pointer!==e.pointerId)return;
+ d.y=e.clientY;
+ if(!d.active){
+  if(Math.abs(d.y-d.start)<4)return;
+  d.active=true;chain.classList.add('sorting');d.row.classList.add('lifted');
+ }
+ previewOrder();
+ if(!d.frame)d.frame=requestAnimationFrame(scrollOrder);
+});
+function stopReorder(drop=false){
+ const d=dragRow;if(!d)return;
+ dragRow=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ if(chain.hasPointerCapture(d.pointer))chain.releasePointerCapture(d.pointer);
+ chain.classList.remove('sorting');d.row.classList.remove('lifted');
+ for(const n of d.rows)n.style.transform='';
+ if(drop&&d.active)reorderRecipe(d.from,d.to);
+}
+chain.addEventListener('pointerup',e=>{
+ if(dragRow?.pointer!==e.pointerId)return;
+ if(dragRow.active){dragRow.y=e.clientY;previewOrder()}
+ stopReorder(true);
+});
+for(const type of ['pointercancel','lostpointercapture'])chain.addEventListener(type,e=>{
+ if(dragRow?.pointer===e.pointerId)stopReorder();
+});
+window.addEventListener('blur',()=>stopReorder());
+window.addEventListener('resize',()=>stopReorder());
 function showTip(el){
  hideTip();
  const div=document.createElement('div');div.id='tip';div.textContent=el.dataset.tip;
@@ -211,13 +300,13 @@ function traceAt(target){
  });
 }
 document.addEventListener('pointerover',e=>{
- if(e.pointerType!=='mouse')return;
+ if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
  const el=e.target.closest('[data-tip]');
  if(el&&!el.contains(e.relatedTarget))showTip(el);
 });
 document.addEventListener('pointerout',e=>{
- if(e.pointerType==='mouse')traceAt(e.relatedTarget);
+ if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
  const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))hideTip();
 });
 document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))traceAt(e.target)});
@@ -413,7 +502,7 @@ function setMode(p,mode){
  });
 }
 function sourceList(){
- const rows=result.rows.map(id=>{
+ const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id];
   return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
  }).join('');
@@ -424,8 +513,8 @@ function help(){
  '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
- '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
- '<p><b>Layout.</b> Shift-drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, drag empty space to pan. This also works with Three Finger Drag enabled in macOS. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
+ '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
@@ -434,7 +523,7 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of recipeRows(plan,result.rows))grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
@@ -503,6 +592,7 @@ document.addEventListener('click',e=>{
  action(btn.dataset.act,btn.dataset.key||'',btn);
 });
 document.addEventListener('keydown',e=>{
+ if(dragRow){if(e.key==='Escape')stopReorder();return}
  if(!layer.hidden){
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
   if(e.key==='Tab'){

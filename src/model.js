@@ -108,8 +108,18 @@ function network(plan){
  }
  return {rows,links};
 }
+// Display order is independent of solver pivots, placement and flow allocation.
+function recipeRows(plan,rows){
+ if(!plan.recipeOrder)return rows;
+ const remaining=new Set(rows);
+ return plan.recipeOrder.filter(id=>remaining.delete(id)).concat([...remaining]);
+}
 function prune(plan){
  const {rows,links}=network(plan);
+ if(plan.recipeOrder){
+  if(rows.length<2)delete plan.recipeOrder;
+  else plan.recipeOrder=recipeRows(plan,rows);
+ }
  for(const side of ['sources','sinks'])for(const [p,id] of Object.entries(plan[side])){
   if(!links[id]?.some(l=>l.p===p&&l.side===side))delete plan[side][p];
  }

@@ -1,10 +1,9 @@
 // SVG coordinates inside #world are tiles. The camera transform alone uses pixels.
 const boardUI=(()=>{
  const board=$('board'),world=$('world'),marquee=$('marquee');
- // macOS sends Three Finger Drag as a normal primary-button drag.
  const mac=/^Mac/i.test(navigator.userAgentData?.platform||navigator.platform);
- board.classList.toggle('grabFloor',mac);
- const selectionHint=mac?'Shift-drag to select · Drag empty space to pan':'Drag a box to select · Right-drag to pan';
+ const navigation=mac?'Two fingers to pan · Pinch to zoom':'Right-drag to pan · Scroll to zoom';
+ const selectionHint='Drag a box to select · '+navigation;
  board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
  const colors={
   tower:['#f7e4d9','#aa7660'],refinery:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
@@ -275,7 +274,7 @@ const boardUI=(()=>{
    text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
-  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':selectionHint+' · Scroll to zoom';
+  }else if(items.length)text=pan||space?'Drag to pan · '+(mac?'Pinch':'Scroll')+' to zoom':selectionHint;
   $('selection').innerHTML=text;
   $('rotate').disabled=!list.length;
  }
@@ -332,9 +331,8 @@ const boardUI=(()=>{
   clearHover();e.preventDefault();board.focus({preventScroll:true});
   const {x,y}=locate(e),key=e.target.closest('.unitBlock')?.dataset.key;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
-  const grabFloor=mac&&!key&&!multi&&!pan&&!space&&e.button===0&&e.pointerType==='mouse';
-  const kind=pan||space||e.button===1||e.button===2||grabFloor?'pan':key?'move':'box';
-  gesture={kind,x,y,tx,ty,key,multi,grabFloor,before:new Set(selected),pointer:e.pointerId};
+  const kind=pan||space||e.button===1||e.button===2?'pan':key?'move':'box';
+  gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -385,7 +383,6 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
-  if(g.grabFloor&&!g.dragged)select(new Set());
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -399,11 +396,37 @@ const boardUI=(()=>{
  board.addEventListener('pointerup',finish);
  board.addEventListener('pointercancel',cancel);
  board.addEventListener('lostpointercapture',e=>{if(gesture?.pointer===e.pointerId)cancel()});
+ // Mac scroll deltas are in screen pixels. Chromium and Firefox send
+ // Ctrl-wheel for a pinch, while Safari provides cumulative gesture scales.
+ let pinch=null;
  board.addEventListener('wheel',e=>{
   if(!items.length)return;
-  e.preventDefault();const p=locate(e);
-  zoom(scale*Math.exp(-Math.max(-1,Math.min(1,e.deltaY*(e.deltaMode?0.12:0.0025)))),p.x,p.y);
+  e.preventDefault();
+  if(gesture||pinch)return;
+  if(mac&&!e.ctrlKey&&!e.metaKey){
+   const unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
+   tx-=e.deltaX*unit;ty-=e.deltaY*unit;autofit=false;camera();return;
+  }
+  const p=locate(e),speed=e.deltaMode?0.12:mac?0.01:0.0025;
+  zoom(scale*Math.exp(-Math.max(-1,Math.min(1,e.deltaY*speed))),p.x,p.y);
  },{passive:false});
+ if(mac){
+  board.addEventListener('gesturestart',e=>{
+   if(!items.length)return;
+   e.preventDefault();
+   if(!gesture){
+    const point=Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)?locate(e):{};
+    pinch={...point,scale};
+   }
+  },{passive:false});
+  board.addEventListener('gesturechange',e=>{
+   if(!pinch)return;
+   e.preventDefault();
+   if(e.scale>0)zoom(pinch.scale*e.scale,pinch.x,pinch.y);
+  },{passive:false});
+  window.addEventListener('gestureend',e=>{if(pinch){e.preventDefault();pinch=null}},{passive:false});
+  window.addEventListener('blur',()=>{pinch=null});
+ }
  $('productionTab').onclick=$('backProduction').onclick=()=>show(false);
  $('layoutTab').onclick=()=>show(true);
  $('pointerMode').onclick=()=>mode(false);

@@ -72,3 +72,32 @@ const shared=run('hydro',p=>{
 assert.deepEqual(shared.after.result.rows,['boil']);
 assert.deepEqual(shared.restored,shared.before);
 console.log('Recipe disconnect, shared branches and undo passed.');
+
+// A reordered view must not change solver tie-breaking, machine positions or flows.
+const reorder=js.slice(js.indexOf('function reorderRecipe('),js.indexOf("const chain=$('chain')"));
+const testOrder=Function('assert',actions+reorder+`
+ function persist(){} function finishEdit(){} function dismiss(){} function render(){result=solve(plan)}
+ plan=wikiStarter(true);db={plans:[plan],index:0};render();
+ plan.layout=positions(layoutFor(plan,result));
+ const original=clone(plan),baseline=result,ids=result.rows;
+ reorderRecipe(0,0);assert.equal(historyBack.length,0);
+ reorderRecipe(0,ids.length-1);
+ const reordered=ids.slice(1).concat(ids[0]);
+ assert.deepEqual(plan.recipeOrder,reordered);
+ assert.deepEqual(result,baseline);
+ assert.deepEqual(plan.layout,original.layout);
+ assert.deepEqual(validate(clone(plan)),plan);
+ assert.throws(()=>validate({...plan,recipeOrder:['unknown']}));
+ assert.throws(()=>validate({...plan,recipeOrder:[ids[0],ids[0]]}));
+ travel(true);assert.deepEqual(plan,original);
+ travel(false);assert.deepEqual(plan.recipeOrder,reordered);
+ reorderRecipe(ids.length-1,0);assert.deepEqual(plan.recipeOrder,ids);
+ action('disconnect','wcp3');
+ assert(!plan.recipeOrder.includes('wcp3'));
+ assert.deepEqual(plan.recipeOrder,ids.filter(id=>result.rows.includes(id)));
+ change(p=>{p.targets.push({p:'cp3',mode:'rate',value:6});p.sources.cp3='wcp3'});
+ assert.equal(plan.recipeOrder.filter(id=>id==='wcp3').length,1);
+ assert.deepEqual(new Set(plan.recipeOrder),new Set(result.rows));
+`);
+testOrder(assert);
+console.log('Recipe reorder, undo/redo, persistence, disconnection and stable layout passed.');

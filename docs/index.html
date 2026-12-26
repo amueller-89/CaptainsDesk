@@ -165,6 +165,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .default{gap:7px;color:var(--muted);padding:7px 5px;font-weight:400}
 .default b{color:#293639}
 .gridrow{position:relative;display:grid;grid-template-columns:minmax(210px,1.3fr) 92px minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:10px;padding:14px 20px;min-height:79px;border-bottom:1px solid #e8ebe9}
+.reorder{flex:none;gap:3px;margin-left:-14px;padding:2px;touch-action:none;cursor:grab;color:#9da9a9}
+.reorder::before{content:"";width:10px;height:18px;background:radial-gradient(circle,currentColor 1.3px,transparent 1.6px) center / 5px 6px}
+.reorder:hover,.reorder:focus-visible{color:#48595c}
+#chain.sorting{cursor:grabbing;user-select:none;overflow-anchor:none}
+.sorting .gridrow{pointer-events:none}
+.sorting .lifted{z-index:1;background:white;box-shadow:0 3px 14px #18252b2b,inset 3px 0 var(--orange)}
+@media(prefers-reduced-motion:no-preference){.sorting .gridrow:not(.lifted){transition:transform .12s ease-out}}
+@media(max-width:720px){.reorder{margin-left:-7px}}
 .disconnect{position:absolute;right:7px;top:calc(50% - 14px);width:28px;height:28px}
 .disconnect .ico{width:15px;height:15px}
 @media(min-width:721px){#chain .gridrow{padding-right:40px}}
@@ -400,7 +408,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #mapStats,#selection,.mapfoot button{font-size:13px;gap:8px;color:#586669}
 #mapStats b,#selection b{color:var(--ink)}
 #zoomValue{width:50px;height:32px;font-size:13px}
-#board{height:clamp(390px,calc(100dvh - 287px),1100px);position:relative;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;cursor:crosshair;overflow:hidden;background-color:#f6f8f6;
+#board{height:clamp(390px,calc(100dvh - 287px),1100px);position:relative;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;outline:none;cursor:crosshair;overflow:hidden;background-color:#f6f8f6;
  background-image:linear-gradient(to right,#a7bab954 1px,transparent 1px),linear-gradient(to bottom,#a7bab954 1px,transparent 1px),linear-gradient(to right,#b5c5bf38 1px,transparent 1px),linear-gradient(to bottom,#b5c5bf38 1px,transparent 1px);
  background-size:var(--major) var(--major),var(--major) var(--major),var(--tile) var(--tile),var(--tile) var(--tile)}
 #floor{position:absolute;inset:0}
@@ -414,9 +422,9 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .unitBlock text{font-weight:700;fill:#243438;text-anchor:middle}
 .unitBlock .dimension{fill:#4a6066;font-weight:400}
 #board.far .detail,#board.distant .art{display:none}
-#board.grabFloor,#board.pan{cursor:grab}
+#board.pan{cursor:grab}
 #board.moving,#board.moving .unitBlock{cursor:grabbing}
-#board:is(.grabFloor,.pan,.moving) .flowLink{cursor:inherit}
+#board:is(.pan,.moving) .flowLink{cursor:inherit}
 #mapEmpty{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;cursor:default;text-align:center;padding:12px;background:#f6f8f6b3}
 .mapfoot{border-top:1px solid var(--line);justify-content:space-between;padding:8px 16px;gap:8px;min-height:44px}
 .mapfoot button{padding:4px;white-space:nowrap;font-weight:400}
@@ -675,8 +683,18 @@ function network(plan){
  }
  return {rows,links};
 }
+// Display order is independent of solver pivots, placement and flow allocation.
+function recipeRows(plan,rows){
+ if(!plan.recipeOrder)return rows;
+ const remaining=new Set(rows);
+ return plan.recipeOrder.filter(id=>remaining.delete(id)).concat([...remaining]);
+}
 function prune(plan){
  const {rows,links}=network(plan);
+ if(plan.recipeOrder){
+  if(rows.length<2)delete plan.recipeOrder;
+  else plan.recipeOrder=recipeRows(plan,rows);
+ }
  for(const side of ['sources','sinks'])for(const [p,id] of Object.entries(plan[side])){
   if(!links[id]?.some(l=>l.p===p&&l.side===side))delete plan[side][p];
  }
@@ -1554,6 +1572,11 @@ function validate(input){
   if(typeof t.p!=='string'||!own(p.sources,t.p)||p.targets.some(u=>u.p===t.p)||!['rate','count'].includes(t.mode)||!Number.isFinite(t.value)||t.value<0||t.value>1e9)throw Error('Invalid target');
   p.targets.push({p:t.p,value:t.value,mode:t.mode});
  }
+ if(input.recipeOrder!==undefined){
+  const ids=input.recipeOrder;
+  if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!own(recipes,id))||new Set(ids).size!==ids.length)throw Error('Invalid recipe order');
+  p.recipeOrder=ids.slice();
+ }
  prune(p);
  const solved=solve(p);
  if(input.layout!==undefined){
@@ -1637,7 +1660,9 @@ function processRow(id){
   '<div class="machine"><span>'+machineName(r,tierFor(plan,id))+'</span></div>';
  const goals=plan.targets.filter(t=>plan.sources[t.p]===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
- return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+plant(id,40)+'<div>'+
+ const handle=result.rows.length<2?plant(id,40):
+  '<button class="reorder" aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
+ return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+handle+'<div>'+
  chooseButton('recipe',id,r.name,'Change recipe or disconnect')+
  machine+'</div></div>'+
  '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+'"'+tip((locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load')+'>'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
@@ -1657,7 +1682,7 @@ function group(keys,input){
  (keys.map(p=>balanceRow(p,input)).join('')||'<p>'+(input?'No external inputs':'No net outputs')+'</p>')+'</div>';
 }
 function calculate(){
- clearTrace();
+ stopReorder();clearTrace();
  result=solve(plan);
  const {rows,issues,installed,machines:load}=result;
  $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
@@ -1668,7 +1693,7 @@ function calculate(){
  $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
  $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
  $('rowCount').textContent=rows.length;
- $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+rows.map(processRow).join(''):
+ $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs / 60 s</span><span></span><span>Outputs / 60 s</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
  $('total').hidden=!rows.length;
  $('total').innerHTML=ico('factory',17)+'<span><b>'+installed+'</b> machines to build</span><span class="push"></span><span'+tip('Total machine equivalents before rounding each recipe up.')+'><b>'+esc(fmt(load))+'</b> at full load</span>';
@@ -1706,6 +1731,88 @@ document.addEventListener('input',e=>{
  plan.targets.find(t=>t.p===p).value=Number(input.value);
  calculate();persist();
 });
+// Reorder a view of the recipe list. Commit once on drop for a single undo step.
+function reorderRecipe(from,to){
+ const order=recipeRows(plan,result.rows).slice();
+ if(from===to||to<0||to>=order.length)return;
+ order.splice(to,0,order.splice(from,1)[0]);
+ change(next=>{next.recipeOrder=order});
+}
+const chain=$('chain');
+let dragRow=null;
+chain.addEventListener('keydown',e=>{
+ if(dragRow||!e.target.matches('.reorder')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ e.preventDefault();
+ const id=e.target.closest('.gridrow').dataset.recipe,from=recipeRows(plan,result.rows).indexOf(id);
+ reorderRecipe(from,from+(e.key==='ArrowUp'?-1:1));
+ const handle=chain.querySelector('[data-recipe="'+id+'"] .reorder');
+ handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest'});
+});
+chain.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.reorder');
+ if(!handle||e.button!==0||dragRow)return;
+ e.preventDefault();finishEdit();hideTip();clearTrace();
+ const row=handle.closest('.gridrow'),rows=[...chain.querySelectorAll('.gridrow[data-recipe]')];
+ const from=rows.indexOf(row),boxes=rows.map(n=>n.getBoundingClientRect());
+ dragRow={row,rows,from,to:from,boxes,start:e.clientY,y:e.clientY,scroll:window.scrollY,pointer:e.pointerId};
+ chain.setPointerCapture(e.pointerId);
+});
+function previewOrder(){
+ const d=dragRow;
+ const {row,rows,boxes,from}=d,box=boxes[from];
+ const dy=Math.max(boxes[0].top-box.top,Math.min(boxes.at(-1).bottom-box.bottom,d.y-d.start+window.scrollY-d.scroll));
+ row.style.transform='translateY('+dy+'px)';
+ // Use the leading edge and the original row midpoints, even for uneven heights.
+ let to=from;
+ while(to>0&&box.top+dy<boxes[to-1].top+boxes[to-1].height/2)to--;
+ while(dy>0&&to<rows.length-1&&box.bottom+dy>boxes[to+1].top+boxes[to+1].height/2)to++;
+ if(to===d.to)return;
+ d.to=to;
+ rows.forEach((n,i)=>{
+  if(i===from)return;
+  const offset=i>from&&i<=to?-box.height:i<from&&i>=to?box.height:0;
+  n.style.transform=offset?'translateY('+offset+'px)':'';
+ });
+}
+function scrollOrder(){
+ const d=dragRow;
+ d.frame=0;
+ const edge=56,delta=Math.min(0,d.y-edge)||Math.max(0,d.y-innerHeight+edge);
+ if(!delta)return;
+ const before=window.scrollY;
+ window.scrollBy(0,Math.sign(delta)*Math.min(18,Math.ceil(Math.abs(delta)/3)));
+ if(window.scrollY!==before){previewOrder();d.frame=requestAnimationFrame(scrollOrder)}
+}
+chain.addEventListener('pointermove',e=>{
+ const d=dragRow;
+ if(!d||d.pointer!==e.pointerId)return;
+ d.y=e.clientY;
+ if(!d.active){
+  if(Math.abs(d.y-d.start)<4)return;
+  d.active=true;chain.classList.add('sorting');d.row.classList.add('lifted');
+ }
+ previewOrder();
+ if(!d.frame)d.frame=requestAnimationFrame(scrollOrder);
+});
+function stopReorder(drop=false){
+ const d=dragRow;if(!d)return;
+ dragRow=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ if(chain.hasPointerCapture(d.pointer))chain.releasePointerCapture(d.pointer);
+ chain.classList.remove('sorting');d.row.classList.remove('lifted');
+ for(const n of d.rows)n.style.transform='';
+ if(drop&&d.active)reorderRecipe(d.from,d.to);
+}
+chain.addEventListener('pointerup',e=>{
+ if(dragRow?.pointer!==e.pointerId)return;
+ if(dragRow.active){dragRow.y=e.clientY;previewOrder()}
+ stopReorder(true);
+});
+for(const type of ['pointercancel','lostpointercapture'])chain.addEventListener(type,e=>{
+ if(dragRow?.pointer===e.pointerId)stopReorder();
+});
+window.addEventListener('blur',()=>stopReorder());
+window.addEventListener('resize',()=>stopReorder());
 function showTip(el){
  hideTip();
  const div=document.createElement('div');div.id='tip';div.textContent=el.dataset.tip;
@@ -1740,13 +1847,13 @@ function traceAt(target){
  });
 }
 document.addEventListener('pointerover',e=>{
- if(e.pointerType!=='mouse')return;
+ if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
  const el=e.target.closest('[data-tip]');
  if(el&&!el.contains(e.relatedTarget))showTip(el);
 });
 document.addEventListener('pointerout',e=>{
- if(e.pointerType==='mouse')traceAt(e.relatedTarget);
+ if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
  const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))hideTip();
 });
 document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))traceAt(e.target)});
@@ -1942,7 +2049,7 @@ function setMode(p,mode){
  });
 }
 function sourceList(){
- const rows=result.rows.map(id=>{
+ const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id];
   return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
  }).join('');
@@ -1953,8 +2060,8 @@ function help(){
  '<p><b>Start with a product.</b> Add a target and type its net rate per 60 seconds. Press / to find another product. Machines fixes how many run at full load. Other recipes can use their output before the remainder is exported.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, then handling assigned surpluses, then minimizing imports and machine use.</p>'+
- '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
- '<p><b>Layout.</b> Shift-drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, drag empty space to pan. This also works with Three Finger Drag enabled in macOS. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Change the machine under a recipe to override the default tier.</p>'+
+ '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
@@ -1963,7 +2070,7 @@ function download(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
-  for(const id of result.rows)grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+  for(const id of recipeRows(plan,result.rows))grid.push([recipes[id].name,machines[recipes[id].m],tierText(recipes[id],tierFor(plan,id)),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
  const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
@@ -2032,6 +2139,7 @@ document.addEventListener('click',e=>{
  action(btn.dataset.act,btn.dataset.key||'',btn);
 });
 document.addEventListener('keydown',e=>{
+ if(dragRow){if(e.key==='Escape')stopReorder();return}
  if(!layer.hidden){
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
   if(e.key==='Tab'){
@@ -2057,10 +2165,9 @@ render();
 // SVG coordinates inside #world are tiles. The camera transform alone uses pixels.
 const boardUI=(()=>{
  const board=$('board'),world=$('world'),marquee=$('marquee');
- // macOS sends Three Finger Drag as a normal primary-button drag.
  const mac=/^Mac/i.test(navigator.userAgentData?.platform||navigator.platform);
- board.classList.toggle('grabFloor',mac);
- const selectionHint=mac?'Shift-drag to select · Drag empty space to pan':'Drag a box to select · Right-drag to pan';
+ const navigation=mac?'Two fingers to pan · Pinch to zoom':'Right-drag to pan · Scroll to zoom';
+ const selectionHint='Drag a box to select · '+navigation;
  board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
  const colors={
   tower:['#f7e4d9','#aa7660'],refinery:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
@@ -2331,7 +2438,7 @@ const boardUI=(()=>{
    text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
-  }else if(items.length)text=pan||space?'Drag to pan · Scroll to zoom':selectionHint+' · Scroll to zoom';
+  }else if(items.length)text=pan||space?'Drag to pan · '+(mac?'Pinch':'Scroll')+' to zoom':selectionHint;
   $('selection').innerHTML=text;
   $('rotate').disabled=!list.length;
  }
@@ -2388,9 +2495,8 @@ const boardUI=(()=>{
   clearHover();e.preventDefault();board.focus({preventScroll:true});
   const {x,y}=locate(e),key=e.target.closest('.unitBlock')?.dataset.key;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
-  const grabFloor=mac&&!key&&!multi&&!pan&&!space&&e.button===0&&e.pointerType==='mouse';
-  const kind=pan||space||e.button===1||e.button===2||grabFloor?'pan':key?'move':'box';
-  gesture={kind,x,y,tx,ty,key,multi,grabFloor,before:new Set(selected),pointer:e.pointerId};
+  const kind=pan||space||e.button===1||e.button===2?'pan':key?'move':'box';
+  gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -2441,7 +2547,6 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
-  if(g.grabFloor&&!g.dragged)select(new Set());
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -2455,11 +2560,37 @@ const boardUI=(()=>{
  board.addEventListener('pointerup',finish);
  board.addEventListener('pointercancel',cancel);
  board.addEventListener('lostpointercapture',e=>{if(gesture?.pointer===e.pointerId)cancel()});
+ // Mac scroll deltas are in screen pixels. Chromium and Firefox send
+ // Ctrl-wheel for a pinch, while Safari provides cumulative gesture scales.
+ let pinch=null;
  board.addEventListener('wheel',e=>{
   if(!items.length)return;
-  e.preventDefault();const p=locate(e);
-  zoom(scale*Math.exp(-Math.max(-1,Math.min(1,e.deltaY*(e.deltaMode?0.12:0.0025)))),p.x,p.y);
+  e.preventDefault();
+  if(gesture||pinch)return;
+  if(mac&&!e.ctrlKey&&!e.metaKey){
+   const unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
+   tx-=e.deltaX*unit;ty-=e.deltaY*unit;autofit=false;camera();return;
+  }
+  const p=locate(e),speed=e.deltaMode?0.12:mac?0.01:0.0025;
+  zoom(scale*Math.exp(-Math.max(-1,Math.min(1,e.deltaY*speed))),p.x,p.y);
  },{passive:false});
+ if(mac){
+  board.addEventListener('gesturestart',e=>{
+   if(!items.length)return;
+   e.preventDefault();
+   if(!gesture){
+    const point=Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)?locate(e):{};
+    pinch={...point,scale};
+   }
+  },{passive:false});
+  board.addEventListener('gesturechange',e=>{
+   if(!pinch)return;
+   e.preventDefault();
+   if(e.scale>0)zoom(pinch.scale*e.scale,pinch.x,pinch.y);
+  },{passive:false});
+  window.addEventListener('gestureend',e=>{if(pinch){e.preventDefault();pinch=null}},{passive:false});
+  window.addEventListener('blur',()=>{pinch=null});
+ }
  $('productionTab').onclick=$('backProduction').onclick=()=>show(false);
  $('layoutTab').onclick=()=>show(true);
  $('pointerMode').onclick=()=>mode(false);
