@@ -30,3 +30,52 @@ const {plan,validate,solve,result}=run({createElement(){return link}},{createObj
  assert.equal(links.length,2);
  console.log('Standalone parse, JSON round-trip, bad input rejection and CSV contents passed.');
 })()
+
+// Exercise the menu against the same saved library and dispatch as the page.
+const section=(start,end)=>js.slice(js.indexOf(start),js.indexOf(end));
+const library=js.slice(0,js.indexOf('try{\n const saved='))+
+ section('function change(','function chooseButton(')+section('function planIcon(','function targetRow(')+
+ section('const menu=','function formBox(')+section('function plans(button)','function files(button)')+
+ section('function action(',"document.addEventListener('click'");
+Function('assert',library+`
+ let saved,body,header,submit;
+ function openBox(title,html,button,slim,extra){body=html;header=extra}
+ function naming(title,name,done){submit=done}
+ function formBox(title,html,label,done){body=html;submit=done}
+ function persist(){saved=clone(db)}
+ function render(){result=solve(plan)}
+ function finishEdit(){} function dismiss(){} function toast(message){throw Error(message)}
+ function load(data){db=loadLibrary(data,false);plan=db.plans[db.index];render()}
+ function order(expected){
+  plans();
+  assert.deepEqual(db.recent,expected);
+  assert.equal(db.index,expected[0]);
+  assert.equal(plan,db.plans[db.index]);
+  assert(header.includes('data-act="new"')&&!body.includes('data-act="new"'));
+  for(const a of ['switch','rename','duplicate','delete']){
+   const keys=[...body.matchAll(/data-act="([^"]+)" data-key="([0-9]+)"/g)].filter(m=>m[1]===a).map(m=>Number(m[2]));
+   assert.deepEqual(keys,expected);
+  }
+  assert.equal(body.split('aria-current="true"').length,2);
+  assert(!body.includes(ico('check',16)));
+ }
+ load({plans:defaultPlans(),index:1});order([1,0,2]);
+ action('switch','2');order([2,1,0]);
+ action('switch','0');load(saved);order([0,2,1]);
+ action('rename','0');submit('Custom diesel');assert.equal(plan.name,'Custom diesel');
+ action('rename','2');submit('Waste <&>');order([0,2,1]);
+ assert(body.includes('Waste &lt;&amp;&gt;'));assert.equal(plan.name,'Custom diesel');
+ action('undo');assert.equal(plan.name,'Advanced diesel');assert.equal(db.plans[2].name,'Waste <&>');
+ action('duplicate','2');submit('Other waste');order([3,0,2,1]);
+ assert.deepEqual(plan.targets,db.plans[2].targets);assert.notEqual(plan.targets,db.plans[2].targets);
+ action('rename','3');submit('Copy');
+ action('delete','0');assert(body.includes('Advanced diesel'));order([3,0,2,1]);
+ submit();order([2,1,0]);assert.equal(plan.name,'Copy');
+ action('undo');assert.equal(plan.name,'Other waste');load(saved);order([2,1,0]);
+ action('delete','2');submit();order([1,0]);assert.equal(plan.name,'Waste <&>');
+ action('delete','0');submit();order([0]);
+ action('delete','0');submit();order([0]);assert.deepEqual(plan,blank());
+ load({plans:[defaultPlans()[0],{},defaultPlans()[2]],index:2,recent:[2,1,1,0,8,'oops']});
+ order([1,0]);assert.equal(db.unread.length,1);
+`)(assert);
+console.log('Plan row actions, history, recent order, reload and library recovery passed.');

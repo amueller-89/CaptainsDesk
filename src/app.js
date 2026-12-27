@@ -46,11 +46,12 @@ function validate(input,refit=false){
 // Upgrade plans independently. Keep the previous library intact, including
 // any unsupported routes. Seed the three starters only on the first upgrade.
 function loadLibrary(saved,upgrade){
- const plans=[],unread=[];
+ const plans=[],unread=[],restoredIndices=new Map();
  let index;
  for(const [i,input] of (saved?.plans||[]).entries()){
   try{
    const restored=validate(input,upgrade||saved.version!==game.version);
+   restoredIndices.set(i,plans.length);
    if(i===saved.index)index=plans.length;
    plans.push(restored);
   }catch{unread.push(input)}
@@ -60,14 +61,17 @@ function loadLibrary(saved,upgrade){
   if(index===undefined&&saved?.plans?.[saved.index]?.name===p.name)index=plans.length;
   plans.push(p);
  }
- return {version:game.version,research:researchState(saved?.research),plans,index:index??0,unread:[...(saved?.unread||[]),...unread]};
+ // Keep menu order independent of the stored array and the layout's plan index.
+ const previous=Array.isArray(saved?.recent)?saved.recent:[];
+ const recent=[...new Set([index??0,...previous.filter(i=>restoredIndices.has(i)).map(i=>restoredIndices.get(i)),...plans.keys()])];
+ return {version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
  db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
  if(saved===null)persist();
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
-db??={research:researchState(),plans:defaultPlans(),index:0,unread:[]};
+db??=loadLibrary(null,false);
 plan=db.plans[db.index];
 function persist(){
  if(!storageAvailable)return;
@@ -98,6 +102,7 @@ function travel(back){
  to.push(plan);plan=from.pop();db.plans[db.index]=plan;persist();render();
 }
 function switchPlan(i){
+ db.recent=[i,...db.recent.filter(j=>j!==i)];
  db.index=i;plan=db.plans[i];historyBack=[];historyNext=[];persist();render();
 }
 function create(p){db.plans.push(p);switchPlan(db.plans.length-1)}
@@ -496,14 +501,14 @@ function place(){
  box.style.left=Math.max(10,Math.min(innerWidth-width-10,b.left-4))+'px';
  box.style.top=Math.max(8,flip?b.top-box.offsetHeight-6:top)+'px';
 }
-function openBox(title,body,button=null,slim=false){
+function openBox(title,body,button=null,slim=false,headAction=''){
  hideTip();clearTrace();
  if(layer.hidden)focusReturn=button||document.activeElement;
  if(button&&layer.contains(button))button=anchor;
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
  searchHandler=null;modalSubmit=null;
  layer.className=anchor?'':'modal';layer.hidden=false;
- layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+iconButton('dismiss','','close','Close')+'</div>'+body+'</div>';
+ layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
  place();
  const initial=layer.querySelector('[autofocus]')||layer.querySelector('.checked')||layer.querySelector('.option,.dialogHead button');
  initial?.focus({preventScroll:true});if(initial?.tagName==='INPUT')initial.select();
@@ -525,9 +530,34 @@ function naming(title,name,fn,confirm='Save'){
  formBox(title,'<label>Plan name<input class="field" name="name" autofocus required maxlength="70" pattern=".*\\S.*" value="'+esc(name)+'"></label>',confirm,d=>fn(d.get('name').trim()));
 }
 function plans(button){
- openBox('Your plans',menu(db.plans.map((p,i)=>option('switch',i,planIcon(p,26),p.name,p.targets.length+' target'+(p.targets.length===1?'':'s'),i===db.index)).join(''))+
- menu(option('new','',ico('plus'),'New plan')+option('rename','',ico('edit'),'Rename current plan')+option('duplicate','',ico('copy'),'Duplicate current plan')+
- option('delete','',ico('trash'),'Delete current plan')),button);
+ const rows=db.recent.map(i=>{
+  const p=db.plans[i],count=p.targets.length,current=i===db.index;
+  return '<div class="planRow"><button class="option"'+act('switch',i)+(current?' aria-current="true" autofocus':'')+'>'+
+   planIcon(p,26)+'<span>'+esc(p.name)+'<span class="hint">'+count+' target'+(count===1?'':'s')+'</span></span></button>'+
+   iconButton('rename',i,'edit','Rename '+p.name)+iconButton('duplicate',i,'copy','Duplicate '+p.name)+
+   iconButton('delete',i,'trash','Delete '+p.name,'danger')+'</div>';
+ }).join('');
+ openBox('Your plans',menu(rows),button,false,iconButton('new','','plus','New plan'));
+}
+function managePlan(action,index){
+ const source=db.plans[index];
+ if(action==='duplicate'){
+  return naming('Duplicate plan',source.name.slice(0,65)+' copy',name=>create({...clone(source),name}),'Duplicate');
+ }
+ if(action==='rename'){
+  return naming('Rename plan',source.name,name=>{
+   if(index===db.index)change(next=>next.name=name);
+   else{source.name=name;persist()}
+  });
+ }
+ formBox('Delete plan?','<p>Delete <b>'+esc(source.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
+  db.plans.splice(index,1);
+  db.recent=db.recent.filter(i=>i!==index).map(i=>i>index?i-1:i);
+  if(!db.plans.length)db.plans.push(blank());
+  if(index===db.index)return switchPlan(db.recent[0]??0);
+  if(index<db.index)db.index--;
+  persist();
+ });
 }
 function files(button){
  openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
@@ -782,6 +812,8 @@ function action(a,k,button){
  switch(a){
  case 'research':return researchDialog();
  case 'plans':return plans(button);
+ case 'new':return naming('New plan','',name=>{boardUI.show(false);create(blank(name,plan.tier));add()},'Create');
+ case 'rename':case 'duplicate':case 'delete':return managePlan(a,Number(k));
  case 'files':return files(button);
  case 'help':return help();
  case 'sources':return sourceList();
@@ -797,15 +829,9 @@ function action(a,k,button){
  dismiss(false);
  switch(a){
  case 'undo':case 'redo':return travel(a==='undo');
- case 'new':return naming('New plan','',name=>{boardUI.show(false);create(blank(name,plan.tier));add()},'Create');
- case 'duplicate':return naming('Duplicate plan',(plan.name+' copy').slice(0,70),name=>create({...clone(plan),name}),'Duplicate');
- case 'rename':return naming('Rename plan',plan.name,name=>change(next=>next.name=name));
- case 'delete':return formBox('Delete plan?','<p>Delete <b>'+esc(plan.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
-  db.plans.splice(db.index,1);if(!db.plans.length)db.plans.push(blank());switchPlan(0);
- });
  case 'starter':return create(starters[k]());
  case 'recover':return saveFile(JSON.stringify(db.unread,null,2),'older-plans.json','application/json');
- case 'switch':return switchPlan(Number(k));
+ case 'switch':if(Number(k)!==db.index)switchPlan(Number(k));return;
  case 'export':case 'csv':return download(a==='csv');
  case 'import':return $('upload').click();
  case 'addTarget':return addTarget(k);
