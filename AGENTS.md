@@ -66,6 +66,8 @@ The sorter uses the single producer's estimated composition when known. External
 - `src/flows.js` allocates internal transfers first, then connects the remaining flow to sources and sinks. Split external rates evenly among copies and group by product. Never turn solver shortages into imports. `src/layout.js` renders the SVG floor, selection, movement and hover details. Shared lines show product totals. Branches show each machine or marker’s share. Keep product colors stable on hover. Oxygen uses the red icon color for its flowlines.
 - `src/shell.html`, `src/ui.css` and `src/icons.js` define the interface and illustrations. Use the official embedded WebP icons with SVG fallback. Power and staffing use the installed count of each machine at full load. Use zero for omitted worker and electricity fields in this base export. Font attribution is in `fonts/OFL.txt`. The header and favicon share one SVG embedded by `build.py`. To switch both, change the icon filename once and rebuild. Keep the six options, comparison sheet and original parcel in `design/icon-options/`.
 
+Keep How to plan in `src/app.js` short. Give each row a two- or three-word goal, an action and one instruction using the visible controls. Check the stacked rows on narrow screens.
+
 ## Tooltip policy
 
 Keep the footer free of tooltips. Avoid restating visible names, actions or utilization. Use hints for information hidden by the view, such as icon names, shortcuts, estimates, internal flows and consequences of disconnecting a recipe. Preserve accessible labels.
