@@ -611,6 +611,73 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 @media(max-width:385px){
  .bar .version{font-size:10px}
 }
+
+/* Recipe book */
+#openBook{font-size:14px;padding:7px 9px}
+.unitBlock .outputBadge{pointer-events:all}
+#recipeBook{padding:0;margin:auto;width:min(920px,96vw);height:min(740px,92dvh);max-width:96vw;max-height:94dvh;color:var(--ink);border:1px solid #d5dad9;border-radius:14px;box-shadow:0 12px 45px #14232926;overflow:hidden}
+#recipeBook[open]{display:flex;flex-direction:column}
+#recipeBook::backdrop{background:#12212459;backdrop-filter:blur(2px)}
+#recipeBook .dialogHead{border-bottom:1px solid var(--line);padding:11px 17px;justify-content:flex-start}
+#recipeBook .dialogHead>.ico{color:var(--accent);width:21px;height:21px}
+#bookBack{margin-left:5px}
+.bookBody{display:grid;grid-template-columns:32% minmax(0,1fr);flex:1;min-height:0}
+.bookNav{display:flex;flex-direction:column;min-height:0;background:#f7f9f8;border-right:1px solid var(--line)}
+.bookNav .search{margin:14px 12px 10px;padding:9px 10px;background:white;font-size:14px}
+#bookFilters{margin:0 12px 9px;background:#e8edeb}
+#bookFilters button{flex:1}
+#bookList,#bookPage{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#bookList{padding:0 7px 10px}
+#bookList button,.bookRow{width:100%;display:flex;justify-content:flex-start;gap:12px;padding:9px 11px;text-align:left;line-height:1.35}
+#bookList button>span,.bookRow>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+#bookList small,.bookRow small{background:transparent;padding:0;display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px}
+#bookList [aria-current]{background:#dfede6;color:#195a40}
+#bookList .pic{width:28px}
+#bookPage{padding:24px 28px 30px;outline:none}
+.bookHeading,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
+.bookHeading{gap:15px;margin-bottom:18px}
+.bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;margin-top:4px}
+#recipeBook p{font-size:14px;color:#58676b;line-height:1.45;margin:10px 0}
+#bookList p{padding:0 10px}
+#bookPage h3{margin:20px 0 0;padding-bottom:8px;font-size:16px;letter-spacing:-.3px;border-bottom:1px solid var(--line)}
+.bookRoutes{position:sticky;top:0;margin:16px 0 5px}
+.bookRoutes button{flex:1}
+.bookRoutes button.on small{color:#1c6241;background:#eaf5ee}
+#bookPage h3:first-of-type .ico{color:var(--blue)}
+#bookPage h3:last-of-type .ico{color:var(--accent)}
+.bookRow{border-bottom:1px solid #edf0ef;border-radius:0;padding:11px 4px}
+.bookRow:hover{background:#f4f7f5}
+.bookRow b{font-size:15px}
+.bookUnit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bookRow>.ico{color:#7b898a}
+.bookRow small{font-size:13px}
+.bookLocked{color:#915623;gap:4px;font-size:12px;font-weight:500}
+.bookStats,.bookMachine,.bookMachine .seg{flex-wrap:wrap}
+.bookStats{gap:8px 20px;font-size:14px;margin:14px 0 18px}
+.bookStats span{gap:6px}
+.bookStats .ico,.bookResearch .ico{color:var(--muted)}
+.bookMachine .seg button{white-space:normal}
+.bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
+.bookResearch .ico{align-self:flex-start;margin-top:2px}
+.bookResearch b{margin-right:5px;color:var(--ink)}
+@media(max-width:850px){
+ #openBook span{display:none}
+ #openBook{padding:6px}
+ .bookBody{grid-template-columns:35% minmax(0,1fr)}
+ #bookPage{padding:20px}
+}
+@media(max-width:650px){
+ .bookBody{grid-template-columns:1fr;grid-template-rows:minmax(148px,35%) minmax(0,1fr)}
+ .bookNav{border-right:none;border-bottom:1px solid var(--line)}
+ .bookNav .search{margin:8px 10px 5px;padding:6px 9px}
+ #bookFilters{margin:0 10px 4px}
+ #bookFilters button{min-height:25px;padding:3px}
+ #bookList button{padding:6px 10px}
+ #bookPage{padding:15px}
+ .bookHeading h2{font-size:21px}
+ .bookRow{gap:7px}
+ .bookLocked{font-size:0;gap:0}
+}
 </style>
 </head>
 <body>
@@ -632,6 +699,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
   <button id="layoutTab" aria-controls="layout" aria-pressed="false"><i data-icon="grid"></i>Layout</button>
  </nav>
  <div class="push"></div>
+ <button id="openBook" aria-label="Recipe book" aria-haspopup="dialog" title="Recipe book · Right-click any item or recipe"><i data-icon="book"></i><span>Recipe book</span></button>
  <button data-act="sources" class="version" id="dataMode" title="Recipe sources and difficulty">Recipe data</button>
  <button data-act="help" class="help icon" aria-label="How to use the planner" title="How to use the planner"><i data-icon="help"></i></button>
 </div></header>
@@ -700,6 +768,21 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  </section>
 </main>
 <div id="layer" hidden></div>
+<dialog id="recipeBook" aria-labelledby="bookTitle">
+ <div class="dialogHead">
+  <i data-icon="book"></i><strong id="bookTitle">Recipe book</strong>
+  <button id="bookBack" class="icon" title="Back" aria-label="Previous entry"><i data-icon="back"></i></button>
+  <button id="closeBook" class="icon dialogClose" aria-label="Close recipe book"><i data-icon="close"></i></button>
+ </div>
+ <div class="bookBody">
+  <div class="bookNav">
+   <label class="search"><i data-icon="search"></i><input id="bookSearch" type="search" placeholder="Item, recipe or machine" aria-label="Search recipe book" autocomplete="off"></label>
+   <div id="bookFilters" class="seg"><button value="all">All</button><button value="item">Items</button><button value="recipe">Recipes</button></div>
+   <div id="bookList" aria-label="Catalog"></div>
+  </div>
+  <section id="bookPage" tabindex="-1" aria-label="Entry details"></section>
+ </div>
+</dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="upload" accept=".json,application/json" hidden>
 <script>'use strict';
@@ -2280,13 +2363,13 @@ function researchUnlocks(id){
   const name=researchBuildings[key];
   const icon=machines[key]?pic('plant-'+key,21):artwork['building-'+key]?
    '<img width="21" height="21" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',21);
-  items.set(name,icon);
+  items.set(name,{icon});
  }
  for(const key of node.recipes||[]){
   const r=recipes[key],product=Object.keys(r.o)[0]||Object.keys(r.i)[0];
-  if(!items.has(r.name))items.set(r.name,product?mat(product,19):ico('factory',19));
+  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),key});
  }
- return [...items].map(([name,icon])=>'<li>'+icon+esc(name)+'</li>').join('');
+ return [...items].map(([name,{icon,key}])=>'<li'+(key?' data-book="recipe:'+key+'"':'')+'>'+icon+esc(name)+'</li>').join('');
 }
 function updateResearchButton(){
  const button=$('researchButton');
@@ -2386,7 +2469,7 @@ function researchDialog(){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
+    '<button><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   if(search.value&&matches.length){active=matches[0].id;center(active)}
@@ -3468,6 +3551,7 @@ const artwork={
 };
 
 const paths={
+ book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
  power:'M13.5 2 4 14h6.5L10 22l10-12h-7z',
  workers:'M15 20v-1.6A4.4 4.4 0 0 0 10.6 14H6.4A4.4 4.4 0 0 0 2 18.4V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4.2a3.5 3.5 0 0 1 0 6.6M18 14a4.4 4.4 0 0 1 4 4.4V20',
  grid:'M3 3h7v7H3zM14 3h7v11h-7zM3 14h7v7H3zM14 18h7v3h-7z',
@@ -3584,7 +3668,7 @@ function installArt(){
  host.innerHTML=defs;
 }
 const defs='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="metal"><stop stop-color="#63737b"/><stop offset=".3" stop-color="#a8b7bb"/><stop offset=".75" stop-color="#768690"/><stop offset="1" stop-color="#425660"/></linearGradient>'+Object.keys(products).map(id=>gameIcon('mat-'+id,materialSymbol(id))).join('')+Object.keys(machines).map(id=>gameIcon('plant-'+id,plantSymbol(id))).join('')+'</defs></svg>';
-const pic=(id,s=22)=>'<svg class="pic" width="'+s+'" height="'+s+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
+const pic=(id,s=22)=>'<svg class="pic"'+(id.startsWith('mat-')?' data-book="item:'+id.slice(4)+'"':'')+' width="'+s+'" height="'+s+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
 const mat=(p,s=22)=>pic('mat-'+p,s),plant=(id,s=38,t=tierFor(plan,id))=>pic('plant-'+recipes[id].variants[t].machine,s);
 
 'use strict';
@@ -3863,9 +3947,9 @@ function calculate(){
   const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];
   if(b.consume){
    const edit=result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.over?'source':'sink',k);
-   return '<button'+edit+'>'+products[k]+' · '+esc(fmt(b.over||b.left))+(b.over?' over':' short of')+' consumption target</button>';
+   return '<button data-book="item:'+k+'"'+edit+'>'+products[k]+' · '+esc(fmt(b.over||b.left))+(b.over?' over':' short of')+' consumption target</button>';
   }
-  return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
+  return '<button data-book="item:'+k+'"'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
  updateResearchButton();
  $('dataMode').textContent='CoI '+game.version;
@@ -4104,7 +4188,8 @@ function openBox(title,body,button=null,slim=false,headAction=''){
 }
 const menu=html=>'<div class="menu">'+html+'</div>';
 function option(a,k,leading,title,detail='',checked=false,more=''){
- return '<button class="option '+(checked?'checked':'')+'"'+act(a,k)+'>'+leading+'<span>'+esc(title)+(detail?'<div class="hint">'+esc(detail)+'</div>':'')+'</span>'+more+(checked?ico('check',16):'')+'</button>';
+ const lookup=a==='source'||a==='sink'?' data-book="item:'+k+'"':'';
+ return '<button class="option '+(checked?'checked':'')+'"'+lookup+act(a,k)+'>'+leading+'<span>'+esc(title)+(detail?'<div class="hint">'+esc(detail)+'</div>':'')+'</span>'+more+(checked?ico('check',16):'')+'</button>';
 }
 const explain=s=>'<p class="explain">'+esc(s)+'</p>';
 function formBox(title,body,confirm,fn,button,extra=''){
@@ -4180,9 +4265,10 @@ function add(){
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
    const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
-   const quick=option('addTarget',key,mat(p,27),products[p],hint,false,ico('plus',16));
+   const quick='<button class="option" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
+    '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
-   return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
+   return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
   }).join('')||'<div class="empty">'+(filtering()?'No matching unlocked recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
   $('results').scrollTop=0;
  }
@@ -4220,7 +4306,7 @@ function alternatives(key,button){
  if(!expand)return;
  box.innerHTML=targetOptions(p,consume).map(id=>{
   const r=recipes[id],t=choiceTier(id);
-  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option" data-book="recipe:'+id+':'+t+'"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -4241,7 +4327,7 @@ function formula(id,scale,named=false){
  const r=recipes[id];
  const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
   const approx=out&&r.variable?.includes(p);
-  return '<span'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+  return '<span data-book="item:'+p+'"'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
  }).join('');
  const outputs=items(outputsFor(r,result.rows),true);
  if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
@@ -4258,22 +4344,24 @@ function routePicker(side,p,button){
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=choiceTier(rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   return '<button data-book="recipe:'+rid+':'+t+'" class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
  }else content+=filtering()?explain('No unlocked '+(source?'producer':'consumer')+'.')+menu(option('research','',ico('flask'),'Check research')):explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||result.yields[id][p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
    const r=recipes[id],q=result.count[id]*factor(plan,id)*((result.yields[id][p]||0)-(r.i[p]||0));
-   return '<div class="tinyrow"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
+   return '<div class="tinyrow" data-book="recipe:'+id+'"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
   }).join('')+'</div>';
  }
  openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
+ layer.querySelector('.dialogHead strong').dataset.book='item:'+p;
 }
 function recipePicker(id,button){
  const links=result.links[id];
  if(links.length===1){const l=links[0];return routePicker(l.side,l.p,button)}
  openBox(recipes[id].name,explain('This recipe is shared. Choose which connection to change.')+menu(links.map(l=>option(l.side==='sources'?'source':'sink',l.p,mat(l.p),(l.side==='sources'?'Supply ':'Use ')+products[l.p].toLowerCase())).join('')),button);
+ layer.querySelector('.dialogHead strong').dataset.book='recipe:'+id;
 }
 function route(key){
  const [side,p,id]=key.split(':'),old=plan[side][p];
@@ -4298,7 +4386,7 @@ function tierPicker(id,button){
   const label=machineName(candidate,t);
   const v=candidate.variants[t];
   const detail=(alternatives.length?candidate.name+' · ':'')+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers';
-  return '<button class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
+  return '<button data-book="recipe:'+rid+':'+t+'" class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
    plant(rid,34,t)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
    (current?ico('check',16):'')+'</button>';
  };
@@ -4329,18 +4417,19 @@ function fix(id,button){
   if(locked)next.targets.find(t=>t.p===locked).value=count;
   else next.fixed[id]=count;
  }),button,'<button type="button" class="plain" data-act="auto" data-key="'+id+'">Automatic</button>');
+ layer.querySelector('.dialogHead strong').dataset.book='recipe:'+id;
 }
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id],v=r.variants[tierFor(plan,id)];
-  return '<div class="sourceRow"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
+  return '<div class="sourceRow" data-book="recipe:'+id+'"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
  }).join('');
  openBox('Recipe data','<div class="block"><p>Captain of Industry '+game.version+' · build '+game.build+' · '+game.difficulty+' difficulty</p>'+
   '<p>'+Object.keys(recipes).length+' recipes and '+Object.keys(machines).length+' machines from the game’s wiki export. Game data and icons © MaFi Games.</p>'+
   '<p>Power and staffing assume all installed machines run at full load. ≈ marks estimated recycling yields at '+recoveryPercent+'% recovery. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
- openBox('How to plan', '<div class="block"><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
+ openBox('How to plan', '<div class="block"><p><b>Recipe book.</b> Right-click any item or recipe to look it up. Follow ingredients and outputs, or use the book in the header to search the full catalog. Changing tiers in the book leaves the plan untouched.</p><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Research.</b> Search for a technology, building, product or recipe. Check a technology to include its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
@@ -4554,7 +4643,7 @@ const boardUI=(()=>{
    }
    links.push({e,parts,description});
    const d=parts.map(t=>t.shape.d).join('');
-   return '<g class="flowLink" data-edge="'+i+'" role="img" aria-label="'+esc(name)+'" style="--wire:'+color+'">'+
+   return '<g class="flowLink" data-book="item:'+e.p+'" data-edge="'+i+'" role="img" aria-label="'+esc(name)+'" style="--wire:'+color+'">'+
     '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
     parts.map(({shape,arrow},j)=>'<g data-branch="'+j+'"><path class="hit" d="'+shape.d+'"/>'+
      (arrow?'<path class="flowHead" transform="'+shape.arrow+'" d="M.03 0L-.62 -.34L-.52 0L-.62 .34Z"/>':'')+'</g>').join('')+
@@ -4738,7 +4827,7 @@ const boardUI=(()=>{
   return block(a,title,fill,stroke,
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
-   (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
+   (badge?'<g class="outputBadge" data-book="item:'+badge+'" transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
    '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a));
  }
@@ -4756,7 +4845,7 @@ const boardUI=(()=>{
  }
  function block(a,title,fill,stroke,content){
   const {w,h}=a;
-  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-book="'+(a.kind?'item:'+a.p:'recipe:'+a.id)+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
    '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
    '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
    content+
@@ -4796,10 +4885,10 @@ const boardUI=(()=>{
   if(list.length===1){
    const a=list[0];
    if(a.kind){
-    text='<b>'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
+    text='<b data-book="item:'+a.p+'">'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
     if(!gesture)text+='<button id="copyMarker" title="Copy and split flow evenly (D)">'+ico('copy',15)+'Copy</button>'+
      (a.copies>1?'<button id="removeMarker" title="Remove this copy (Delete)">'+ico('trash',15)+'Remove</button>':'');
-   }else text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
+   }else text='<b data-book="recipe:'+a.id+'">'+label(a)+'</b><span data-book="recipe:'+a.id+'">'+recipes[a.id].name+'</span>';
   }else if(list.length)text='<b>'+list.length+' selected</b>';
   if(list.length){
    if(list.length!==1||!list[0].kind)text+='<span>'+b.w+' × '+b.h+' tiles</span>';
@@ -4889,6 +4978,8 @@ const boardUI=(()=>{
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
   const kind=pan||space||e.button===1||e.button===2?'pan':key?'move':'box';
   gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
+  // Wait for release so a secondary drag can pan over any machine or line.
+  if(e.button===2)gesture.lookup=e.target;
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -4939,6 +5030,10 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
+  if(g.lookup&&!g.dragged){
+   const ref=bookTarget(g.lookup);
+   if(ref)recipeBook.open(ref);
+  }
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -4946,7 +5041,14 @@ const boardUI=(()=>{
   if(g.move&&(g.mx||g.my))commit(g.move);
   details();
  }
- board.addEventListener('contextmenu',e=>{if(items.length&&e.button===2)e.preventDefault()});
+ board.addEventListener('contextmenu',e=>{
+  if(!items.length)return;
+  if(e.button===2)e.preventDefault();
+  else if(!gesture){
+   const ref=bookTarget(e.target);
+   if(ref){e.preventDefault();clearHover();recipeBook.open(ref)}
+  }
+ });
  board.addEventListener('pointerdown',start);
  board.addEventListener('pointermove',preview);
  board.addEventListener('pointerup',finish);
@@ -5032,5 +5134,202 @@ const boardUI=(()=>{
  new ResizeObserver(()=>{if(!$('layout').hidden&&autofit&&!gesture)fit()}).observe(board);
  return {refresh,show};
 })();
+
+// Browse the full wiki independently of the plan's recipe and research choices.
+function bookTier(id){
+ if(result.rows.includes(id))return tierFor(plan,id);
+ return availableDefault(plan,id)??tierFor(plan,id);
+}
+function bookIndex(){
+ const list=[];
+ function add(kind,id,name,extra=''){
+  list.push({kind,id,name,key:kind+':'+id,title:researchTerms(name),terms:researchTerms(name+' '+id+' '+extra)});
+ }
+ for(const [p,name] of Object.entries(products))add('item',p,name);
+ for(const [id,r] of Object.entries(recipes)){
+  const machinesUsed=r.tiers.map(t=>machineName(r,t));
+  const materials=[...Object.keys(r.i),...Object.keys(r.o)].map(p=>products[p]);
+  add('recipe',id,r.name,[...machinesUsed,...materials,r.proto].join(' '));
+ }
+ return list.sort((a,b)=>a.name.localeCompare(b.name)||a.kind.localeCompare(b.kind));
+}
+function bookMatches(index,query,filter){
+ const text=researchTerms(query),words=text.split(' '),alias=productQuery(query);
+ const rank=a=>a.title===text||a.kind==='item'&&a.id===alias?0:a.title.startsWith(text)?1:
+  words.every(w=>a.title.includes(w))?2:3;
+ return index.filter(a=>(filter==='all'||filter===a.kind)&&
+  (a.kind==='item'&&a.id===alias||words.every(w=>a.terms.includes(w)))).sort((a,b)=>rank(a)-rank(b));
+}
+function bookDetail(name){
+ const entry=bookNames.get(name);
+ return entry?' data-book="'+entry+'"':'';
+}
+const bookNames=new Map([
+ ...Object.values(recipes).map(r=>[r.name,'recipe:'+r.id]),
+ ...Object.entries(products).map(([id,name])=>[name,'item:'+id])
+]);
+function bookHeading(icon,kind,name){
+ return '<div class="bookHeading">'+icon+'<div><div class="eyebrow">'+kind+'</div><h2>'+esc(name)+'</h2></div></div>';
+}
+function bookRate(quantity,approx){
+ const text=(approx?'≈':'')+esc(fmt(quantity));
+ return '<b>'+text+'</b><span class="bookUnit"> per 60 seconds</span>';
+}
+function bookLock(id,t){
+ return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Locked by research">'+ico('lock',14)+'Locked</span>';
+}
+function bookItem(p,uses=!makers[p].length){
+ function routes(output,ids){
+  const rows=ids.map(id=>{
+   const r=recipes[id],t=bookTier(id),quantity=(output?outputsFor(r,result.rows):r.i)[p]*multiplier(id,t);
+   const approx=output&&r.variable?.includes(p);
+   return '<button class="bookRow" data-book="recipe:'+id+'">'+plant(id,34,t)+
+    '<span>'+esc(r.name)+'<small>'+esc(machineName(r,t))+'</small></span>'+bookLock(id,t)+
+    bookRate(quantity,approx)+ico('right',15)+'</button>';
+  }).join('');
+  return rows||'<p>'+(output?'No production recipe in the catalog.':'No consuming recipe in the catalog.')+'</p>';
+ }
+ return bookHeading(mat(p,51),'Item',products[p])+
+  '<p>Amounts of '+esc(products[p])+' per 60 s for one machine at full load.</p>'+
+  '<div class="bookRoutes seg">'+['Made by','Used by'].map((label,i)=>{
+   const active=uses===!!i,n=(i?users:makers)[p].length;
+   return '<button data-uses="'+i+'" class="'+(active?'on':'')+'" aria-pressed="'+active+'">'+label+' <small>'+n+'</small></button>';
+  }).join('')+'</div>'+
+  (uses?routes(false,users[p]):routes(true,makers[p]))+
+  (!uses&&makers[p].some(id=>recipes[id].variable?.includes(p))?'<p>≈ Estimated yield. Open the recipe for assumptions.</p>':'');
+}
+function bookRecipe(id,t){
+ const r=recipes[id],v=r.variants[t],machine=machines[v.machine];
+ function materials(output){
+  const rows=Object.entries(output?outputsFor(r,result.rows):r.i).filter(([,n])=>n).map(([p,n])=>{
+   const approx=output&&r.variable?.includes(p);
+   return '<button class="bookRow" data-book="item:'+p+'">'+mat(p,27)+'<span>'+esc(products[p])+'</span>'+
+    bookRate(n*v.scale,approx)+ico('right',15)+'</button>';
+  }).join('');
+  return '<h3>'+ico(output?'outs':'ins',17)+(output?'Outputs':'Inputs')+'</h3>'+
+   (rows||'<p>'+(output?'Disposal · No material output':'Extraction · No material input')+'</p>');
+ }
+ const variants=r.tiers.map(k=>'<button data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
+  esc(machineName(r,k))+'</button>').join('');
+ const unlocks=(v.requires||[]).map(group=>group.map(key=>esc(research[key].name)).join(' or ')).join(' · ');
+ return bookHeading(plant(id,53,t),'Recipe',r.name)+
+  '<div class="bookMachine">'+(r.tiers.length>1?'<div class="seg">'+variants+'</div>':'<b>'+esc(machineName(r,t))+'</b>')+bookLock(id,t)+'</div>'+
+  '<div class="bookStats"><span>'+ico('power',16)+fmt(v.kw)+' kW</span><span>'+ico('workers',16)+machine.workers+
+  (machine.workers===1?' worker':' workers')+'</span><span>'+ico('grid',15)+machine.size.join(' × ')+' tiles</span></div>'+
+  '<p>One machine at full load · Per 60 s</p>'+materials(false)+materials(true)+
+  (r.variable?'<p>≈ '+esc(estimateNote(r,result.rows))+'</p>':'')+
+  (unlocks?'<div class="bookResearch">'+ico('flask',17)+'<span><b>Research</b> '+unlocks+'</span></div>':'');
+}
+// The native dialog sits above pickers so their state and scroll survive a lookup.
+const recipeBook=(()=>{
+ const dialog=$('recipeBook'),page=$('bookPage'),list=$('bookList'),search=$('bookSearch'),back=$('bookBack');
+ const filters=[...$('bookFilters').children],index=bookIndex();
+ let current,history=[],filter;
+ function results(){
+  const hits=bookMatches(index,search.value,filter);
+  list.innerHTML=hits.map(({kind,id,key,name})=>{
+   const item=kind==='item',t=item?null:bookTier(id);
+   return '<button tabindex="-1" data-book="'+key+'">'+(item?mat(id,25):plant(id,27,t))+
+    '<span>'+esc(name)+'<small>'+(item?'Item':esc(recipes[id].tiers.length>1?buildingName(recipes[id],t):machineName(recipes[id],t)))+'</small></span></button>';
+  }).join('')||'<p>No matching entries</p>';
+  list.scrollTop=0;highlight(false);
+ }
+ function highlight(reveal){
+  list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const previous=list.querySelector('[tabindex="0"]');
+  if(previous)previous.tabIndex=-1;
+  const active=list.querySelector('[data-book="'+current.key+'"]');
+  const stop=active||list.querySelector('button');
+  if(stop)stop.tabIndex=0;
+  if(active){
+   active.setAttribute('aria-current','true');
+   if(reveal)active.scrollIntoView({block:'center'});
+  }
+ }
+ function paint(scroll=0){
+  const {kind,id,t}=current;
+  page.innerHTML=kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
+  page.scrollTop=scroll;
+  back.disabled=!history.length;
+  highlight(true);
+ }
+ function visit(ref){
+  const [kind,id,variant]=ref.split(':'),key=kind+':'+id;
+  if(current?.key===key){page.scrollTop=0;return}
+  if(current)history.push({...current,scroll:page.scrollTop});
+  current={kind,id,key,t:kind==='recipe'?Number(variant)||bookTier(id):null};
+  paint();
+  page.focus({preventScroll:true});
+ }
+ function open(ref){
+  if(dialog.open){visit(ref);return}
+  hideTip();clearTrace();
+  const first=targetRows(plan)[0];
+  current=null;history=[];filter='all';search.value='';list.replaceChildren();
+  dialog.showModal();
+  visit(ref||'item:'+(first?.p||index.find(a=>a.kind==='item').id));
+  updateFilter();highlight(true);
+  if(!ref)search.focus();
+ }
+ function updateFilter(){
+  for(const b of filters){
+   b.classList.toggle('on',b.value===filter);
+   b.setAttribute('aria-pressed',String(b.value===filter));
+  }
+  results();
+ }
+ for(const b of filters)b.onclick=()=>{filter=b.value;updateFilter()};
+ back.onclick=()=>{
+  if(!history.length)return;
+  current=history.pop();paint(current.scroll);page.focus({preventScroll:true});
+ };
+ search.oninput=results;
+ dialog.addEventListener('keydown',e=>{
+  e.stopPropagation();
+  if(e.isComposing)return;
+  if(e.target===search&&e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click()}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   const down=e.key==='ArrowDown';
+   if(e.target===search&&down){e.preventDefault();list.firstElementChild?.focus()}
+   else if(list.contains(e.target)){
+    e.preventDefault();(down?e.target.nextElementSibling:e.target.previousElementSibling||search)?.focus();
+   }
+  }
+ });
+ dialog.onclick=e=>{
+  if(e.target===dialog){
+   const b=dialog.getBoundingClientRect();
+   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
+   return;
+  }
+  const link=e.target.closest('button[data-book]');
+  if(link)visit(link.dataset.book);
+  const direction=e.target.closest('[data-uses]');
+  if(direction){
+   current.uses=direction.dataset.uses==='1';paint();
+   page.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+  const variant=e.target.closest('[data-variant]');
+  if(variant){
+   current.t=Number(variant.dataset.variant);paint(page.scrollTop);
+   page.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+ };
+ dialog.onclose=()=>{list.replaceChildren();page.replaceChildren();history=[]};
+ $('openBook').onclick=()=>open();
+ $('closeBook').onclick=()=>dialog.close();
+ return {open};
+})();
+function bookTarget(target){
+ const el=target.closest('[data-book],[data-material],[data-recipe]');
+ if(!el)return;
+ const {book,material,recipe}=el.dataset;
+ return book||(material?'item:'+material:'recipe:'+recipe);
+}
+document.addEventListener('contextmenu',e=>{
+ if(e.defaultPrevented||e.target.closest('input,textarea,#board'))return;
+ const ref=bookTarget(e.target);
+ if(ref){e.preventDefault();recipeBook.open(ref)}
+});
 </script>
 </body></html>

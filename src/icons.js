@@ -1,4 +1,5 @@
 const paths={
+ book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
  power:'M13.5 2 4 14h6.5L10 22l10-12h-7z',
  workers:'M15 20v-1.6A4.4 4.4 0 0 0 10.6 14H6.4A4.4 4.4 0 0 0 2 18.4V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4.2a3.5 3.5 0 0 1 0 6.6M18 14a4.4 4.4 0 0 1 4 4.4V20',
  grid:'M3 3h7v7H3zM14 3h7v11h-7zM3 14h7v7H3zM14 18h7v3h-7z',
@@ -115,5 +116,5 @@ function installArt(){
  host.innerHTML=defs;
 }
 const defs='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="metal"><stop stop-color="#63737b"/><stop offset=".3" stop-color="#a8b7bb"/><stop offset=".75" stop-color="#768690"/><stop offset="1" stop-color="#425660"/></linearGradient>'+Object.keys(products).map(id=>gameIcon('mat-'+id,materialSymbol(id))).join('')+Object.keys(machines).map(id=>gameIcon('plant-'+id,plantSymbol(id))).join('')+'</defs></svg>';
-const pic=(id,s=22)=>'<svg class="pic" width="'+s+'" height="'+s+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
+const pic=(id,s=22)=>'<svg class="pic"'+(id.startsWith('mat-')?' data-book="item:'+id.slice(4)+'"':'')+' width="'+s+'" height="'+s+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
 const mat=(p,s=22)=>pic('mat-'+p,s),plant=(id,s=38,t=tierFor(plan,id))=>pic('plant-'+recipes[id].variants[t].machine,s);

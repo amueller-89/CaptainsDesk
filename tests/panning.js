@@ -2,29 +2,30 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const program=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
 const source=program.slice(0,program.indexOf('try{\n const saved='))+
+ program.slice(program.indexOf('function bookTarget('),program.indexOf("document.addEventListener('contextmenu'"))+
  program.slice(program.indexOf('const boardUI='),program.indexOf(" $('productionTab').onclick="));
 function floor(platform){
- const listeners={},elements={},win={};
+ const listeners={},elements={},win={},lookups=[];
  const board={focus(){},getBoundingClientRect:()=>({left:0,top:0}),
   setPointerCapture(id){this.id=id},hasPointerCapture(id){return this.id===id},releasePointerCapture(){this.id=null},
   addEventListener(type,fn){listeners[type]=fn},style:{setProperty(){}},
   classList:{toggle(){},add(){},remove(){}},setAttribute(){}};
  const doc={getElementById:id=>id==='board'?board:elements[id]??={setAttribute(){}}};
- const read=Function('document','window','navigator',source+`
+ const read=Function('document','window','navigator','recipeBook',source+`
   plan=dieselPlan();items=layoutFor(plan,solve(plan));selected.add(items[0].key);
   return ()=>[gesture?.kind,tx,ty,selected.size,scale];
- })();return boardUI;`)(doc,{addEventListener(k,f){win[k]=f}},{platform});
+ })();return boardUI;`)(doc,{addEventListener(k,f){win[k]=f}},{platform},{open:key=>lookups.push(key)});
  function send(type,button=0,machine=false,shiftKey=false,options={}){
   let prevented=false;
   (listeners[type]||win[type])({button,shiftKey,pointerId:1,pointerType:'mouse',preventDefault(){prevented=true},
-   target:{closest:()=>machine?{dataset:{key:'wstage2:0'}}:null},
+   target:{closest:()=>machine?{dataset:{key:'wstage2:0',book:'recipe:wstage2'}}:null},
    clientX:type==='pointerdown'?0:45,clientY:type==='pointerdown'?0:25,...options});
   return prevented;
  }
- return {read,send,board};
+ return {read,send,board,lookups};
 }
 for(const platform of ['Win32','MacIntel']){
- const {read,send,board}=floor(platform);
+ const {read,send,board,lookups}=floor(platform);
  assert(send('contextmenu',2));
  assert(!send('contextmenu',0));
  send('pointerdown',2,true);
@@ -33,6 +34,12 @@ for(const platform of ['Win32','MacIntel']){
  send('pointerup',2);
  assert.deepEqual(read(),[undefined,45,25,1,20]);
  assert.equal(board.id,null);
+ assert.deepEqual(lookups,[]);
+ send('pointerdown',2,true);
+ send('contextmenu',2,true);
+ send('pointerup',2,true,false,{clientX:1,clientY:0});
+ assert.deepEqual(lookups,['recipe:wstage2']);
+ assert.deepEqual(read(),[undefined,45,25,1,20]);
  send('pointerdown',0,true);
  assert.equal(read()[0],'move');
  send('pointercancel');

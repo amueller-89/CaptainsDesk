@@ -274,9 +274,9 @@ function calculate(){
   const b=result.balance[k],id=plan[b.shortage?'sources':'sinks'][k];
   if(b.consume){
    const edit=result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.over?'source':'sink',k);
-   return '<button'+edit+'>'+products[k]+' · '+esc(fmt(b.over||b.left))+(b.over?' over':' short of')+' consumption target</button>';
+   return '<button data-book="item:'+k+'"'+edit+'>'+products[k]+' · '+esc(fmt(b.over||b.left))+(b.over?' over':' short of')+' consumption target</button>';
   }
-  return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
+  return '<button data-book="item:'+k+'"'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
  updateResearchButton();
  $('dataMode').textContent='CoI '+game.version;
@@ -515,7 +515,8 @@ function openBox(title,body,button=null,slim=false,headAction=''){
 }
 const menu=html=>'<div class="menu">'+html+'</div>';
 function option(a,k,leading,title,detail='',checked=false,more=''){
- return '<button class="option '+(checked?'checked':'')+'"'+act(a,k)+'>'+leading+'<span>'+esc(title)+(detail?'<div class="hint">'+esc(detail)+'</div>':'')+'</span>'+more+(checked?ico('check',16):'')+'</button>';
+ const lookup=a==='source'||a==='sink'?' data-book="item:'+k+'"':'';
+ return '<button class="option '+(checked?'checked':'')+'"'+lookup+act(a,k)+'>'+leading+'<span>'+esc(title)+(detail?'<div class="hint">'+esc(detail)+'</div>':'')+'</span>'+more+(checked?ico('check',16):'')+'</button>';
 }
 const explain=s=>'<p class="explain">'+esc(s)+'</p>';
 function formBox(title,body,confirm,fn,button,extra=''){
@@ -591,9 +592,10 @@ function add(){
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
    const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
-   const quick=option('addTarget',key,mat(p,27),products[p],hint,false,ico('plus',16));
+   const quick='<button class="option" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
+    '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
-   return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
+   return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
   }).join('')||'<div class="empty">'+(filtering()?'No matching unlocked recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
   $('results').scrollTop=0;
  }
@@ -631,7 +633,7 @@ function alternatives(key,button){
  if(!expand)return;
  box.innerHTML=targetOptions(p,consume).map(id=>{
   const r=recipes[id],t=choiceTier(id);
-  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option" data-book="recipe:'+id+':'+t+'"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -652,7 +654,7 @@ function formula(id,scale,named=false){
  const r=recipes[id];
  const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
   const approx=out&&r.variable?.includes(p);
-  return '<span'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+  return '<span data-book="item:'+p+'"'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
  }).join('');
  const outputs=items(outputsFor(r,result.rows),true);
  if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
@@ -669,22 +671,24 @@ function routePicker(side,p,button){
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=choiceTier(rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   return '<button data-book="recipe:'+rid+':'+t+'" class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
  }else content+=filtering()?explain('No unlocked '+(source?'producer':'consumer')+'.')+menu(option('research','',ico('flask'),'Check research')):explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||result.yields[id][p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
    const r=recipes[id],q=result.count[id]*factor(plan,id)*((result.yields[id][p]||0)-(r.i[p]||0));
-   return '<div class="tinyrow"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
+   return '<div class="tinyrow" data-book="recipe:'+id+'"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
   }).join('')+'</div>';
  }
  openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
+ layer.querySelector('.dialogHead strong').dataset.book='item:'+p;
 }
 function recipePicker(id,button){
  const links=result.links[id];
  if(links.length===1){const l=links[0];return routePicker(l.side,l.p,button)}
  openBox(recipes[id].name,explain('This recipe is shared. Choose which connection to change.')+menu(links.map(l=>option(l.side==='sources'?'source':'sink',l.p,mat(l.p),(l.side==='sources'?'Supply ':'Use ')+products[l.p].toLowerCase())).join('')),button);
+ layer.querySelector('.dialogHead strong').dataset.book='recipe:'+id;
 }
 function route(key){
  const [side,p,id]=key.split(':'),old=plan[side][p];
@@ -709,7 +713,7 @@ function tierPicker(id,button){
   const label=machineName(candidate,t);
   const v=candidate.variants[t];
   const detail=(alternatives.length?candidate.name+' · ':'')+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers';
-  return '<button class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
+  return '<button data-book="recipe:'+rid+':'+t+'" class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
    plant(rid,34,t)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
    (current?ico('check',16):'')+'</button>';
  };
@@ -740,18 +744,19 @@ function fix(id,button){
   if(locked)next.targets.find(t=>t.p===locked).value=count;
   else next.fixed[id]=count;
  }),button,'<button type="button" class="plain" data-act="auto" data-key="'+id+'">Automatic</button>');
+ layer.querySelector('.dialogHead strong').dataset.book='recipe:'+id;
 }
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id],v=r.variants[tierFor(plan,id)];
-  return '<div class="sourceRow"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
+  return '<div class="sourceRow" data-book="recipe:'+id+'"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
  }).join('');
  openBox('Recipe data','<div class="block"><p>Captain of Industry '+game.version+' · build '+game.build+' · '+game.difficulty+' difficulty</p>'+
   '<p>'+Object.keys(recipes).length+' recipes and '+Object.keys(machines).length+' machines from the game’s wiki export. Game data and icons © MaFi Games.</p>'+
   '<p>Power and staffing assume all installed machines run at full load. ≈ marks estimated recycling yields at '+recoveryPercent+'% recovery. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
- openBox('How to plan', '<div class="block"><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
+ openBox('How to plan', '<div class="block"><p><b>Recipe book.</b> Right-click any item or recipe to look it up. Follow ingredients and outputs, or use the book in the header to search the full catalog. Changing tiers in the book leaves the plan untouched.</p><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Research.</b> Search for a technology, building, product or recipe. Check a technology to include its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+

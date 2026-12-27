@@ -506,3 +506,70 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 @media(max-width:385px){
  .bar .version{font-size:10px}
 }
+
+/* Recipe book */
+#openBook{font-size:14px;padding:7px 9px}
+.unitBlock .outputBadge{pointer-events:all}
+#recipeBook{padding:0;margin:auto;width:min(920px,96vw);height:min(740px,92dvh);max-width:96vw;max-height:94dvh;color:var(--ink);border:1px solid #d5dad9;border-radius:14px;box-shadow:0 12px 45px #14232926;overflow:hidden}
+#recipeBook[open]{display:flex;flex-direction:column}
+#recipeBook::backdrop{background:#12212459;backdrop-filter:blur(2px)}
+#recipeBook .dialogHead{border-bottom:1px solid var(--line);padding:11px 17px;justify-content:flex-start}
+#recipeBook .dialogHead>.ico{color:var(--accent);width:21px;height:21px}
+#bookBack{margin-left:5px}
+.bookBody{display:grid;grid-template-columns:32% minmax(0,1fr);flex:1;min-height:0}
+.bookNav{display:flex;flex-direction:column;min-height:0;background:#f7f9f8;border-right:1px solid var(--line)}
+.bookNav .search{margin:14px 12px 10px;padding:9px 10px;background:white;font-size:14px}
+#bookFilters{margin:0 12px 9px;background:#e8edeb}
+#bookFilters button{flex:1}
+#bookList,#bookPage{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#bookList{padding:0 7px 10px}
+#bookList button,.bookRow{width:100%;display:flex;justify-content:flex-start;gap:12px;padding:9px 11px;text-align:left;line-height:1.35}
+#bookList button>span,.bookRow>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+#bookList small,.bookRow small{background:transparent;padding:0;display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px}
+#bookList [aria-current]{background:#dfede6;color:#195a40}
+#bookList .pic{width:28px}
+#bookPage{padding:24px 28px 30px;outline:none}
+.bookHeading,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
+.bookHeading{gap:15px;margin-bottom:18px}
+.bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;margin-top:4px}
+#recipeBook p{font-size:14px;color:#58676b;line-height:1.45;margin:10px 0}
+#bookList p{padding:0 10px}
+#bookPage h3{margin:20px 0 0;padding-bottom:8px;font-size:16px;letter-spacing:-.3px;border-bottom:1px solid var(--line)}
+.bookRoutes{position:sticky;top:0;margin:16px 0 5px}
+.bookRoutes button{flex:1}
+.bookRoutes button.on small{color:#1c6241;background:#eaf5ee}
+#bookPage h3:first-of-type .ico{color:var(--blue)}
+#bookPage h3:last-of-type .ico{color:var(--accent)}
+.bookRow{border-bottom:1px solid #edf0ef;border-radius:0;padding:11px 4px}
+.bookRow:hover{background:#f4f7f5}
+.bookRow b{font-size:15px}
+.bookUnit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bookRow>.ico{color:#7b898a}
+.bookRow small{font-size:13px}
+.bookLocked{color:#915623;gap:4px;font-size:12px;font-weight:500}
+.bookStats,.bookMachine,.bookMachine .seg{flex-wrap:wrap}
+.bookStats{gap:8px 20px;font-size:14px;margin:14px 0 18px}
+.bookStats span{gap:6px}
+.bookStats .ico,.bookResearch .ico{color:var(--muted)}
+.bookMachine .seg button{white-space:normal}
+.bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
+.bookResearch .ico{align-self:flex-start;margin-top:2px}
+.bookResearch b{margin-right:5px;color:var(--ink)}
+@media(max-width:850px){
+ #openBook span{display:none}
+ #openBook{padding:6px}
+ .bookBody{grid-template-columns:35% minmax(0,1fr)}
+ #bookPage{padding:20px}
+}
+@media(max-width:650px){
+ .bookBody{grid-template-columns:1fr;grid-template-rows:minmax(148px,35%) minmax(0,1fr)}
+ .bookNav{border-right:none;border-bottom:1px solid var(--line)}
+ .bookNav .search{margin:8px 10px 5px;padding:6px 9px}
+ #bookFilters{margin:0 10px 4px}
+ #bookFilters button{min-height:25px;padding:3px}
+ #bookList button{padding:6px 10px}
+ #bookPage{padding:15px}
+ .bookHeading h2{font-size:21px}
+ .bookRow{gap:7px}
+ .bookLocked{font-size:0;gap:0}
+}

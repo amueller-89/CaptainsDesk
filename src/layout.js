@@ -62,7 +62,7 @@ const boardUI=(()=>{
    }
    links.push({e,parts,description});
    const d=parts.map(t=>t.shape.d).join('');
-   return '<g class="flowLink" data-edge="'+i+'" role="img" aria-label="'+esc(name)+'" style="--wire:'+color+'">'+
+   return '<g class="flowLink" data-book="item:'+e.p+'" data-edge="'+i+'" role="img" aria-label="'+esc(name)+'" style="--wire:'+color+'">'+
     '<path class="halo" d="'+d+'"/><path class="wire" d="'+d+'"/>'+
     parts.map(({shape,arrow},j)=>'<g data-branch="'+j+'"><path class="hit" d="'+shape.d+'"/>'+
      (arrow?'<path class="flowHead" transform="'+shape.arrow+'" d="M.03 0L-.62 -.34L-.52 0L-.62 .34Z"/>':'')+'</g>').join('')+
@@ -246,7 +246,7 @@ const boardUI=(()=>{
   return block(a,title,fill,stroke,
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
-   (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
+   (badge?'<g class="outputBadge" data-book="item:'+badge+'" transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
    '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a));
  }
@@ -264,7 +264,7 @@ const boardUI=(()=>{
  }
  function block(a,title,fill,stroke,content){
   const {w,h}=a;
-  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-book="'+(a.kind?'item:'+a.p:'recipe:'+a.id)+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
    '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
    '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
    content+
@@ -304,10 +304,10 @@ const boardUI=(()=>{
   if(list.length===1){
    const a=list[0];
    if(a.kind){
-    text='<b>'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
+    text='<b data-book="item:'+a.p+'">'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
     if(!gesture)text+='<button id="copyMarker" title="Copy and split flow evenly (D)">'+ico('copy',15)+'Copy</button>'+
      (a.copies>1?'<button id="removeMarker" title="Remove this copy (Delete)">'+ico('trash',15)+'Remove</button>':'');
-   }else text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
+   }else text='<b data-book="recipe:'+a.id+'">'+label(a)+'</b><span data-book="recipe:'+a.id+'">'+recipes[a.id].name+'</span>';
   }else if(list.length)text='<b>'+list.length+' selected</b>';
   if(list.length){
    if(list.length!==1||!list[0].kind)text+='<span>'+b.w+' × '+b.h+' tiles</span>';
@@ -397,6 +397,8 @@ const boardUI=(()=>{
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
   const kind=pan||space||e.button===1||e.button===2?'pan':key?'move':'box';
   gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
+  // Wait for release so a secondary drag can pan over any machine or line.
+  if(e.button===2)gesture.lookup=e.target;
   board.setPointerCapture(e.pointerId);
   if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
@@ -447,6 +449,10 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
+  if(g.lookup&&!g.dragged){
+   const ref=bookTarget(g.lookup);
+   if(ref)recipeBook.open(ref);
+  }
   if(g.kind==='move'&&!g.dragged&&g.before.has(g.key)){
    if(g.multi){g.before.delete(g.key);select(g.before)}
    else select(new Set([g.key]));
@@ -454,7 +460,14 @@ const boardUI=(()=>{
   if(g.move&&(g.mx||g.my))commit(g.move);
   details();
  }
- board.addEventListener('contextmenu',e=>{if(items.length&&e.button===2)e.preventDefault()});
+ board.addEventListener('contextmenu',e=>{
+  if(!items.length)return;
+  if(e.button===2)e.preventDefault();
+  else if(!gesture){
+   const ref=bookTarget(e.target);
+   if(ref){e.preventDefault();clearHover();recipeBook.open(ref)}
+  }
+ });
  board.addEventListener('pointerdown',start);
  board.addEventListener('pointermove',preview);
  board.addEventListener('pointerup',finish);

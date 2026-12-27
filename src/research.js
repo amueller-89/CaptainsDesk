@@ -106,13 +106,13 @@ function researchUnlocks(id){
   const name=researchBuildings[key];
   const icon=machines[key]?pic('plant-'+key,21):artwork['building-'+key]?
    '<img width="21" height="21" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',21);
-  items.set(name,icon);
+  items.set(name,{icon});
  }
  for(const key of node.recipes||[]){
   const r=recipes[key],product=Object.keys(r.o)[0]||Object.keys(r.i)[0];
-  if(!items.has(r.name))items.set(r.name,product?mat(product,19):ico('factory',19));
+  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),key});
  }
- return [...items].map(([name,icon])=>'<li>'+icon+esc(name)+'</li>').join('');
+ return [...items].map(([name,{icon,key}])=>'<li'+(key?' data-book="recipe:'+key+'"':'')+'>'+icon+esc(name)+'</li>').join('');
 }
 function updateResearchButton(){
  const button=$('researchButton');
@@ -212,7 +212,7 @@ function researchDialog(){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
+    '<button><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   if(search.value&&matches.length){active=matches[0].id;center(active)}

@@ -16,6 +16,7 @@
   <button id="layoutTab" aria-controls="layout" aria-pressed="false"><i data-icon="grid"></i>Layout</button>
  </nav>
  <div class="push"></div>
+ <button id="openBook" aria-label="Recipe book" aria-haspopup="dialog" title="Recipe book · Right-click any item or recipe"><i data-icon="book"></i><span>Recipe book</span></button>
  <button data-act="sources" class="version" id="dataMode" title="Recipe sources and difficulty">Recipe data</button>
  <button data-act="help" class="help icon" aria-label="How to use the planner" title="How to use the planner"><i data-icon="help"></i></button>
 </div></header>
@@ -84,6 +85,21 @@
  </section>
 </main>
 <div id="layer" hidden></div>
+<dialog id="recipeBook" aria-labelledby="bookTitle">
+ <div class="dialogHead">
+  <i data-icon="book"></i><strong id="bookTitle">Recipe book</strong>
+  <button id="bookBack" class="icon" title="Back" aria-label="Previous entry"><i data-icon="back"></i></button>
+  <button id="closeBook" class="icon dialogClose" aria-label="Close recipe book"><i data-icon="close"></i></button>
+ </div>
+ <div class="bookBody">
+  <div class="bookNav">
+   <label class="search"><i data-icon="search"></i><input id="bookSearch" type="search" placeholder="Item, recipe or machine" aria-label="Search recipe book" autocomplete="off"></label>
+   <div id="bookFilters" class="seg"><button value="all">All</button><button value="item">Items</button><button value="recipe">Recipes</button></div>
+   <div id="bookList" aria-label="Catalog"></div>
+  </div>
+  <section id="bookPage" tabindex="-1" aria-label="Entry details"></section>
+ </div>
+</dialog>
 <div id="toast" role="status"></div>
 <input type="file" id="upload" accept=".json,application/json" hidden>
 <script>/*SCRIPT*/</script>
