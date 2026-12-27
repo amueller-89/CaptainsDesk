@@ -340,6 +340,9 @@ const boardUI=(()=>{
  }
  function show(on){
   cancel();clearHover();finishEdit();hideTip();clearTrace();
+  const history=$('historyControls');
+  if(on)$('mapStats').before(history);
+  else $('syncStatus').after(history);
   $('production').hidden=on;$('layout').hidden=!on;
   $('productionTab').setAttribute('aria-pressed',String(!on));$('layoutTab').setAttribute('aria-pressed',String(on));
   if(on)refresh();

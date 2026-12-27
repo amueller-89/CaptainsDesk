@@ -136,6 +136,7 @@ header{position:sticky;top:0;z-index:10;background:#20282b;color:#fff}
 .planName svg{width:21px;height:21px;color:#727e80}
 .planName:hover,.plain:hover{color:var(--accent);background:none}
 .tools{gap:7px}
+#historyControls{display:flex;align-items:center;gap:inherit}
 .divider{width:1px;height:22px;background:#d3d9d7;margin:0 7px}
 .neutral,.primary{min-height:37px;padding:8px 13px;background:white;border:1px solid #d3d8d6;box-shadow:0 1px 2px #2934370a;white-space:nowrap}
 .primary{color:#271e16;background:#ff904c;border-color:#ee803a}
@@ -748,8 +749,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
   <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
   <div class="tools">
    <button id="syncStatus" data-act="sync" aria-haspopup="dialog" hidden><i data-icon="sync"></i><span></span></button>
-   <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button><button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
-   <span class="divider"></span>
+   <div id="historyControls" role="group" aria-label="Plan history">
+    <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+    <button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+    <span class="divider"></span>
+   </div>
    <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
    <button class="neutral" data-act="new" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
   </div>
@@ -5164,6 +5168,9 @@ const boardUI=(()=>{
  }
  function show(on){
   cancel();clearHover();finishEdit();hideTip();clearTrace();
+  const history=$('historyControls');
+  if(on)$('mapStats').before(history);
+  else $('syncStatus').after(history);
   $('production').hidden=on;$('layout').hidden=!on;
   $('productionTab').setAttribute('aria-pressed',String(!on));$('layoutTab').setAttribute('aria-pressed',String(on));
   if(on)refresh();

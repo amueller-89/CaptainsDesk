@@ -25,8 +25,11 @@
   <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
   <div class="tools">
    <button id="syncStatus" data-act="sync" aria-haspopup="dialog" hidden><i data-icon="sync"></i><span></span></button>
-   <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button><button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
-   <span class="divider"></span>
+   <div id="historyControls" role="group" aria-label="Plan history">
+    <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button>
+    <button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
+    <span class="divider"></span>
+   </div>
    <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
    <button class="neutral" data-act="new" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
   </div>
