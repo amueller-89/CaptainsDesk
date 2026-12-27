@@ -482,6 +482,14 @@ window.addEventListener('blur',()=>{clearTrace();hideTip()});
 window.addEventListener('scroll',hideTip,true);
 const layer=$('layer');
 let focusReturn;
+function dialogOpener(){
+ // Escape switches to keyboard mode. Release clicked buttons before a dialog
+ // can remember them for focus restoration, including native dialogs.
+ const el=document.activeElement;
+ if(!el?.matches('button:not(:focus-visible)'))return el;
+ el.blur();
+ return null;
+}
 function dismiss(restore=true){
  layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;hideTip();
  if(restore&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
@@ -503,11 +511,7 @@ function place(){
 }
 function openBox(title,body,button=null,slim=false,headAction=''){
  hideTip();clearTrace();
- if(layer.hidden){
-  focusReturn=button||document.activeElement;
-  // Capture keyboard focus before Escape can switch the browser to keyboard mode.
-  if(focusReturn?.matches('.targetActions button:not(:focus-visible)'))focusReturn=null;
- }
+ if(layer.hidden)focusReturn=dialogOpener();
  if(button&&layer.contains(button))button=anchor;
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
  searchHandler=null;modalSubmit=null;
