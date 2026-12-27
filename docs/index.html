@@ -5376,6 +5376,7 @@ const recipeBook=(()=>{
   hideTip();clearTrace();
   const first=targetRows(plan)[0];
   current=null;history=[];filter='all';search.value='';list.replaceChildren();
+  if(layer.hidden)dialogOpener();
   dialog.showModal();
   visit(ref||'item:'+(first?.p||index.find(a=>a.kind==='item').id));
   updateFilter();highlight(true);
