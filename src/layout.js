@@ -504,8 +504,17 @@ const boardUI=(()=>{
   window.addEventListener('gestureend',e=>{if(pinch){e.preventDefault();pinch=null}},{passive:false});
   window.addEventListener('blur',()=>{pinch=null});
  }
- $('productionTab').onclick=$('backProduction').onclick=()=>show(false);
- $('layoutTab').onclick=()=>show(true);
+ // Keep the production row in view when returning from the floor.
+ let productionScroll=0;
+ $('productionTab').onclick=$('backProduction').onclick=()=>{
+  if($('layout').hidden)return;
+  show(false);window.scrollTo(0,productionScroll);
+ };
+ $('layoutTab').onclick=()=>{
+  if(!$('layout').hidden)return;
+  productionScroll=window.scrollY;
+  show(true);window.scrollTo(0,0);
+ };
  $('pointerMode').onclick=()=>mode(false);
  $('panMode').onclick=()=>mode(true);
  $('fit').onclick=fit;$('zoomValue').onclick=()=>zoom(20);

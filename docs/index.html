@@ -116,7 +116,8 @@ svg{display:block;flex-shrink:0}
 svg.pic{filter:drop-shadow(0 1px .8px #1127351c)}
 [hidden]{display:none!important}
 h1,h2,h3,p{margin:0}
-header{background:#20282b;color:#fff}
+html{--header-height:64px;scroll-padding-top:calc(var(--header-height) + 10px)}
+header{position:sticky;top:0;z-index:10;background:#20282b;color:#fff}
 .bar,main{max-width:1536px;margin:auto;padding-inline:clamp(20px,3.8vw,60px)}
 .bar,.brand,.titlebar,.tools,.heading,h2,.target,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
 .bar{height:64px;gap:16px}
@@ -395,7 +396,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .part .ico{width:10px}
 }
 @media(min-width:961px){
-#balance{position:sticky;top:15px;max-height:calc(100dvh - 30px);overflow:auto;scrollbar-width:thin}
+#balance{position:sticky;top:calc(var(--header-height) + 15px);max-height:calc(100dvh - var(--header-height) - 30px);overflow:auto;scrollbar-width:thin}
 }
 .addRow{display:flex;align-items:center}
 .addRow .option{flex:1}
@@ -4133,7 +4134,7 @@ function previewOrder(){
 function scrollOrder(){
  const d=dragRow;
  d.frame=0;
- const edge=56,delta=Math.min(0,d.y-edge)||Math.max(0,d.y-innerHeight+edge);
+ const edge=56,delta=Math.min(0,d.y-header.offsetHeight-edge)||Math.max(0,d.y-innerHeight+edge);
  if(!delta)return;
  const before=window.scrollY;
  window.scrollBy(0,Math.sign(delta)*Math.min(18,Math.ceil(Math.abs(delta)/3)));
@@ -4684,6 +4685,11 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();boardUI.show(false);add()}
 });
 window.addEventListener('resize',()=>{hideTip();if(anchor)place()});
+// The tabs wrap to a second line on narrow screens.
+const header=document.querySelector('header');
+new ResizeObserver(([entry])=>{
+ document.documentElement.style.setProperty('--header-height',entry.contentRect.height+'px');
+}).observe(header);
 installArt();
 document.querySelectorAll('[data-icon]').forEach(n=>n.outerHTML=ico(n.dataset.icon));
 render();
@@ -5194,8 +5200,17 @@ const boardUI=(()=>{
   window.addEventListener('gestureend',e=>{if(pinch){e.preventDefault();pinch=null}},{passive:false});
   window.addEventListener('blur',()=>{pinch=null});
  }
- $('productionTab').onclick=$('backProduction').onclick=()=>show(false);
- $('layoutTab').onclick=()=>show(true);
+ // Keep the production row in view when returning from the floor.
+ let productionScroll=0;
+ $('productionTab').onclick=$('backProduction').onclick=()=>{
+  if($('layout').hidden)return;
+  show(false);window.scrollTo(0,productionScroll);
+ };
+ $('layoutTab').onclick=()=>{
+  if(!$('layout').hidden)return;
+  productionScroll=window.scrollY;
+  show(true);window.scrollTo(0,0);
+ };
  $('pointerMode').onclick=()=>mode(false);
  $('panMode').onclick=()=>mode(true);
  $('fit').onclick=fit;$('zoomValue').onclick=()=>zoom(20);

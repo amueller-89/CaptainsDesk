@@ -84,6 +84,8 @@ Drag a second target to the top and check the title and plan menu icons, undo an
 
 In the recipe book with research filtering on, unlock Steel casting for Cooled caster I. Check that Cooled caster II remains locked, then unlock it and undo. Verify selection in the underlying tree and after reload.
 
+Scroll Production on desktop and a narrow screen. Keep the dark header pinned above the page and below dialogs. The desktop balance panel, keyboard focus and the upper drag scroll zone must clear the actual header height. Switch to Layout from a lower recipe, check the toolbar and return to the same position in Production.
+
 When a change needs user review before publication, include a direct link to the preview.
 
 GitHub Pages serves `/docs` from `main` at https://amueller-89.github.io/CaptainsDesk/. A push to main publishes the rebuilt HTML. Check the Pages build status and compare the live response with the committed file. Keep local plans, user exports and unrelated blueprint or site files out of this public repository.

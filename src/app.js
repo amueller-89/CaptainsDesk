@@ -405,7 +405,7 @@ function previewOrder(){
 function scrollOrder(){
  const d=dragRow;
  d.frame=0;
- const edge=56,delta=Math.min(0,d.y-edge)||Math.max(0,d.y-innerHeight+edge);
+ const edge=56,delta=Math.min(0,d.y-header.offsetHeight-edge)||Math.max(0,d.y-innerHeight+edge);
  if(!delta)return;
  const before=window.scrollY;
  window.scrollBy(0,Math.sign(delta)*Math.min(18,Math.ceil(Math.abs(delta)/3)));
@@ -956,6 +956,11 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();boardUI.show(false);add()}
 });
 window.addEventListener('resize',()=>{hideTip();if(anchor)place()});
+// The tabs wrap to a second line on narrow screens.
+const header=document.querySelector('header');
+new ResizeObserver(([entry])=>{
+ document.documentElement.style.setProperty('--header-height',entry.contentRect.height+'px');
+}).observe(header);
 installArt();
 document.querySelectorAll('[data-icon]').forEach(n=>n.outerHTML=ico(n.dataset.icon));
 render();

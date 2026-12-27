@@ -11,7 +11,8 @@ svg{display:block;flex-shrink:0}
 svg.pic{filter:drop-shadow(0 1px .8px #1127351c)}
 [hidden]{display:none!important}
 h1,h2,h3,p{margin:0}
-header{background:#20282b;color:#fff}
+html{--header-height:64px;scroll-padding-top:calc(var(--header-height) + 10px)}
+header{position:sticky;top:0;z-index:10;background:#20282b;color:#fff}
 .bar,main{max-width:1536px;margin:auto;padding-inline:clamp(20px,3.8vw,60px)}
 .bar,.brand,.titlebar,.tools,.heading,h2,.target,.total,.subhead,.stack,.part,.balanceRow,.seg,.option,.dialogHead,.dialogActions,.search,.product,.itemTitle,.tinyrow,.entry,.inout,.stepper{display:flex;align-items:center}
 .bar{height:64px;gap:16px}
@@ -290,7 +291,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .part .ico{width:10px}
 }
 @media(min-width:961px){
-#balance{position:sticky;top:15px;max-height:calc(100dvh - 30px);overflow:auto;scrollbar-width:thin}
+#balance{position:sticky;top:calc(var(--header-height) + 15px);max-height:calc(100dvh - var(--header-height) - 30px);overflow:auto;scrollbar-width:thin}
 }
 .addRow{display:flex;align-items:center}
 .addRow .option{flex:1}
