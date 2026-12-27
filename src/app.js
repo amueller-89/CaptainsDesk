@@ -806,15 +806,26 @@ function sourceList(){
   '<p>Power and staffing assume all installed machines run at full load. ≈ marks estimated recycling yields at '+recoveryPercent+'% recovery. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
- openBox('How to plan', '<div class="block"><p><b>Recipe book.</b> Right-click any item or recipe to look it up. Follow ingredients and outputs, or use the book in the header to search the full catalog. Changing tiers in the book leaves the plan untouched.</p><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
- '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
- '<p><b>Research.</b> Search for a technology, building, product or recipe. Click a technology or an unlock to open the recipe book. Use the checkbox to include a technology and its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
- '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
- '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
- '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
- '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange resets positions and keeps copies.</p>'+
- '<p><b>Sources and sinks.</b> Each external input starts on the left and each net output on the right. Select a marker and choose Copy (D) to split the flow evenly. Delete removes a spare copy. Only buildings go into game blueprints.</p>'+
- '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or sync one plan through a shared file. Click the plan name to switch, rename or duplicate.</p></div>');
+ const steps=[
+  ['Set a target','Add product','Press / and choose a product.'],
+  ['Set net output','Edit Rate','Enter production minus use per 60 seconds.'],
+  ['Consume a product','Set a negative rate','Enter −12 to consume 12 more than you make.'],
+  ['Supply an input','Pick a producer','Click an ingredient and choose a recipe.'],
+  ['Use a surplus','Pick a consumer','Click an output and choose a recipe.'],
+  ['Change machines','Switch tiers','Click the machine name below a recipe.'],
+  ['Fix machine count','Set a quantity','Click a machine count and choose Fix count.'],
+  ['Find recipes','Open Recipe book','Right-click an item or recipe.'],
+  ['Filter recipes','Select technologies','In Research, check the technologies you have.'],
+  ['Unlock a recipe','Add research','Choose a tier in the book and click Unlock recipe.'],
+  ['Arrange machines','Move or rotate','In Layout, drag a selection or press R to rotate.'],
+  ['Split a flow','Copy a marker','Select a source or sink in Layout and press D.'],
+  ['Export buildings','Generate blueprint','Copy the code in Layout and press F4 in game.'],
+  ['Save a backup','File → Export plan','Save the current plan as a JSON file.'],
+  ['Sync a plan','File → Sync plan','Open the same sync file on both computers.']
+ ];
+ openBox('How to plan','<table class="planGuide"><thead><tr><th scope="col">Goal</th><th scope="col">Action</th><th scope="col">How</th></tr></thead><tbody>'+
+  steps.map(([goal,action,how])=>'<tr><th scope="row">'+esc(goal)+'</th><td>'+esc(action)+'</td><td>'+esc(how)+'</td></tr>').join('')+
+  '</tbody></table>');
 }
 function download(csv){
  let data;
