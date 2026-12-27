@@ -109,12 +109,12 @@ function create(p){db.plans.push(p);switchPlan(db.plans.length-1)}
 function tip(s){return ' data-tip="'+esc(s)+'"'}
 function act(a,k=''){return ' data-act="'+a+'" data-key="'+k+'"'}
 function iconButton(a,k,icon,label,extra=''){
- return '<button class="icon '+extra+'"'+act(a,k)+tip(label)+' aria-label="'+esc(label)+'">'+ico(icon)+'</button>';
+ return '<button class="icon '+extra+'"'+act(a,k)+(a==='dismiss'?'':tip(label))+' aria-label="'+esc(label)+'">'+ico(icon)+'</button>';
 }
 const down=ico('down',14);
-function chooseButton(a,k,text,hint){
+function chooseButton(a,k,text){
  const id=a==='recipe'?k:plan[a+'s'][k];
- return '<button class="choose" data-recipe="'+id+'"'+act(a,k)+tip(hint)+'><span>'+esc(text)+'</span>'+down+'</button>';
+ return '<button class="choose" data-recipe="'+id+'"'+act(a,k)+' aria-haspopup="dialog"><span>'+esc(text)+'</span>'+down+'</button>';
 }
 function targetValue(t,mode){
  if(t.mode===mode)return t.value;
@@ -185,7 +185,7 @@ function targetField(t,mode){
 }
 function targetChoice(t){
  const id=targetRecipe(plan,t);
- return chooseButton(consuming(t)?'sink':'source',t.p,recipes[id].name,'Change recipe for '+products[t.p]);
+ return chooseButton(consuming(t)?'sink':'source',t.p,recipes[id].name);
 }
 function planIcon(p,size){
  const first=targetRows(p)[0];
@@ -216,8 +216,8 @@ function part(p,v,source,estimate){
  const side=source?'source':'sink',linked=!!plan[side+'s'][p];
  const info=result.balance[p],issue=source?info.shortage||info.over:info.left;
  const mark=estimate?'≈':'';
- const label=products[p]+' · '+mark+fmt(v)+' / 60 s · '+(estimate||(source?'Choose supply':'Choose use'));
- return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+'">'+mat(p,21)+mark+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
+ const label=products[p]+' · '+mark+fmt(v)+' / 60 s'+(estimate?' · '+estimate:'');
+ return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+(source?' · Choose supply':' · Choose use')+'">'+mat(p,21)+mark+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
 }
 function parts(id,source){
  const r=recipes[id],process=result.count[id]*factor(plan,id);
@@ -230,16 +230,16 @@ function processRow(id){
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
  const t=tierFor(plan,id),tier=tierText(r,t);
  const adjustable=r.tiers.length>1||machineAlternatives(id,result).length>0;
- const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+act('machine',id)+tip('Change machine for '+r.name)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
-  '<div class="machine"'+tip('No other compatible machine for this row')+'><span>'+machineName(r,t)+'</span></div>';
+ const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+act('machine',id)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"><span>'+machineName(r,t)+'</span></div>';
  const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
  const handle=result.rows.length<2?plant(id,40):
   '<button class="reorder" aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
  return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+handle+'<div>'+
- chooseButton('recipe',id,r.name,'Change recipe or disconnect')+
+ chooseButton('recipe',id,r.name)+
  machine+'</div></div>'+
- '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+'"'+tip((locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load')+'>'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
+ '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+' · '+(locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load">'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
  '<span class="util">'+(installed&&count<installed-EPS?installed+' at '+usage:locked?'Fixed':installed?'100%':'Idle')+'</span></div>'+
  parts(id,true)+'<span class="arrow">'+ico('next',16)+'</span>'+parts(id,false)+
  iconButton('disconnect',id,'close',disconnect,'disconnect danger')+'</div>';
@@ -247,18 +247,18 @@ function processRow(id){
 function balanceRow(p,input){
  const b=result.balance[p],goal=b.goal&&input===b.consume;
  const total=input?b.input:Math.max(0,b.made-b.used);
- let hint=input?'Choose a recipe for '+products[p]:'Use surplus '+products[p];
+ const details=[];
+ if(b.estimate)details.push(b.estimate);
+ if(b.made>EPS&&b.used>EPS)details.push('Made '+fmt(b.made)+' · Used '+fmt(b.used)+' / 60 s');
  let badge='Target';
  if(goal&&input){
-  hint='Made '+fmt(b.made)+' · Used '+fmt(b.used)+' · Choose supply';
   if(b.over||b.left)badge=b.over?'Over':'Short';
  }else if(goal){
-  hint=b.need?'Target '+fmt(b.need)+(b.excess?' · Extra '+fmt(b.excess):'')+' · Choose a use for surplus':'Net after internal consumption · '+fmt(b.used)+' used';
   if(b.shortage)badge='Short';
   else if(b.need&&b.excess)badge='+'+fmt(b.excess);
+  if(b.need&&(b.shortage||b.excess))details.push('Target '+fmt(b.need)+' / 60 s');
  }
- if(b.estimate)hint=b.estimate+' · '+hint;
- return '<button data-material="'+p+'" class="balanceRow"'+act(input?'source':'sink',p)+tip(hint)+'>'+mat(p,23)+'<span>'+products[p]+'</span>'+
+ return '<button data-material="'+p+'" class="balanceRow"'+act(input?'source':'sink',p)+(details.length?tip(details.join(' · ')):'')+'>'+mat(p,23)+'<span>'+products[p]+'</span>'+
  (goal?'<small>'+esc(badge)+'</small>':'')+'<span class="num">'+(b.estimate?'≈':'')+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
 }
 function group(keys,input){
@@ -652,7 +652,7 @@ function formula(id,scale,named=false){
  const r=recipes[id];
  const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
   const approx=out&&r.variable?.includes(p);
-  return '<span'+(approx?tip(products[p]+' · '+estimateNote(r,result.rows)):' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+  return '<span'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
  }).join('');
  const outputs=items(outputsFor(r,result.rows),true);
  if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
