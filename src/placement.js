@@ -1,15 +1,4 @@
-// Tile coordinates grow right and down. Only assembly geometry comes from the hub.
-const footprints={
- refinery:[8,7],tower:[8,8],boiler:[7,6],cell:[7,5],stripper:[7,6],
- oil:[5,5],reactor:[8,6],flare:[3,3],furnace:[6,7],assembly:[5,6],mine:[9,9],
- crusher:[6,5],pump:[5,4],waterworks:[8,6],farm:[9,9],kiln:[6,6],mixer:[5,5],mill:[6,5],
- blast:[7,7],arc:[8,7],oxygenFurnace:[6,6],caster:[6,5],cooled:[6,5],separator:[6,6],
- copperCell:[7,6],glassMaker:[6,6],concrete:[6,5],rotary:[7,6],gasKiln:[7,6],shredder:[5,5],
- rubberMaker:[5,5],evap:[10,8],ground:[5,4],seaPump:[5,4],basicDist:[7,6],thermal:[8,6],
- stage1:[8,8],stage2:[8,8],stage3:[8,8],cracking:[7,7],scrubber:[7,6],gasBoiler:[7,6],
- electricBoiler:[7,6],coalMaker:[5,5],depot:[6,7],basicDepot:[6,7],ferment:[6,6],food:[6,6],
- treatment:[8,6],cooling:[7,7],polymer:[7,6]
-};
+// Tile coordinates grow right and down. Sizes depend on the exact machine.
 const layoutLimit=2000;
 function bounds(items){
  let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
@@ -53,7 +42,7 @@ function autoLayout(plan,result){
  const columns=stages(plan,result);
  const aisle=5,items=[];
  const groups=columns.map(column=>column.map(id=>{
-   const type=recipes[id].m,[w,h]=footprints[type],n=Math.ceil(result.count[id]-EPS);
+   const type=machineId(plan,id),[w,h]=machines[type].size,n=Math.ceil(result.count[id]-EPS);
    const across=n>4&&n%2===0?n/2:n;
    return {id,type,n,w,h,across,width:across*(w+1)-1,height:Math.ceil(n/across)*(h+1)-1};
  }));
@@ -96,16 +85,21 @@ function checkPositions(data){
  }
  return clean;
 }
-function layoutFor(plan,result){
+function layoutFor(plan,result,refit=false,changed=new Set()){
  const items=autoLayout(plan,result);
  if(!plan.layout)return items;
  const placed=[],fresh=[];
- for(const a of items){
+ // Reserve unchanged neighbors first when a replacement has a larger footprint.
+ const order=changed.size?[...items].sort((a,b)=>changed.has(a.id)-changed.has(b.id)):items;
+ for(const a of order){
   const pos=plan.layout[a.key];
   if(!pos){fresh.push(a);continue}
   [a.x,a.y,a.r]=pos;
   if(a.r%2)[a.w,a.h]=[a.h,a.w];
-  if(placed.some(b=>intersects(a,b)))throw Error('Saved machine positions overlap');
+  if(placed.some(b=>intersects(a,b))){
+   if(!refit)throw Error('Saved machine positions overlap');
+   fresh.push(a);continue;
+  }
   placed.push(a);
  }
  // Preserve manual positions when changing rates. Fill vacant slots near peers first.
@@ -126,22 +120,10 @@ function layoutFor(plan,result){
 function positions(items){
  return Object.fromEntries(items.map(a=>[a.key,[a.x,a.y,a.r]]));
 }
-// Keep the row's manual positions and rotations where the new footprint fits.
-// layoutFor places any copies that would otherwise overlap.
+// Preserve copy positions across a machine change. Refit any that no longer fit.
 function replacePositions(layout,id,rid){
- const placed=[],moving=[];
- for(const [key,[x,y,r]] of Object.entries(layout)){
-  const [recipe,index]=key.split(':'),move=recipe===id;
-  const size=footprints[recipes[move?rid:recipe].m];
-  const box={x,y,w:size[r%2],h:size[1-r%2]};
-  if(move){
-   moving.push({box,index,pos:layout[key]});
-   delete layout[key];
-  }else placed.push(box);
- }
- for(const {box,index,pos} of moving){
-  if(placed.some(b=>intersects(box,b)))continue;
-  layout[rid+':'+index]=pos;placed.push(box);
+ for(const [key,pos] of Object.entries(layout))if(key.startsWith(id+':')){
+  layout[rid+key.slice(id.length)]=pos;delete layout[key];
  }
 }
 function moveGroup(items,keys,dx,dy,rotate=false){

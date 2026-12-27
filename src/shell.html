@@ -16,7 +16,7 @@
   <button id="layoutTab" aria-controls="layout" aria-pressed="false"><i data-icon="grid"></i>Layout</button>
  </nav>
  <div class="push"></div>
- <button data-act="sources" class="sample" id="dataMode" title="Recipe sources and difficulty">Recipe data</button>
+ <button data-act="sources" class="version" id="dataMode" title="Recipe sources and difficulty">Recipe data</button>
  <button data-act="help" class="help icon" aria-label="How to use the planner" title="How to use the planner"><i data-icon="help"></i></button>
 </div></header>
 <main>
@@ -42,8 +42,8 @@
     <div id="chain"></div>
     <div class="total" id="total" hidden>
      <span><i data-icon="factory"></i><span><b id="buildCount"></b> <span id="buildLabel"></span><span class="buildSuffix"> to build</span></span></span>
-     <span data-tip="Power data unavailable"><i data-icon="power"></i>Power <b aria-label="Unavailable">—</b></span>
-     <span data-tip="Worker data unavailable"><i data-icon="workers"></i>Workers <b aria-label="Unavailable">—</b></span>
+     <span data-tip="Power at full load for all installed machines"><i data-icon="power"></i>Power <b id="powerTotal">0 kW</b></span>
+     <span data-tip="Workers for all installed machines"><i data-icon="workers"></i>Workers <b id="workerTotal">0</b></span>
     </div>
    </section>
   </div>
@@ -74,7 +74,7 @@
    <div id="flowTip" hidden role="tooltip"></div>
    <div id="mapEmpty" hidden><b id="emptyText"></b><button id="backProduction" class="neutral">Go to production</button></div>
   </div>
-  <div class="mapfoot"><div id="selection"></div><button id="geometry" title="About footprint sizes and ports"><i data-icon="info"></i>Estimated footprints</button></div>
+  <div class="mapfoot"><div id="selection"></div><button id="geometry" title="About footprint sizes and ports"><i data-icon="info"></i>Machine footprints</button></div>
  </section>
 </main>
 <div id="layer" hidden></div>

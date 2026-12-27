@@ -1,0 +1,17 @@
+Captain of Industry game data, text and icons
+Copyright (c) MaFi Games
+
+You may copy, modify and display this material in non-commercial projects related to
+Captain of Industry, such as wikis, tools and calculators. Please credit MaFi Games.
+
+You may not sell it, charge for access to it, or republish the export (or large parts
+of it) on its own as a download or product.
+
+It remains the property of MaFi Games and does not take on the licence of any wiki or tool
+that uses it.
+
+Content that comes from a mod belongs to that mod's authors, is not covered by this notice,
+and may be used only as they allow.
+
+This notice does not change the Captain of Industry EULA and grants no rights to the game
+itself or to anything outside this export.

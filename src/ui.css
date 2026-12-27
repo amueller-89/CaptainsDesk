@@ -18,7 +18,7 @@ header{background:#20282b;color:#fff}
 .brand{font-weight:700;font-size:20px;letter-spacing:-.7px;gap:11px}
 .push{flex:1}
 .bar button{color:#d8e0e0}
-.bar .sample{color:#ffc795;background:#44372d;border:1px solid #634a35;border-radius:6px;padding:5px 9px;font-size:13px;font-weight:500;gap:6px}
+.bar .version{color:#b4edcf;background:#253e35;border:1px solid #416656;border-radius:6px;padding:5px 9px;font-size:13px;font-weight:500;gap:6px}
 .bar button:hover{background:#414b4e}
 .icon{width:32px;height:32px;color:var(--muted);flex-shrink:0}
 .titlebar,.heading,.total,.subhead,.dialogHead{justify-content:space-between}
@@ -194,7 +194,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .bar{height:55px;gap:7px}
  .brand{font-size:17px;gap:8px}
  .brand svg{width:26px}
- .bar .sample{font-size:12px;padding:4px 6px}
+ .bar .version{font-size:12px;padding:4px 6px}
  .divider,.tools button span,.tools button svg:nth-child(3){display:none}
  .titlebar{gap:5px;margin:17px 0}
  .planName{font-size:23px;gap:4px;letter-spacing:-.7px}
@@ -252,7 +252,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 @media(max-width:365px){
  .total .ico{display:none}
  .qty .stepper button{width:22px}
- .bar .sample .ico,.part .ico{display:none}
+ .bar .version .ico,.part .ico{display:none}
  .tools .icon{width:24px}
  .target,.gridrow{padding-inline:10px}
 }
@@ -403,7 +403,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #flowToggle{order:7;margin:0 0 0 auto;padding:4px}
  #mapStats{width:auto;gap:6px}
 }
-.bar .sample.wiki{color:#b4edcf;background:#253e35;border-color:#416656}
+
 .sourceRow{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
-.sourceRow a{color:var(--blue);white-space:nowrap}
+.sourceRow small{color:var(--muted);overflow-wrap:anywhere;text-align:right}
+.variable{font-size:12px;color:#84601f;display:inline-flex;align-items:center;gap:4px}
 .sourceRow:first-of-type{margin-top:12px}

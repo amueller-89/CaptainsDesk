@@ -50,7 +50,7 @@ const palette={
  titaniumCrushed:'#615b72',titaniumSlag:'#514869'
 };
 function materialSymbol(k){
- const c=palette[k],fill='url(#g-'+k+')';
+ const c=palette[k]||'#6b859e',fill='url(#g-'+k+')';
  let art;
  if(k==='lab1'||k==='lab2'){
   art='<path d="M11 3h10m-8 0v9L4 25q-2 4 3 4h18q5 0 3-4l-9-13V3" stroke="#435667" stroke-width="2.4" fill="#e1eff0" stroke-linejoin="round"/><path d="M11 17h10l6 10H5Z" fill="'+fill+'"/><circle cx="14" cy="21" r="1.7" fill="white"/><circle cx="18" cy="24" r="1.1" fill="white"/>';
@@ -81,7 +81,8 @@ function materialSymbol(k){
  }
  return '<linearGradient id="g-'+k+'" x2=".95" y2=".45"><stop stop-color="'+c+'"/><stop offset=".34" stop-color="'+c+'" style="stop-color:color-mix(in srgb,'+c+' 68%,white)"/><stop offset=".6" stop-color="'+c+'"/><stop offset="1" stop-color="'+c+'" style="stop-color:color-mix(in srgb,'+c+' 68%,#142333)"/></linearGradient><symbol id="mat-'+k+'" viewBox="0 0 32 32">'+art+'</symbol>';
 }
-function plantSymbol(k){
+function plantSymbol(id){
+ const k=machines[id].style;
  const cylinder=(x,y,w,c)=>'<g transform="translate('+x+' '+y+')"><rect width="'+w+'" height="'+(36-y)+'" rx="2" fill="url(#metal)"/><ellipse cx="'+w/2+'" rx="'+w/2+'" ry="2.3" fill="#bdcbd0"/><path d="M0 5h'+w+'M0 '+(30-y)+'h'+w+'" stroke="'+c+'" stroke-width="3"/><path d="M2 1v'+(33-y)+'" stroke="#eaf1f3" opacity=".5"/></g>';
  let art='';
  if(['blast','arc','oxygenFurnace','rotary','gasKiln'].includes(k)){
@@ -94,8 +95,25 @@ function plantSymbol(k){
  }else{
   art=cylinder(26,5,8,'#ca6e3b')+'<path d="M3 36V17l10-6v7l11-6v7h11v17" fill="#657985"/><rect x="4" y="20" width="31" height="16" fill="url(#metal)"/><path d="M3 20h33" stroke="#e6a438" stroke-width="3"/><rect x="8" y="25" width="14" height="11" rx="2" fill="#354553"/><path d="M10 28h10m-10 3h10" stroke="'+(['boiler','kiln','furnace'].includes(k)?'#ff9551':'#9badb4')+'" stroke-width="2"/><path d="M26 26h6m-6 3h6" stroke="#334751" stroke-width="2"/>';
  }
- return '<symbol id="plant-'+k+'" viewBox="0 0 40 40">'+art+'</symbol>';
+ return '<symbol id="plant-'+id+'" viewBox="0 0 40 40">'+art+'</symbol>';
 }
-const defs='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="metal"><stop stop-color="#63737b"/><stop offset=".3" stop-color="#a8b7bb"/><stop offset=".75" stop-color="#768690"/><stop offset="1" stop-color="#425660"/></linearGradient>'+Object.keys(products).map(materialSymbol).join('')+Object.keys(machines).map(plantSymbol).join('')+'</defs></svg>';
+// Keep the vector symbols usable without the exported artwork, including
+// when a browser cannot decode an embedded WebP.
+function gameIcon(id,fallback){
+ const data=artwork[id];
+ if(!data)return fallback;
+ return '<symbol id="'+id+'" viewBox="0 0 96 96"><image width="96" height="96" href="data:image/webp;base64,'+data+'"/></symbol>';
+}
+function installArt(){
+ const host=$('art');
+ host.addEventListener('error',event=>{
+  const symbol=event.target.closest('symbol');
+  if(!symbol)return;
+  const [type,id]=symbol.id.split('-');
+  symbol.outerHTML=type==='mat'?materialSymbol(id):plantSymbol(id);
+ },true);
+ host.innerHTML=defs;
+}
+const defs='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="metal"><stop stop-color="#63737b"/><stop offset=".3" stop-color="#a8b7bb"/><stop offset=".75" stop-color="#768690"/><stop offset="1" stop-color="#425660"/></linearGradient>'+Object.keys(products).map(id=>gameIcon('mat-'+id,materialSymbol(id))).join('')+Object.keys(machines).map(id=>gameIcon('plant-'+id,plantSymbol(id))).join('')+'</defs></svg>';
 const pic=(id,s=22)=>'<svg class="pic" width="'+s+'" height="'+s+'" aria-hidden="true"><use href="#'+id+'"/></svg>';
-const mat=(p,s=22)=>pic('mat-'+p,s),plant=(id,s=38)=>pic('plant-'+recipes[id].m,s);
+const mat=(p,s=22)=>pic('mat-'+p,s),plant=(id,s=38,t=tierFor(plan,id))=>pic('plant-'+recipes[id].variants[t].machine,s);

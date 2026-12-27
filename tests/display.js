@@ -9,28 +9,28 @@ function node(dataset){
  return {dataset,closest(){return this},classes,
   classList:{add:k=>classes.add(k),remove:(...keys)=>keys.forEach(k=>classes.delete(k))}};
 }
-const row=node({recipe:'hydro'}),nodes=[];
+const row=node({recipe:'wstage2'}),nodes=[];
 const doc={
  querySelectorAll:s=>s==='[data-material]'?nodes:[...nodes,row],
- querySelector:s=>s==='.gridrow[data-recipe="hydro"]'?row:null
+ querySelector:s=>s==='.gridrow[data-recipe="wstage2"]'?row:null
 };
 const {traceAt,processRow,content}=new Function('document',code+`
- plan=example(); result=solve(plan);
+ plan=dieselPlan(); result=solve(plan);
  const content=plan.targets.map(targetRow).join('')+result.rows.map(processRow).join('')+
   group(result.imports,true)+group(result.outputs,false);
  return {traceAt,processRow,content};
 `)(doc);
-const boiler=processRow('boil');
-assert(boiler.includes('2 at 63%') && boiler.includes('63% average load'));
-assert(boiler.includes('>1.25</'));
+const tower=processRow('wstage2');
+assert(tower.includes('2 at 77%') && tower.includes('77% average load'));
+assert(tower.includes('>1.543</'));
 assert(!/\d+\.\d+%/.test(content));
 for(const m of content.matchAll(/data-material="([^"]+)"/g))nodes.push(node({material:m[1]}));
 traceAt(row);
 assert(row.classes.has('trace-row'));
 for(const n of nodes){
  const p=n.dataset.material;
- assert.equal(n.classes.has('trace-in'),['light','hydrogen'].includes(p));
- assert.equal(n.classes.has('trace-out'),['diesel','sour','gas'].includes(p));
+ assert.equal(n.classes.has('trace-in'),['medium','steamHigh'].includes(p));
+ assert.equal(n.classes.has('trace-out'),['diesel','light'].includes(p));
 }
 assert(nodes.filter(n=>n.dataset.material==='diesel').length>=3);
 traceAt(nodes.find(n=>n.dataset.material==='light'));
@@ -45,31 +45,27 @@ const actions=js.slice(0,js.indexOf('try{\n const saved='))+
  js.slice(js.indexOf('function action('),js.indexOf("document.addEventListener('click'"));
 const run=new Function('id','setup',actions+`
  function persist(){} function finishEdit(){} function dismiss(){} function render(){result=solve(plan)}
- plan=example();setup(plan);db={plans:[plan],index:0};render();
+ plan=dieselPlan();setup(plan);db={plans:[plan],index:0};render();
  const before=clone(plan);
  action('disconnect',id);
  const after={plan:validate(plan),result};
  action('undo');
  return {before,after,restored:plan};
 `);
-for(const id of ['distill','strip','hydro']){
+for(const id of ['wstage1','wstrip','wstage2']){
  assert(content.includes('data-act="disconnect" data-key="'+id+'"'));
  const {before,after,restored}=run(id,()=>{});
  assert.deepEqual(restored,before);
  assert(!after.result.rows.includes(id));
- if(id==='distill'){
-  assert(after.result.imports.includes('light'));
-  // Sour water stripping still needs six units of steam.
-  assert(Math.abs(after.result.count.boil-0.25)<1e-8);
- }
- if(id==='strip')assert(after.result.outputs.includes('sour'));
- if(id==='hydro')assert.equal(after.result.rows.length,0);
+ if(id==='wstage1')assert(after.result.imports.includes('medium'));
+ if(id==='wstrip')assert(after.result.outputs.includes('sour'));
+ if(id==='wstage2')assert.equal(after.result.rows.length,0);
 }
-const shared=run('hydro',p=>{
- p.targets.push({p:'gas',mode:'rate',value:6},{p:'steam',mode:'rate',value:24});
- p.sources.gas='hydro';
+const shared=run('wstage2',p=>{
+ p.targets.push({p:'light',mode:'rate',value:6},{p:'water',mode:'rate',value:24});
+ p.sources.water='wground';
 });
-assert.deepEqual(shared.after.result.rows,['boil']);
+assert.deepEqual(shared.after.result.rows,['wground']);
 assert.deepEqual(shared.restored,shared.before);
 console.log('Recipe disconnect, shared branches and undo passed.');
 
@@ -117,29 +113,30 @@ Function('assert',actions+targetCode+`
   assert(Math.abs(targetValue(t,'count')-count)<1e-7);
   assert.deepEqual(validate(clone(plan)),plan);
  }
- plan=example();db={plans:[plan],index:0};render();
- check('diesel','rate',72,2);
- action('tier','distill:3');check('diesel','rate',72,2);
- assert.equal(result.count.distill,1);
- action('tier','hydro:3');check('diesel','rate',144,2);
- action('tier',':1');check('diesel','rate',144,2);
- action('tier','hydro:0');check('diesel','rate',36,2);
- action('tier',':2');check('diesel','rate',72,2);
- change(q=>setTarget(q,'diesel','rate',31));
- action('tier',':3');check('diesel','rate',62,31/36);
- action('undo');check('diesel','rate',31,31/36);
- action('undo');check('diesel','rate',72,2);
- action('more','diesel:count');check('diesel','count',108,3);
- action('undo');check('diesel','rate',72,2);
- change(q=>setTarget(q,'diesel','count',2.5));
- action('tier','hydro:3');check('diesel','count',180,2.5);
- action('less','diesel:rate');check('diesel','rate',179,179/72);
- change(q=>setTarget(q,'diesel','rate',0));check('diesel','rate',0,0);
- action('more','diesel:count');action('auto','hydro');check('diesel','rate',72,1);
- change(q=>{q.targets.push({p:'gas',mode:'rate',value:6});q.sources.gas='hydro'});
- action('more','diesel:count');action('more','gas:count');
- check('diesel','rate',144,3);check('gas','count',36,3);
- action('tier','hydro:2');check('diesel','rate',108,3);check('gas','count',18,3);
+ plan=wikiStarter(false);db={plans:[plan],index:0};render();
+ check('steel','rate',72,3);
+ action('tier','wcrushironcrushed:1');check('steel','rate',72,3);
+ assert.equal(result.count.wcrushironcrushed,4.5);
+ action('tier','wsteel:1');check('steel','rate',36,3);
+ action('tier',':1');check('steel','rate',36,3);
+ action('tier','wsteel:0');check('steel','rate',36,3);
+ action('tier',':2');check('steel','rate',72,3);
+ change(q=>setTarget(q,'steel','rate',31));
+ action('tier',':1');check('steel','rate',15.5,31/24);
+ action('undo');check('steel','rate',31,31/24);
+ action('undo');check('steel','rate',72,3);
+ action('more','steel:count');check('steel','count',96,4);
+ action('undo');check('steel','rate',72,3);
+ change(q=>setTarget(q,'steel','count',2.5));
+ action('tier','wsteel:1');check('steel','count',30,2.5);
+ action('less','steel:rate');check('steel','rate',29,29/12);
+ change(q=>setTarget(q,'steel','rate',0));check('steel','rate',0,0);
+ action('more','steel:count');action('auto','wsteel');check('steel','rate',12,1);
+ plan={...blank(),targets:[{p:'oxygen',mode:'rate',value:32},{p:'hydrogen',mode:'rate',value:16}],
+  sources:{oxygen:'wwatercell',hydrogen:'wwatercell'}};render();
+ action('more','oxygen:count');action('more','hydrogen:count');
+ check('oxygen','rate',64,3);check('hydrogen','count',48,3);
+ action('tier','wwatercell:1');check('oxygen','rate',24,3);check('hydrogen','count',12,3);
  plan=wikiStarter(true);render();
  const loads=plan.targets.map(t=>targetValue(t,'count'));
  action('tier',':4');

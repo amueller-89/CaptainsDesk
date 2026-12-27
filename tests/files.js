@@ -11,7 +11,7 @@ const js=html.split('<script>')[1].split('</script>')[0];
 new Function(js);
 const checks=js.slice(0,js.indexOf('try{\n const saved='))+js.slice(js.indexOf('function download(csv)'),js.indexOf("$('upload').onchange="));
 const run=new Function('document','URL','setTimeout',checks+`
-plan=example();plan.tiers.hydro=3;plan.sinks.heavy='crack';plan.name='Diesel & water';
+plan=dieselPlan();plan.tiers.wacid=1;plan.name='Diesel & water';
 result=solve(plan);download(false);download(true);
 return {plan,validate,solve,result};
 `);
@@ -22,11 +22,11 @@ const {plan,validate,solve,result}=run({createElement(){return link}},{createObj
  const obj=JSON.parse(await files[0].text());
  assert.deepEqual(obj.plan,plan);assert.deepEqual(validate(obj.plan),plan);
  assert.deepEqual(solve(validate(obj.plan)),result);
- assert.throws(()=>validate({...plan,tiers:{distill:19}}));
+ assert.throws(()=>validate({...plan,tiers:{wstage2:19}}));
  assert.throws(()=>validate({...plan,targets:[{p:'xyz',mode:'rate',value:1}]}));
  const csv=await files[1].text();
  assert(csv.includes('Diesel,72,0,72,0,72,0,0'));
- assert(csv.includes('Heavy oil cracking,Refinery,II'));
+ assert(csv.includes('Heavy oil to diesel,Cracking unit,'));
  assert.equal(links.length,2);
  console.log('Standalone parse, JSON round-trip, bad input rejection and CSV contents passed.');
 })()

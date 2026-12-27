@@ -42,14 +42,14 @@ Function('assert',code+`
  assert(menuHtml.includes('Large crusher')&&!menuHtml.includes('Crusher Large'));
  assert.equal(machineName(recipes.wsalt,2),'Heated evaporation pond');
  assert.equal(machineName(recipes.wcool2,2),'Large cooling tower');
- assert.equal(machineName(recipes.gravel,2),'Crusher II');
+ assert.equal(machineName(recipes.wcrushgravel,2),'Large crusher');
  action('undo');
  const before=clone(plan);swap('woxygen2','woxygen',1);
- eq(result.count.woxygen,8);eq(result.count.wsteel,4);
- eq(result.balance.steel.made,96);eq(result.balance.oxygen.used,144);
+ eq(result.count.woxygen,6);eq(result.count.wsteel,3);
+ eq(result.balance.steel.made,72);eq(result.balance.oxygen.used,108);
  assert.equal(plan.sources.moltenIron,'wironbf2');
  action('undo');assert.deepEqual(plan,before);
- action('tier','wsteel:1');eq(result.count.wsteel,4);eq(result.balance.steel.made,48);
+ action('tier','wsteel:1');eq(result.count.wsteel,3);eq(result.balance.steel.made,36);
  assert.equal(plan.tier,2);action('tier','wsteel:0');assert.deepEqual(plan,before);
  start({...blank('Steam loop',1),targets:[{p:'sour',mode:'rate',value:-36}],
   sources:{steamHigh:'wsteame'},sinks:{sour:'wstrip',water:'wwatercell'}});
@@ -75,9 +75,17 @@ Function('assert',code+`
  swap('wsteam','wsteame',1);eq(result.count.wsteame,2);eq(result.balance.steamHigh.made,48);
  start({...blank(),targets:[{p:'water',mode:'rate',value:-24}],sinks:{water:'wsteame'}});
  swap('wsteame','wsteam',1);eq(plan.targets[0].value,-48);eq(result.count.wsteam,1);
- const layout={'wironbf:0':[0,0,0],'wsteel:0':[7,0,0]};
+ const layout={'wironbf:0':[0,0,0],'wsteel:0':[10,0,0]};
  replacePositions(layout,'wironbf','wironarc');
- assert.deepEqual(layout,{'wsteel:0':[7,0,0]});
- assert(defs.includes('id="g-oxygen" x2=".95" y2=".45"><stop stop-color="#db4141"'));
+ assert.deepEqual(layout,{'wironarc:0':[0,0,0],'wsteel:0':[10,0,0]});
+ start({...blank('Crusher clearance',1),targets:[{p:'gravel',mode:'rate',value:24},{p:'water',mode:'rate',value:48}],
+  sources:{gravel:'wcrushgravel',water:'wground'},layout:{'wcrushgravel:0':[0,0,0],'wground:0':[7,0,0]}});
+ const compact=clone(plan);
+ action('tier','wcrushgravel:2');
+ assert.deepEqual(plan.layout['wground:0'],[7,0,0]);
+ assert.notDeepEqual(plan.layout['wcrushgravel:0'],[0,0,0]);
+ assert.deepEqual(validate(plan),plan);
+ action('undo');assert.deepEqual(plan,compact);
+ assert.equal(palette.oxygen,'#db4141');
 `)(assert);
 console.log('Machine choices, target loads, tier resets, links, positions, undo and red oxygen passed.');

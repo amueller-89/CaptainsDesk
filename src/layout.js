@@ -6,11 +6,11 @@ const boardUI=(()=>{
  const selectionHint='Drag a box to select · '+navigation;
  board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
  const colors={
-  tower:['#f7e4d9','#aa7660'],refinery:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
+  stage1:['#f7e4d9','#aa7660'],stage2:['#ffebc9','#be883e'],stage3:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
   cell:['#dceefa','#6093ae'],boiler:['#e4e9ef','#788b9f'],assembly:['#e1e9fa','#738ab7'],
-  reactor:['#e7e2f5','#8e7cb3'],furnace:['#f6dfd4','#b77856'],mine:['#ebe5da','#a59378']
+  reactor:['#e7e2f5','#8e7cb3'],blast:['#f6dfd4','#b77856'],oxygenFurnace:['#ebe5da','#a59378']
  };
- const short={stripper:'Stripper',tower:'Tower',reactor:'Chemical plant',waterworks:'Treatment'};
+ const short={stripper:'Stripper',reactor:'Chemical plant',treatment:'Treatment'};
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
  function label(a){
@@ -18,9 +18,9 @@ const boardUI=(()=>{
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
  let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
- try{enabled=localStorage.getItem(storeKey+'.flowlines')!=='off'}catch{}
+ try{enabled=(localStorage.getItem(storeKey+'.flowlines')??localStorage.getItem(previousKey+'.flowlines'))!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
- const flowColors={water:'#318bb8',steam:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
+ const flowColors={water:'#318bb8',steamHigh:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
  function endpoint(key){
   const u=graph.rates.get(key);
   return label(u.a)+(u.copies>1?' #'+(Number(key.split(':')[1])+1):'');
@@ -111,7 +111,7 @@ const boardUI=(()=>{
  function machineTip(key){
   const u=graph.rates.get(key);
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
-   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o');
+   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+variableOutputs(recipes[u.a.id]);
  }
  function transferTip(link,part){
   const {e,description}=link;
@@ -214,7 +214,7 @@ const boardUI=(()=>{
  window.addEventListener('blur',clearHover);
  window.addEventListener('scroll',clearHover,true);
  function ports(a){
-  if(a.type!=='assembly')return '';
+  if(machines[a.type].style!=='assembly')return '';
   // Reference orientation faces south. Mark physical openings, independent of recipe.
   const path='M-.38 -.23H.38L0 .26Z';
   return '<g transform="translate('+a.w/2+' '+a.h/2+') rotate('+90*a.r+')">'+
@@ -223,8 +223,8 @@ const boardUI=(()=>{
  }
  function symbol(a){
   const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
-  const [fill,stroke]=colors[a.type]||['#dfeeea','#6e9992'];
-  const name=machineName(r,tierFor(plan,a.id),short[a.type]);
+  const [fill,stroke]=colors[machines[a.type].style]||['#dfeeea','#6e9992'];
+  const name=machineName(r,tierFor(plan,a.id),short[machines[a.type].style]);
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
   const flow=o=>Object.keys(o).map(p=>products[p]).join(', ')||'—';
@@ -290,7 +290,7 @@ const boardUI=(()=>{
  function refresh(){
   cancel();clearHover();
   const next=layoutFor(plan,result);
-  const sig=next.map(a=>a.key).join('|'),reset=lastPlan!==db.index||signature!==sig;
+  const sig=next.map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
   if(lastPlan!==db.index)selected.clear();
   lastPlan=db.index;signature=sig;items=next;
   world.innerHTML=items.map(symbol).join('');
@@ -444,7 +444,7 @@ const boardUI=(()=>{
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
-  '<p>The assembly uses the 5 × 6 footprint from the offline hub reference. Blue arrows mark three inputs and orange marks the output. Other sizes are estimates. Their port positions are unknown.</p>'+
+  '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
  document.addEventListener('keydown',e=>{
   if($('layout').hidden||!layer.hidden||e.target.matches('input,textarea'))return;

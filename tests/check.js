@@ -1,32 +1,30 @@
 const assert=require('node:assert/strict'),fs=require('fs');
-const {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}=Function(
- ['model','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
- ';return {recipes,makers,users,products,blank,solve,example,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
+const {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}=Function(
+ ['model','catalog','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
+ ';return {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
-let t=example(),r=solve(t);
-eq(r.count.hydro,2);eq(r.count.boil,1.25);eq(r.machines,7.25);eq(r.installed,8);eq(r.balance.water.input,33);
-assert(!r.issues.length);
-t.sources.hydrogen='reform';r=solve(t);eq(r.balance.naphtha.excess,18);eq(r.balance.oxygen?.made||0,0);
-t.sinks.heavy='crack';r=solve(t);
-eq(r.count.distill,96/66);eq(r.count.crack,r.count.distill);eq(r.balance.heavy.excess,0);eq(r.balance.crude.input,96*96/66);
-console.log('Recycling',r.count);
-t=example();t.sinks.gas='flare';r=solve(t);eq(r.balance.gas.excess,0);eq(r.count.flare,1);
-t.fixed.hydro=1;r=solve(t);eq(r.balance.diesel.shortage,36);
-t.fixed.hydro=3;r=solve(t);eq(r.balance.diesel.excess,36);eq(r.balance.gas.excess,0);
-t.fixed.flare=0;r=solve(t);eq(r.balance.gas.left,18);
-t=example();t.tier=1;r=solve(t);eq(r.count.hydro,4);eq(r.balance.water.input,33);
-t.tiers.hydro=3;r=solve(t);eq(r.count.hydro,1);
-t.targets[0]={p:'diesel',mode:'count',value:2};r=solve(t);eq(r.balance.diesel.made,144);eq(r.count.hydro,2);
-t.sources.steam='gasboil';r=solve(t);eq(r.balance.gas.input,0);eq(r.balance.gas.excess,9);
-t=example();t.targets.push({p:'gas',mode:'rate',value:12});t.sources.gas='hydro';r=solve(t);eq(r.count.hydro,2);
-t.targets[1].value=18;r=solve(t);eq(r.count.hydro,3);eq(r.balance.diesel.excess,36);
-t=blank('shared',3);t.targets=[{p:'steel',mode:'rate',value:36},{p:'cp3',mode:'rate',value:12}];t.sources={steel:'steel',cp3:'cp3'};t.fixed.steel=1;
-r=solve(t);eq(r.balance.steel.shortage,12);eq(r.count.cp3,1);eq(r.balance.cp3.shortage,0);
-delete t.fixed.steel;t.targets[0]={p:'steel',mode:'count',value:1};
-r=solve(t);eq(r.balance.steel.excess,24);eq(r.issues.length,0);
-t=blank();t.targets=[{p:'cp3',mode:'rate',value:12},{p:'cp2',mode:'rate',value:12},{p:'cp1',mode:'rate',value:24}];
-t.sources={cp3:'cp3',cp2:'cp2',cp1:'cp1',steel:'steel',electronics:'electronic'};r=solve(t);
-eq(r.count.cp1,4);eq(r.count.cp2,3);eq(r.count.cp3,2);eq(r.balance.steel.used,60);eq(r.count.electronic,1.5);
+let t=dieselPlan(),r=solve(t);
+eq(r.installed,18);eq(r.balance.diesel.made,72);eq(r.kw,2480);eq(r.workers,124);
+assert.deepEqual(r.issues,[]);
+assert.deepEqual(r.imports.sort(),['crude','limestone','sea','water']);
+for(const k of ['heavy','gas','light','medium','sour','hydrogen','exhaust','co2','steamLow','steamHigh','ammonia','sulfur']){
+ eq(r.balance[k].made,r.balance[k].used);assert(r.balance[k].made>0);
+}
+assert(Object.values(r.count).every(n=>n>0));
+t=wastePlan();r=solve(t);eq(r.balance.trash.input,144);eq(r.balance.acid.excess,10.8);
+eq(r.balance.water.input,17.55);eq(r.installed,8);assert.deepEqual(r.issues,[]);
+t=wikiStarter(false);
+t.fixed.wsteel=1;r=solve(t);eq(r.balance.steel.shortage,48);
+t.fixed.wsteel=4;r=solve(t);eq(r.balance.steel.excess,24);
+t.sinks.exhaust='rsmokestackexhaust';t.fixed.rsmokestackexhaust=0;
+r=solve(t);eq(r.balance.exhaust.left,288);
+t=blank('Shared steel',3);t.targets=[{p:'steel',mode:'rate',value:36},{p:'cp3',mode:'rate',value:12}];t.sources={steel:'wsteel',cp3:'wcp3'};t.fixed.wsteel=1;
+r=solve(t);eq(r.balance.steel.shortage,24);eq(r.count.wcp3,2);eq(r.balance.cp3.shortage,0);
+delete t.fixed.wsteel;t.targets[0]={p:'steel',mode:'count',value:1};
+r=solve(t);eq(r.balance.steel.excess,12);eq(r.issues.length,0);
+t=blank('Parts',3);t.targets=[{p:'cp3',mode:'rate',value:12},{p:'cp2',mode:'rate',value:12},{p:'cp1',mode:'rate',value:24}];
+t.sources={cp3:'wcp3',cp2:'wcp2',cp1:'wcp1',steel:'wsteel',electronics:'welecs'};r=solve(t);
+eq(r.count.wcp1,4);eq(r.count.wcp2,3);eq(r.count.wcp3,2);eq(r.balance.steel.used,60);eq(r.count.welecs,1.5);
 t.targets=[];prune(t);assert.deepEqual(t.sources,{});eq(solve(t).machines,0);
 for(const [id,rec] of Object.entries(recipes))for(const p of Object.keys(rec.o)){
  const q=blank();q.targets=[{p,mode:'rate',value:17}];q.sources[p]=id;

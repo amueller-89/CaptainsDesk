@@ -2,9 +2,9 @@
 
 ## Next up
 
-1. **Import the full wiki export.** Once the export is available, build a repeatable importer for products, recipes, byproducts and machine tiers. Keep source links and stable IDs so saved plans still open. Compare rates against the 119 hand-entered recipes and flag differences before replacing sample data.
-2. **Fill in Power and Workers.** Use the imported machine data to replace the footer placeholders. Check how partial loads affect each total. Flag missing values so an incomplete plan never looks free to run.
-3. **Verify machine geometry.** Replace estimated footprints with measured dimensions and mark input and output ports where known. Check rotation and clearance on Steelworks and Assembly hub.
+1. **Recycling yields.** Let players enter the recovery rate or measured yield for variable recyclables. Keep those amounts out of fixed balances until specified.
+2. **Operating costs.** Compare peak installed power with expected demand at partial load. Include maintenance and minimum utilization where applicable.
+3. **Verify machine geometry.** Compare exported footprints with in-game clearances and add input and output ports where measured. Test rotation on Steelworks and Assembly hub.
 
 ## From layout to blueprint
 

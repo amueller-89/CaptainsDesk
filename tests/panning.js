@@ -11,13 +11,13 @@ function floor(platform){
   classList:{toggle(){},add(){},remove(){}},setAttribute(){}};
  const doc={getElementById:id=>id==='board'?board:elements[id]??={setAttribute(){}}};
  const read=Function('document','window','navigator',source+`
-  plan=example();items=layoutFor(plan,solve(plan));selected.add(items[0].key);
+  plan=dieselPlan();items=layoutFor(plan,solve(plan));selected.add(items[0].key);
   return ()=>[gesture?.kind,tx,ty,selected.size,scale];
  })();return boardUI;`)(doc,{addEventListener(k,f){win[k]=f}},{platform});
  function send(type,button=0,machine=false,shiftKey=false,options={}){
   let prevented=false;
   (listeners[type]||win[type])({button,shiftKey,pointerId:1,pointerType:'mouse',preventDefault(){prevented=true},
-   target:{closest:()=>machine?{dataset:{key:'hydro:0'}}:null},
+   target:{closest:()=>machine?{dataset:{key:'wstage2:0'}}:null},
    clientX:type==='pointerdown'?0:45,clientY:type==='pointerdown'?0:25,...options});
   return prevented;
  }

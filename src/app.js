@@ -4,9 +4,11 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=x=>x>0&&x<.001?'<0.001':Number(x.toFixed(3)).toLocaleString('en-US',{maximumFractionDigits:3});
 const plain=x=>Number(x.toFixed(8));
 const clone=obj=>JSON.parse(JSON.stringify(obj));
-const storeKey='coi.factory.standalone.v1';
+const previousKey='coi.factory.standalone.v1',storeKey='captains-desk.v2';
+const fileFormat='captains-desk-2';
+let storageAvailable=true;
 let db,plan,result,historyBack=[],historyNext=[],anchor,noticeTimer,edit,searchHandler,modalSubmit;
-function validate(input){
+function validate(input,refit=false){
  if(!input||typeof input.name!=='string'||!Number.isInteger(input.tier)||!roman[input.tier]||!Array.isArray(input.targets))throw Error('Not a planner file');
  const p=blank(input.name.trim().slice(0,70)||'Untitled plan',input.tier);
  for(const side of ['sources','sinks'])for(const [k,id] of Object.entries(input[side]||{})){
@@ -36,19 +38,38 @@ function validate(input){
  const solved=solve(p);
  if(input.layout!==undefined){
   p.layout=checkPositions(input.layout);
-  if(solved.installed<=layoutLimit)p.layout=positions(layoutFor(p,solved));
+  if(solved.installed<=layoutLimit)p.layout=positions(layoutFor(p,solved,refit));
  }
  return p;
 }
-try{
- const saved=JSON.parse(localStorage.getItem(storeKey));
- if(saved&&saved.plans.length){
-  const plans=saved.plans.map(validate);db={plans,index:plans[saved.index]?saved.index:0};
+// Upgrade plans independently. Keep the previous library intact, including
+// any unsupported routes. Seed the three starters only on the first upgrade.
+function loadLibrary(saved,upgrade){
+ const plans=[],unread=[];
+ let index;
+ for(const [i,input] of (saved?.plans||[]).entries()){
+  try{
+   const restored=validate(input,upgrade||saved.version!==game.version);
+   if(i===saved.index)index=plans.length;
+   plans.push(restored);
+  }catch{unread.push(input)}
  }
-}catch{$('storageNotice').hidden=false}
-db??={plans:[example()],index:0};
+ if(upgrade||!plans.length)for(const p of defaultPlans()){
+  if(plans.some(q=>q.name===p.name))p.name+=' · '+game.version;
+  if(index===undefined&&saved?.plans?.[saved.index]?.name===p.name)index=plans.length;
+  plans.push(p);
+ }
+ return {version:game.version,plans,index:index??0,unread:[...(saved?.unread||[]),...unread]};
+}
+try{
+ const saved=localStorage.getItem(storeKey);
+ db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
+ if(saved===null)persist();
+}catch{storageAvailable=false;$('storageNotice').hidden=false}
+db??={plans:defaultPlans(),index:0,unread:[]};
 plan=db.plans[db.index];
 function persist(){
+ if(!storageAvailable)return;
  try{localStorage.setItem(storeKey,JSON.stringify(db))}catch{$('storageNotice').hidden=false}
 }
 function toast(text){
@@ -61,7 +82,10 @@ function change(fn){
  try{
   fn(next);prune(next);
   const solved=solve(next);
-  if(next.layout&&solved.installed<=layoutLimit)next.layout=positions(layoutFor(next,solved));
+  if(next.layout&&solved.installed<=layoutLimit){
+   const changed=new Set(solved.rows.filter(id=>!result.rows.includes(id)||machineId(next,id)!==machineId(plan,id)));
+   next.layout=positions(layoutFor(next,solved,true,changed));
+  }
  }catch(e){toast(e.message);return}
  if(JSON.stringify(plan)===JSON.stringify(next))return;
  remember(plan);plan=next;db.plans[db.index]=plan;persist();render();
@@ -181,9 +205,12 @@ function part(p,v,source){
  const label=products[p]+' · '+fmt(v)+' / 60 s · '+(source?'Choose supply':'Choose use');
  return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+'">'+mat(p,21)+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
 }
+function variableOutputs(r){
+ return (r.variable||[]).map(p=>'<span class="variable"'+tip(products[p]+' yield varies and is excluded from the balance')+'>'+mat(p,18)+products[p]+' · varies</span>').join('');
+}
 function parts(id,source){
  const r=recipes[id],process=result.count[id]*factor(plan,id);
- return '<div class="stack '+(source?'inputs':'outputs')+'">'+(Object.entries(source?r.i:r.o).map(([p,v])=>part(p,v*process,source)).join('')||'<span class="unit">'+(source?'Extraction':'Disposal')+'</span>')+'</div>';
+ return '<div class="stack '+(source?'inputs':'outputs')+'">'+(Object.entries(source?r.i:r.o).map(([p,v])=>part(p,v*process,source)).join('')+(source?'':variableOutputs(r))||'<span class="unit">'+(source?'Extraction':'Disposal')+'</span>')+'</div>';
 }
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
@@ -237,14 +264,14 @@ function calculate(){
   }
   return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
- const verified=rows.filter(id=>recipes[id].url).length;
- $('dataMode').textContent=!rows.length?'Recipe data':!verified?'Sample data':verified===rows.length?'Wiki rates':'Mixed rates';
- $('dataMode').classList.toggle('wiki',!!verified&&verified===rows.length);
+ $('dataMode').textContent='CoI '+game.version;
  $('rowCount').textContent=rows.length;
  $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs</span><span></span><span>Outputs</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
  '<div class="empty"><b>No recipes yet</b>Add a product above to start a production chain.</div>';
  $('total').hidden=!rows.length;
  $('buildCount').textContent=installed;
+ $('powerTotal').textContent=result.kw>=1000?fmt(result.kw/1000)+' MW':fmt(result.kw)+' kW';
+ $('workerTotal').textContent=fmt(result.workers);
  $('buildLabel').textContent=installed===1?'machine':'machines';
  $('summary').innerHTML=group(result.imports,true)+group(result.outputs,false);
 }
@@ -464,9 +491,12 @@ function plans(button){
 }
 function files(button){
  openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
- option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV'))+menu(option('starter','steel',ico('factory'),'Steelworks','Wiki · 96 steel')+
- option('starter','hub',ico('network'),'Assembly hub','Wiki · parts, labs and maintenance')+
- option('demo','',ico('reset'),'Advanced diesel','Sample recipes')+
+ option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV')+
+ (db.unread.length?option('recover','',ico('save'),'Download older plans',db.unread.length+' with unavailable recipes or invalid data'):''))
+ +menu(option('starter','diesel',mat('diesel',24),'Advanced diesel','72 diesel · byproduct recovery')+
+ option('starter','steel',mat('steel',24),'Steelworks','72 steel')+
+ option('starter','waste',mat('trash',24),'Waste recovery','Consume 144 waste')+
+ option('starter','hub',mat('cp3',24),'Assembly hub','Parts, labs and maintenance')+
  option('help','',ico('help'),'How it works')),button,true);
 }
 function add(){
@@ -487,7 +517,8 @@ function add(){
   hits.sort((a,b)=>score(a)-score(b)||(consume?Number(result.outputs.includes(b))-Number(result.outputs.includes(a)):0));
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
-   const quick=option('addTarget',key,mat(p,27),products[p],recipes[id].name+(recipes[id].url?'':' · Sample'),false,ico('plus',16));
+   const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,tierFor(plan,id)):r.name;
+   const quick=option('addTarget',key,mat(p,27),products[p],hint,false,ico('plus',16));
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
   }).join('')||'<div class="empty">No more matching products in the catalog.</div>';
@@ -509,10 +540,10 @@ function add(){
  };
 }
 function targetOptions(p,consume){
- return consume?users[p]:catalogIds(makers[p],result.rows);
+ return consume?users[p]:makers[p];
 }
 function preferred(p,consume=false){
- if(consume)return plan.sinks[p]||users[p].find(id=>!Object.keys(recipes[id].o).length)||users[p].find(id=>result.rows.includes(id))||users[p][0];
+ if(consume)return plan.sinks[p]||disposal[p]||users[p].find(id=>!Object.keys(recipes[id].o).length)||users[p].find(id=>result.rows.includes(id))||users[p][0];
  return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||primary[p]||makers[p][0];
 }
 function alternatives(key,button){
@@ -524,7 +555,7 @@ function alternatives(key,button){
  if(!expand)return;
  box.innerHTML=targetOptions(p,consume).map(id=>{
   const r=recipes[id],t=tierFor(plan,id);
-  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
+  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -542,12 +573,12 @@ function addTarget(key){
 function formula(id,scale,named=false){
  const r=recipes[id];
  const items=obj=>Object.entries(obj).map(([p,q])=>'<span title="'+products[p]+'">'+mat(p,18)+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>').join('');
- if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(items(r.o)||'Disposal')+'</div></div></div>';
- return '<div class="inout">'+(items(r.i)||'Extract')+ico('next',14)+(items(r.o)||'Dispose')+'</div>';
+ if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(items(r.o)+variableOutputs(r)||'Disposal')+'</div></div></div>';
+ return '<div class="inout">'+(items(r.i)||'Extract')+ico('next',14)+(items(r.o)+variableOutputs(r)||'Dispose')+'</div>';
 }
 function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p&&targetSide(t)===side),id=plan[side][p];
- const options=!source&&isTarget?users[p]:catalogIds(source?makers[p]:users[p],result.rows);
+ const options=source?makers[p]:users[p];
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):''):'';
  let content=explain(signature);
@@ -556,7 +587,7 @@ function routePicker(side,p,button){
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
    const r=recipes[rid],t=tierFor(plan,rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+(r.url?' · Wiki':' · Sample')+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
  }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||recipes[id].o[p]);
@@ -594,9 +625,10 @@ function tierPicker(id,button){
   const candidate=recipes[rid],same=rid===id,current=same&&(r.tiers.length===1||t===plan.tiers[id]);
   const key=same?id+':'+t:id+':'+rid+':'+t;
   const label=machineName(candidate,t);
-  const detail=alternatives.length?candidate.name:(r.url?'Wiki':'Sample');
+  const v=candidate.variants[t];
+  const detail=(alternatives.length?candidate.name+' · ':'')+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers';
   return '<button class="option'+(current?' checked':'')+'"'+(current?' aria-current="true"':'')+act(same?'tier':'replaceMachine',key)+'>'+
-   plant(rid,34)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
+   plant(rid,34,t)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
    (current?ico('check',16):'')+'</button>';
  };
  let choices=r.tiers.length>1?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!plan.tiers[id]):'';
@@ -628,13 +660,15 @@ function fix(id,button){
 }
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
-  const r=recipes[id];
-  return '<div class="sourceRow"><span>'+r.name+'</span>'+(r.url?'<a href="'+r.url+'" target="_blank" rel="noopener noreferrer">Wiki ↗</a>':'<small>Sample</small>')+'</div>';
+  const r=recipes[id],v=r.variants[tierFor(plan,id)];
+  return '<div class="sourceRow"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
  }).join('');
- openBox('Recipe sources','<div class="block"><p>Wiki rates use Captain difficulty and show one machine at full load. Sample recipes use illustrative values. Mining, crops, forestry and scrap can be supplied externally.</p><p>Choose a recipe name to change the process. File includes separate Steelworks and Assembly hub examples.</p>'+rows+'</div>');
+ openBox('Recipe data','<div class="block"><p>Captain of Industry '+game.version+' · build '+game.build+' · '+game.difficulty+' difficulty</p>'+
+  '<p>'+Object.keys(recipes).length+' recipes and '+Object.keys(machines).length+' machines from the game’s wiki export. Game data and icons © MaFi Games.</p>'+
+  '<p>Power and staffing assume all installed machines run at full load. Variable recycling yields are excluded from totals. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
- openBox('How to plan', '<div class="block"><p><b>Recipe data.</b> The steel and assembly chains use Captain difficulty. Click the data label in the header to check wiki sources and identify sample recipes.</p>'+
+ openBox('How to plan', '<div class="block"><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
@@ -653,17 +687,20 @@ function download(csv){
    grid.push([r.name,buildingName(r,t),tierText(r,t),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
   }
   data=grid.map(row=>row.join(',')).join('\r\n');
- }else data=JSON.stringify({format:'coi-planner-sample-1',plan},null,2);
- const url=URL.createObjectURL(new Blob([data],{type:csv?'text/csv':'application/json'})),a=document.createElement('a');
- a.href=url;a.download=(plan.name.replace(/[^\p{L}\p{N} -]/gu,'')||'captains-desk')+(csv?'.csv':'.json');a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ }else data=JSON.stringify({format:fileFormat,version:game.version,plan},null,2);
+ saveFile(data,(plan.name.replace(/[^\p{L}\p{N} -]/gu,'')||'captains-desk')+(csv?'.csv':'.json'),csv?'text/csv':'application/json');
+}
+function saveFile(data,name,type){
+ const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 $('upload').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
  try{
   if(file.size>500000)throw Error('File too large.');
   const saved=JSON.parse(await file.text());
-  if(saved.format!=='coi-planner-sample-1')throw Error("Expected an exported Captain's Desk JSON file.");
-  create(validate(saved.plan));toast('Imported as a new plan');
+  if(saved.format!==fileFormat&&!/^coi-planner-[a-z]+-1$/.test(saved.format))throw Error("Expected an exported Captain's Desk JSON file.");
+  create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
 function action(a,k,button){
@@ -690,8 +727,8 @@ function action(a,k,button){
  case 'delete':return formBox('Delete plan?','<p>Delete <b>'+esc(plan.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(db.index,1);if(!db.plans.length)db.plans.push(blank());switchPlan(0);
  });
- case 'starter':return create(wikiStarter(k==='hub'));
- case 'demo':return create(example());
+ case 'starter':return create(starters[k]());
+ case 'recover':return saveFile(JSON.stringify(db.unread,null,2),'older-plans.json','application/json');
  case 'switch':return switchPlan(Number(k));
  case 'export':case 'csv':return download(a==='csv');
  case 'import':return $('upload').click();
@@ -750,6 +787,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey){e.preventDefault();boardUI.show(false);add()}
 });
 window.addEventListener('resize',()=>{hideTip();if(anchor)place()});
-$('art').innerHTML=defs;
+installArt();
 document.querySelectorAll('[data-icon]').forEach(n=>n.outerHTML=ico(n.dataset.icon));
 render();

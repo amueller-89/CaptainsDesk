@@ -1,46 +1,62 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const program=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
-const {recipes,products,makers,users,footprints,defs,palette,solve,blank,validate,positions,layoutFor,
- wikiStarter,productQuery,catalogIds,multiplier,machineName}=Function(program.slice(0,program.indexOf('try{\n const saved='))+
- 'return {recipes,products,makers,users,footprints,defs,palette,solve,blank,validate,positions,layoutFor,wikiStarter,productQuery,catalogIds,multiplier,machineName}')();
-
+const {recipes,products,makers,users,machines,defs,artwork,solve,blank,validate,positions,layoutFor,
+ wikiStarter,productQuery,defaultPlans,loadLibrary,multiplier,machineName,gameIcon,materialSymbol,plantSymbol}=Function(program.slice(0,program.indexOf('try{\n const saved='))+
+ 'return {recipes,products,makers,users,machines,defs,artwork,solve,blank,validate,positions,layoutFor,wikiStarter,productQuery,defaultPlans,loadLibrary,multiplier,machineName,gameIcon,materialSymbol,plantSymbol}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 assert(!defs.includes('undefined'));
-for(const p of Object.keys(products))assert(palette[p],p);
-const wiki=Object.values(recipes).filter(r=>r.url);
+const wiki=Object.values(recipes);
+assert.equal(Object.keys(products).length,225);
+assert.equal(Object.keys(machines).length,88);
+assert.equal(wiki.length,353);
+assert.equal(new Set(wiki.map(r=>r.proto)).size,353);
+for(const key of [...Object.keys(products).map(p=>'mat-'+p),...Object.keys(machines).map(m=>'plant-'+m)]){
+ assert.equal(Buffer.from(artwork[key],'base64').toString('ascii',8,12),'WEBP');
+ assert(defs.includes('id="'+key+'"'));
+}
+assert(gameIcon('missing',materialSymbol('oxygen')).includes('#db4141'));
+assert(gameIcon('missing',plantSymbol('Crusher')).includes('plant-Crusher'));
 let variants=0;
 for(const r of wiki){
- assert.match(r.url,/^https:\/\/coigame\.com\/Wiki\/\d+\/[\w-]+$/);
  assert.match(r.id,/^[a-z0-9]+$/);
- assert(footprints[r.m],r.m);
  for(const t of r.tiers){
   variants++;
+  const v=r.variants[t],m=machines[v.machine];
   assert(multiplier(r.id,t)>0);
   assert(!machineName(r,t).includes('undefined'));
-  const p=Object.keys(r.o)[0],q=blank('Tier test',t);
-  q.sources[p]=r.id;q.targets=[{p,mode:'count',value:1}];
+  const out=Object.keys(r.o).length>0,p=Object.keys(out?r.o:r.i)[0],q=blank('Tier test',t);
+  q[out?'sources':'sinks'][p]=r.id;q.targets=[{p,mode:'count',value:1,...(out?{}:{consume:true})}];
   const result=solve(q);
   assert.equal(result.installed,1);
-  assert.equal(result.balance[p].made,r.o[p]*r.scale[t]);
+  assert.equal(result.kw,v.kw);assert.equal(result.workers,m.workers);
+  const a=layoutFor(q,result)[0];
+  assert.deepEqual([a.w,a.h],m.size);
+  assert.equal(a.type,v.machine);
+  for(const [side,key] of [['i','used'],['o','made']])for(const [k,n] of Object.entries(r[side])){
+   eq(result.balance[k][key],n*v.scale);
+  }
+  for(const k of r.variable||[])assert(!result.balance[k]);
  }
 }
-for(const [query,id] of [['CPIII','cp3'],['VP II','vp2'],['lab eq 1','lab1'],['Lab Equipment II','lab2']]){
+assert.equal(variants,500);
+assert.equal(wiki.filter(r=>r.variable).length,5);
+for(const [query,id] of [['CPIII','cp3'],['VP II','vp2'],['lab eq 1','lab1'],['Lab Equipment II','lab2'],['CP IV','constructionparts4'],['LE 3','labequipment3'],['VP III','vehicleparts3']]){
  assert.equal(productQuery(query),id);
 }
 for(const hub of [false,true]){
  const p=wikiStarter(hub),r=solve(p),items=layoutFor(p,r);
  assert.deepEqual(r.issues,[]);
- assert(r.rows.every(id=>recipes[id].url));
+ assert(r.rows.every(id=>recipes[id].proto));
  const raw=hub?['coal','copperOre','ironOre','limestone','sand','stone','wood']:['coal','ironOre','limestone'];
  assert.deepEqual([...r.imports].sort(),raw);
  for(const target of p.targets)eq(r.balance[target.p].made-r.balance[target.p].used,target.value);
  p.layout=positions(items);
  assert.deepEqual(validate(JSON.parse(JSON.stringify(p))),p);
  if(!hub){
-  eq(r.installed,16);eq(r.balance.coal.input,60);
-  for(const id of ['wsteel','woxygen2','wironbf2'])eq(r.count[id],4);
-  eq(r.balance.oxygen.used,72);
-  eq(r.balance.moltenIron.used,192);
+  eq(r.installed,13);eq(r.balance.coal.input,45);
+  for(const id of ['wsteel','woxygen2','wironbf2'])eq(r.count[id],3);
+  eq(r.balance.oxygen.used,54);
+  eq(r.balance.moltenIron.used,144);
  }else{
   // Medium oil is an unassigned co-product. Refining it just to eliminate
   // the surplus would raise the coal bill and produce unrequested naphtha.
@@ -52,10 +68,19 @@ for(const hub of [false,true]){
 }
 // The same priority applies outside a recycling loop. Salt production needs
 // 48 of the 72 brine from distillation. Electrolyze the remaining 24.
-const brine=blank('Brine split',1);
-brine.targets=[{p:'water',mode:'rate',value:108},{p:'glassMix',mode:'rate',value:60}];
-brine.sources={water:'wdesal',glassMix:'wmix',salt:'wsaltb'};
-brine.sinks={brine:'wbrinecell'};
+const {brine,scrap,steam,retired}=require('./plans')(blank);
+for(const q of [brine,scrap,steam,retired]){
+ const r=solve(q);
+ assert.deepEqual(r.issues,[]);
+ assert.equal(layoutFor(q,r).length,r.installed);
+ assert.deepEqual(validate(JSON.parse(JSON.stringify(q))),q);
+}
+eq(solve(steam).balance.hydrogen.excess,36);
+eq(solve(steam).balance.steamHigh.made,3);
+eq(solve(scrap).balance.iron.excess,72);
+eq(solve(scrap).balance.coal.input,13.5);
+eq(solve(retired).count.rshreddingretiredwaste,2);
+assert(!solve(retired).balance.recyclables);
 const split=solve(brine);
 eq(split.balance.brine.made,72);eq(split.balance.brine.used,72);
 eq(split.balance.salt.made,6);eq(split.balance.chlorine.made,16);
@@ -68,9 +93,17 @@ for(let n=1;n<=17;n++){
  const lengths=Object.values(rows).map(a=>a.length);
  assert.deepEqual(lengths,[6,8,10,12,14,16].includes(n)?[n/2,n/2]:[n]);
 }
-assert.deepEqual(catalogIds(makers.steel,[]),['wsteel']);
-p.sources.steel='steel';
-assert.deepEqual(validate(p),p);
-assert(catalogIds(makers.steel,solve(p).rows).includes('steel'));
-assert(catalogIds(users.heavy,['hydro']).includes('crack'));
-console.log(wiki.length,'wiki recipes,',variants,'machine variants, starter plans, saved recipes and row counts passed.');
+// The seawater pump runs at 108. The double-speed recipe is separate.
+eq(recipes.roceanwaterpumping.o.sea*multiplier('roceanwaterpumping',1),108);
+eq(recipes.wsea.o.sea*multiplier('wsea',1),216);
+assert.deepEqual(makers.steel,['wsteel']);
+const existing=wikiStarter(false);existing.name='My own steel';existing.targets[0].value=96;
+const old={plans:[{...existing,sources:{steel:'unavailable'}},existing],index:1};
+const upgraded=loadLibrary(old,true);
+assert.equal(upgraded.unread.length,1);assert.equal(upgraded.plans.length,4);
+assert.deepEqual(upgraded.plans[upgraded.index],existing);
+assert.deepEqual(loadLibrary(JSON.parse(JSON.stringify(upgraded)),false),upgraded);
+assert.deepEqual(loadLibrary(null,true).plans,defaultPlans());
+assert.deepEqual(loadLibrary({plans:[existing],index:0},false).plans,[existing]);
+for(const plan of defaultPlans())assert.deepEqual(validate(plan),plan);
+console.log(wiki.length,'recipes,',variants,'machine variants, icon coverage, save migration and layouts passed.');

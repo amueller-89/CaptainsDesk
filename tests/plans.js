@@ -1,0 +1,17 @@
+// Test-only plans. Return fresh objects so edits in one check never leak into another.
+module.exports=function regressionPlans(blank){
+ return {
+  steam:{...blank('Sour water and electrolysis',1),
+   targets:[{p:'sour',mode:'rate',value:-36}],
+   sources:{steamHigh:'wsteame'},sinks:{sour:'wstrip',water:'wwatercell'}},
+  brine:{...blank('Split brine',1),
+   targets:[{p:'water',mode:'rate',value:108},{p:'glassMix',mode:'rate',value:60}],
+   sources:{water:'wdesal',glassMix:'wmix',salt:'wsaltb'},sinks:{brine:'wbrinecell'}},
+  scrap:{...blank('Iron from pressed scrap'),
+   targets:[{p:'ironScrapPressed',mode:'rate',value:-24}],
+   sinks:{ironScrapPressed:'rshreddingironscrap',ironScrap:'wironscrap2',moltenIron:'wiron',exhaust:'rsmokestackexhaust'}},
+  retired:{...blank('Retired waste recycling'),
+   targets:[{p:'retiredWaste',mode:'rate',value:-12}],
+   sinks:{retiredWaste:'rshreddingretiredwaste'}}
+ };
+};

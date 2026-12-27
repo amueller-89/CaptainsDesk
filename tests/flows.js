@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const program=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
-const {wikiStarter,example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}=
+const {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}=
  Function(program.slice(0,program.indexOf('try{\n const saved='))+
- 'return {wikiStarter,example,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}')();
+ 'return {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 function check(plan){
  const r=solve(plan),items=layoutFor(plan,r);
@@ -61,27 +61,26 @@ function check(plan){
  return {items,rates,edges,groups};
 }
 check(wikiStarter(false));check(wikiStarter(true));
-let p=example(),{items,rates,edges,groups}=check(p);
-assert.equal(edges.length,11);
-assert.equal(groups.length,5);
-const steam=groups.find(g=>g.p==='steam');
-eq(steam.rate,30);eq(steam.from.get('boil:1'),15);
-eq(steam.to.get('distill:0'),12);eq(steam.to.get('strip:0'),6);
-eq(groups.find(g=>g.p==='light').rate,96);
+check(wastePlan());
+for(const p of Object.values(require('./plans')(blank)))check(p);
+let p=dieselPlan(),{items,rates,edges,groups}=check(p);
+assert(groups.length>10);assert(edges.length>groups.length);
+const steam=groups.find(g=>g.p==='steamHigh');
+eq(steam.rate,solve(p).balance.steamHigh.made);
+eq(steam.from.get('wsteamheavy:0'),steam.rate);
+eq(steam.to.get('wstage1:0'),steam.to.get('wstage1:1'));
+eq(groups.find(g=>g.p==='light').rate,solve(p).balance.light.made);
 const rotated=moveGroup(items,new Set(items.map(a=>a.key)),0,0,true).changed;
-assert.equal(check({...p,layout:positions(rotated)}).groups.length,5);
-check({...p,layout:Object.fromEntries(items.map((a,i)=>[a.key,[i*12,i*10,0]]))});
-eq(rates.get('boil:0').load,.625);
-eq(rates.get('boil:0').o.steam,15);
-eq(edges.find(e=>e.from==='boil:1'&&e.to==='strip:0').rate,3);
-eq(edges.find(e=>e.p==='water').rate,9);
-p.layout={...positions(items),'boil:0':[-12,-5,1]};
+assert.equal(check({...p,layout:positions(rotated)}).groups.length,groups.length);
+check({...p,layout:Object.fromEntries(items.map((a,i)=>[a.key,[i*20,i*20,0]]))});
+eq(rates.get('wstage2:0').load,solve(p).count.wstage2/2);
+eq(rates.get('wsteamheavy:0').o.steamHigh,steam.rate);
+p.layout={...positions(items),'wsteamheavy:0':[-32,-25,1]};
 assert.deepEqual(check(p).edges,edges);
 p.targets[0].value=36;
-eq(check(p).edges.find(e=>e.p==='water').rate,4.5);
-p=example();p.sinks.heavy='crack';p.sources.hydrogen='reform';check(p);
-p=example();p.fixed.boil=0;assert(!check(p).edges.some(e=>e.p==='steam'));
-p=example();p.fixed.distill=1;check(p);
-p=example();p.tiers.hydro=3;p.tiers.distill=1;check(p);
-p=example();p.sources={diesel:'hydro'};p.sinks={};assert.equal(check(p).edges.length,0);
+eq(check(p).groups.find(g=>g.p==='steamHigh').rate,steam.rate/2);
+p=dieselPlan();p.fixed.wsteamheavy=0;assert(!check(p).edges.some(e=>e.p==='steamHigh'));
+p=dieselPlan();p.fixed.wstage2=1;check(p);
+p=dieselPlan();p.tiers.wacid=1;check(p);
+p=dieselPlan();p.sources={diesel:'wstage2'};p.sinks={};assert.equal(check(p).edges.length,0);
 console.log('Per-machine loads, shared product lines, branch totals, rotation, imports, recycling and tier changes passed.');
