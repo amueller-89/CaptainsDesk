@@ -1,6 +1,10 @@
 // Check the standalone page's renderers and highlight logic without a browser.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const js=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const html=fs.readFileSync(__dirname+'/../docs/index.html','utf8');
+const js=html.split('<script>')[1].split('</script>')[0];
+const footer=html.slice(html.indexOf('id="total"'),html.indexOf('id="balance"'));
+assert(footer.includes('powerTotal')&&footer.includes('workerTotal'));
+assert(!/data-tip=|title=/.test(footer));
 const code=js.slice(0,js.indexOf('try{\n const saved='))+
  js.slice(js.indexOf('function tip('),js.indexOf('function calculate('))+
  js.slice(js.indexOf('let traceKey='),js.indexOf("document.addEventListener('pointerover'"));
@@ -23,6 +27,9 @@ const {traceAt,processRow,content}=new Function('document',code+`
 const tower=processRow('wstage2');
 assert(tower.includes('2 at 77%') && tower.includes('77% average load'));
 assert(tower.includes('>1.543</'));
+assert(!/data-tip="[^"]*(average load|Change recipe|Change machine|Choose supply|Choose use)/.test(content));
+assert(!/class="balanceRow"[^>]+data-tip="(Choose|Use surplus)/.test(content));
+assert(/class="part [^>]*data-tip="[^"]*60 s/.test(tower));
 assert(!/\d+\.\d+%/.test(content));
 for(const m of content.matchAll(/data-material="([^"]+)"/g))nodes.push(node({material:m[1]}));
 traceAt(row);
@@ -154,6 +161,12 @@ Function('assert',actions+targetCode+`
 console.log('Paired target fields, steppers, tiers, shared recipes, internal use and undo passed.');
 
 const checkRecovery=Function('assert','plans',code+js.slice(js.indexOf('function formula('),js.indexOf('function routePicker('))+`
+ plan=dieselPlan();result=solve(plan);
+ assert(!balanceRow('crude',true).includes('data-tip'));
+ assert(!formula('wstage2',1,true).includes('title='));
+ assert(formula('wstage2',1).includes('title='));
+ plan=plans(blank).steam;result=solve(plan);
+ assert(balanceRow('water',true).includes('Made 21 · Used 21'));
  plan=plans(blank).maintenance;result=solve(plan);
  const row=processRow('rmaintenancet1recycling'),balance=balanceRow('ironScrap',false);
  assert(row.includes('≈9')&&row.includes('50% recovery')&&!row.includes('≈480'));

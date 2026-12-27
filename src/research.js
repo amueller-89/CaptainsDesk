@@ -117,7 +117,8 @@ function researchUnlocks(id){
 function updateResearchButton(){
  const button=$('researchButton');
  button.classList.toggle('filtered',filtering());
- button.title=filtering()?db.research.ids.length+' technologies selected · Filter recipe choices':'Research tree and recipe filter';
+ if(filtering())button.title=db.research.ids.length+' technologies selected';
+ else button.removeAttribute('title');
 }
 function paintResearchTree(cards,paths,selected,found,active){
  for(const card of cards){

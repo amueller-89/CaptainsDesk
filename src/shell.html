@@ -26,7 +26,7 @@
    <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button><button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
    <span class="divider"></span>
    <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
-   <button class="neutral" data-act="new" title="New plan" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
+   <button class="neutral" data-act="new" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
   </div>
  </div>
  <div id="storageNotice" hidden>Browser storage is unavailable. Use File to export your plan before closing.</div>
@@ -36,19 +36,19 @@
    <section class="panel">
     <div class="heading"><h2>Production targets</h2>
      <div class="targetActions">
-      <button id="researchButton" data-act="research" aria-haspopup="dialog" aria-label="Research" title="Research tree and recipe filter"><i data-icon="flask"></i><span>Research</span></button>
+      <button id="researchButton" data-act="research" aria-haspopup="dialog" aria-label="Research"><i data-icon="flask"></i><span>Research</span></button>
       <button data-act="add" class="primary"><i data-icon="plus"></i>Add product</button>
      </div>
     </div>
     <div id="targets"></div>
    </section>
    <section class="panel">
-    <div class="heading"><h2>Recipes <small id="rowCount"></small></h2><button data-act="default" class="default" id="default" title="Default machine tier"></button></div>
+    <div class="heading"><h2>Recipes <small id="rowCount"></small></h2><button data-act="default" class="default" id="default"></button></div>
     <div id="chain"></div>
     <div class="total" id="total" hidden>
      <span><i data-icon="factory"></i><span><b id="buildCount"></b> <span id="buildLabel"></span><span class="buildSuffix"> to build</span></span></span>
-     <span data-tip="Power at full load for all installed machines"><i data-icon="power"></i>Power <b id="powerTotal">0 kW</b></span>
-     <span data-tip="Workers for all installed machines"><i data-icon="workers"></i>Workers <b id="workerTotal">0</b></span>
+     <span><i data-icon="power"></i>Power <b id="powerTotal">0 kW</b></span>
+     <span><i data-icon="workers"></i>Workers <b id="workerTotal">0</b></span>
     </div>
    </section>
   </div>
@@ -64,7 +64,7 @@
    <span class="divider"></span>
    <div id="mapStats"></div>
    <span class="push"></span>
-   <button id="flowToggle" aria-pressed="true" title="Toggle material flowlines"><span class="switchTrack"></span>Flowlines</button>
+   <button id="flowToggle" aria-pressed="true"><span class="switchTrack"></span>Flowlines</button>
    <button id="arrange" class="neutral" title="Reset positions with five tiles between groups"><i data-icon="network"></i>Auto-arrange</button>
    <span class="divider"></span>
    <div class="zoom">
@@ -80,7 +80,7 @@
    <div id="flowTip" hidden role="tooltip"></div>
    <div id="mapEmpty" hidden><b id="emptyText"></b><button id="backProduction" class="neutral">Go to production</button></div>
   </div>
-  <div class="mapfoot"><div id="selection"></div><button id="geometry" title="About footprint sizes and ports"><i data-icon="info"></i>Machine footprints</button></div>
+  <div class="mapfoot"><div id="selection"></div><button id="geometry"><i data-icon="info"></i>Machine footprints</button></div>
  </section>
 </main>
 <div id="layer" hidden></div>
