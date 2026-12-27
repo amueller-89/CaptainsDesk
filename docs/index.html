@@ -687,6 +687,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .bookRow{gap:7px}
  .bookLocked{font-size:0;gap:0}
 }
+
+#syncStatus{color:var(--green);font-size:13px;white-space:nowrap;padding:6px}
+#syncStatus.warn,.dialog .syncWarning{color:var(--accent)}
+.syncPanel{overflow-wrap:anywhere}
+.syncPanel .menu{padding:5px 7px 9px;border-top:1px solid var(--line)}
+.syncPanel .option>svg{color:var(--blue)}
 </style>
 </head>
 <body>
@@ -716,6 +722,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  <div class="titlebar">
   <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
   <div class="tools">
+   <button id="syncStatus" data-act="sync" aria-haspopup="dialog" hidden><i data-icon="sync"></i><span></span></button>
    <button id="undo" data-act="undo" class="icon" title="Undo (⌘/Ctrl Z)" aria-label="Undo"><i data-icon="undo"></i></button><button id="redo" data-act="redo" class="icon" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo"><i data-icon="redo"></i></button>
    <span class="divider"></span>
    <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
@@ -3572,6 +3579,7 @@ const artwork={
 };
 
 const paths={
+ sync:'M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6',
  book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
  power:'M13.5 2 4 14h6.5L10 22l10-12h-7z',
  workers:'M15 20v-1.6A4.4 4.4 0 0 0 10.6 14H6.4A4.4 4.4 0 0 0 2 18.4V20M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM16 4.2a3.5 3.5 0 0 1 0 6.6M18 14a4.4 4.4 0 0 1 4 4.4V20',
@@ -3700,7 +3708,7 @@ const plain=x=>Number(x.toFixed(8));
 const clone=obj=>JSON.parse(JSON.stringify(obj));
 const previousKey='coi.factory.standalone.v1',storeKey='captains-desk.v2';
 const fileFormat='captains-desk-2';
-let storageAvailable=true;
+let storageAvailable=true,planSync,lastStored;
 let db,plan,result,historyBack=[],historyNext=[],anchor,noticeTimer,edit,searchHandler,modalSubmit;
 function validate(input,refit=false){
  if(!input||typeof input.name!=='string'||!Number.isInteger(input.tier)||!roman[input.tier]||!Array.isArray(input.targets))throw Error('Not a planner file');
@@ -3758,18 +3766,27 @@ function loadLibrary(saved,upgrade){
  // Keep menu order independent of the stored array and the layout's plan index.
  const previous=Array.isArray(saved?.recent)?saved.recent:[];
  const recent=[...new Set([index??0,...previous.filter(i=>restoredIndices.has(i)).map(i=>restoredIndices.get(i)),...plans.keys()])];
- return {version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
+ const link=saved?.link;
+ const linked=link&&restoredIndices.has(link.index)&&typeof link.id==='string'&&typeof link.base==='string'&&Number.isSafeInteger(link.revision);
+ return {...(linked?{link:{...link,index:restoredIndices.get(link.index)}}:{}),version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
+ lastStored=saved;
  db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
  if(saved===null)persist();
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
 db??=loadLibrary(null,false);
 plan=db.plans[db.index];
 function persist(){
- if(!storageAvailable)return;
- try{localStorage.setItem(storeKey,JSON.stringify(db))}catch{$('storageNotice').hidden=false}
+ if(!storageAvailable)return false;
+ try{
+  if(planSync?.stale())return false;
+  const data=JSON.stringify(db);
+  localStorage.setItem(storeKey,data);lastStored=data;
+  planSync?.changed();
+  return true;
+ }catch{$('storageNotice').hidden=false;return false}
 }
 function toast(text){
  $('toast').textContent=text;clearTimeout(noticeTimer);
@@ -4248,7 +4265,7 @@ function plans(button){
  const rows=db.recent.map(i=>{
   const p=db.plans[i],count=p.targets.length,current=i===db.index;
   return '<div class="planRow"><button class="option"'+act('switch',i)+(current?' aria-current="true" autofocus':'')+'>'+
-   planIcon(p,26)+'<span>'+esc(p.name)+'<span class="hint">'+count+' target'+(count===1?'':'s')+'</span></span></button>'+
+   planIcon(p,26)+'<span>'+esc(p.name)+'<span class="hint">'+count+' target'+(count===1?'':'s')+(db.link?.index===i?' · Linked':'')+'</span></span></button>'+
    iconButton('rename',i,'edit','Rename '+p.name)+iconButton('duplicate',i,'copy','Duplicate '+p.name)+
    iconButton('delete',i,'trash','Delete '+p.name,'danger')+'</div>';
  }).join('');
@@ -4265,8 +4282,10 @@ function managePlan(action,index){
    else{source.name=name;persist()}
   });
  }
+ if(db.link?.index===index)return planSync.dialog('Unlink this plan before deleting it.');
  formBox('Delete plan?','<p>Delete <b>'+esc(source.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(index,1);
+  if(db.link?.index>index)db.link.index--;
   db.recent=db.recent.filter(i=>i!==index).map(i=>i>index?i-1:i);
   if(!db.plans.length)db.plans.push(blank());
   if(index===db.index)return switchPlan(db.recent[0]??0);
@@ -4275,7 +4294,8 @@ function managePlan(action,index){
  });
 }
 function files(button){
- openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
+ openBox('File',menu(option('sync','',ico('sync'),'Sync plan',db.link?'Linked · '+db.plans[db.link.index].name:'Use a file on both computers')+
+ option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
  option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV')+
  (db.unread.length?option('recover','',ico('save'),'Download older plans',db.unread.length+' with unavailable recipes or invalid data'):''))
  +menu(option('starter','diesel',mat('diesel',24),'Advanced diesel','72 diesel · byproduct recovery')+
@@ -4478,7 +4498,7 @@ function help(){
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange resets positions and keeps copies.</p>'+
  '<p><b>Sources and sinks.</b> Each external input starts on the left and each net output on the right. Select a marker and choose Copy (D) to split the flow evenly. Delete removes a spare copy. Only buildings go into game blueprints.</p>'+
- '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
+ '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or sync one plan through a shared file. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
  let data;
@@ -4534,6 +4554,8 @@ function action(a,k,button){
  case 'new':return naming('New plan','',name=>{boardUI.show(false);create(blank(name,plan.tier));add()},'Create');
  case 'rename':case 'duplicate':case 'delete':return managePlan(a,Number(k));
  case 'files':return files(button);
+ case 'sync':return planSync.dialog();
+ case 'syncAction':return planSync.action(k);
  case 'help':return help();
  case 'sources':return sourceList();
  case 'add':return add();
@@ -5175,7 +5197,7 @@ const boardUI=(()=>{
  window.addEventListener('keyup',e=>{if(e.key===' ')resetSpace()});
  window.addEventListener('blur',()=>{cancel();resetSpace()});
  new ResizeObserver(()=>{if(!$('layout').hidden&&autofit&&!gesture)fit()}).observe(board);
- return {refresh,show};
+ return {refresh,show,busy:()=>!!gesture};
 })();
 
 // Browse the full wiki independently of the plan's recipe and research choices.
@@ -5411,5 +5433,238 @@ document.addEventListener('contextmenu',e=>{
  const ref=bookTarget(e.target);
  if(ref){e.preventDefault();recipeBook.open(ref)}
 });
+
+// The file is an importable plan. Its handle stays in this browser, and the
+// last shared snapshot lives alongside the local plan for offline recovery.
+async function syncHandle(id,value){
+ const database=await new Promise((resolve,reject)=>{
+  const request=indexedDB.open('captains-desk-files',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('handles');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=database.transaction('handles',value===undefined?'readonly':'readwrite');
+   const store=tx.objectStore('handles');
+   const request=value===undefined?store.get(id):value===null?store.delete(id):store.put(value,id);
+   tx.oncomplete=()=>resolve(request.result);
+   tx.onabort=()=>reject(tx.error);
+  });
+ }finally{database.close()}
+}
+const syncTypes=[{description:"Captain’s Desk sync file",accept:{'application/json':['.json']}}];
+const syncAccess={mode:'readwrite'};
+async function readSyncFile(handle,known){
+ const file=await handle.getFile();
+ if(!file.size||file.size>500000)throw Error('The file is empty or too large. Check Google Drive and try again.');
+ const data=JSON.parse(await file.text());
+ if(data.format!==fileFormat||typeof data.syncId!=='string'||!data.syncId||!Number.isSafeInteger(data.revision)||data.revision<1)
+  throw Error('Choose a file made with Create sync file on the first computer.');
+ if(known&&known.id!==data.syncId)throw Error('This is a different sync file. Choose the original file.');
+ if(data.version!==game.version)throw Error('The file uses different game data. Use the same planner version on both computers.');
+ // Avoid solving a large factory twice on every poll of an unchanged file.
+ const raw=JSON.stringify(data.plan);
+ const base=raw===known?.base?raw:JSON.stringify(validate(data.plan));
+ return {id:data.syncId,revision:data.revision,base};
+}
+async function writeSyncFile(handle,snapshot,previous,ready){
+ const data=JSON.stringify({format:fileFormat,version:game.version,syncId:snapshot.id,revision:snapshot.revision,plan:JSON.parse(snapshot.base)});
+ if(new Blob([data]).size>500000)throw Error('This plan is too large to sync. Export a backup from File.');
+ const stream=await handle.createWritable();
+ try{
+  await stream.write(data);
+  // Chrome stages writes until close. Check again before replacing the file.
+  if(previous){
+   const current=await readSyncFile(handle,previous);
+   if(current.base!==previous.base||current.revision!==previous.revision)throw Error('The file changed while saving. Check again.');
+  }else if((await handle.getFile()).size)throw Error('Choose a new filename to keep the existing file intact.');
+  if(!ready())throw Error('The plan changed. Try again.');
+  await stream.close();
+ }catch(error){await stream.abort().catch(()=>{});throw error}
+}
+planSync=(()=>{
+ const status=$('syncStatus');
+ let handle,busy=false,warning='',conflict=false,timer,stopped=false,pending=false;
+ const supported=()=>storageAvailable&&window.showOpenFilePicker&&window.showSaveFilePicker;
+ function display(label='',message=''){
+  warning=message;
+  status.hidden=!label;
+  status.classList.toggle('warn',!!message);
+  status.querySelector('span').textContent=label;
+  status.setAttribute('aria-label','Sync plan · '+label);
+  status.title=(db.link?db.plans[db.link.index].name+' · ':'')+(message||label);
+ }
+ function stale(){
+  if(!storageAvailable||stopped)return stopped;
+  const stored=localStorage.getItem(storeKey);
+  if(stored!==lastStored&&(db.link||JSON.parse(stored)?.link)){
+   stopped=true;
+   display('Reload needed','Another tab changed your plans. Export any unsaved edits, then reload this tab.');
+  }
+  return stopped;
+ }
+ function changed(){
+  if(!db.link||stopped)return;
+  if(!warning)display(db.index===db.link.index?'Checking file…':'Linked plan');
+  clearTimeout(timer);
+  timer=setTimeout(()=>check(),600);
+ }
+ function idle(){return !edit&&!dragRow&&!boardUI.busy()&&layer.hidden&&!$('recipeBook').open}
+ function failure(error){
+  if(stopped)return;
+  const message=error.name==='NotAllowedError'?'Allow Chrome to read and save the selected file.':
+   error.name==='NotFoundError'?'Check that Drive is running or choose the original file again.':
+   error instanceof SyntaxError?'The file is incomplete or unreadable. Check Drive and try again.':error.message;
+  if(db.link)display('Check sync',message);
+  else dialog(message);
+ }
+ function saved(){
+  conflict=false;pending=false;
+  display(db.index===db.link.index?'Saved to file':'Linked plan');
+ }
+ function saveState(){
+  if(!persist())throw Error('Could not save your library. Export a backup before reloading.');
+ }
+ async function check(keepBoth=false){
+  const link=db.link;
+  if(!link||busy||stale()||!supported()||(!keepBoth&&warning))return;
+  busy=true;
+  try{
+   handle??=await syncHandle(link.id);
+   if(!handle||await handle.queryPermission(syncAccess)!=='granted'){
+    display('Reconnect','Reconnect this browser to continue syncing.');return;
+   }
+   const remote=await readSyncFile(handle,link);
+   if(stale())return;
+   const local=db.plans[link.index],raw=JSON.stringify(local);
+   const base=raw===link.base?raw:JSON.stringify(validate(local));
+   if(remote.base===base){
+    if(link.base!==base||link.revision!==remote.revision){
+     Object.assign(link,remote);saveState();
+    }
+   }else if(remote.base===link.base&&remote.revision===link.revision){
+    const next={id:link.id,revision:remote.revision+1,base};
+    pending=true;display('Saving…');
+    await writeSyncFile(handle,next,remote,()=>!stale());
+    if(stale())return;
+    Object.assign(link,next);saveState();
+    if(raw!==JSON.stringify(db.plans[link.index]))return;
+   }else{
+    const diverged=base!==link.base||remote.revision<=link.revision;
+    if(diverged&&!keepBoth){
+     conflict=true;
+     display('Review changes','Both copies changed or Drive supplied an older version. Keep both to save your browser copy as a separate plan and continue with the file.');
+     return;
+    }
+    if(!idle())return;
+    if(diverged){
+     db.recent.push(db.plans.length);
+     db.plans.push({...local,name:local.name.slice(0,55)+' · local copy'});
+    }
+    db.plans[link.index]=JSON.parse(remote.base);
+    Object.assign(link,remote);
+    if(db.index===link.index){
+     plan=db.plans[link.index];historyBack=[];historyNext=[];render();
+    }
+    saveState();
+    toast(diverged?'Kept a local copy and opened the file version':'Updated '+db.plans[link.index].name+' from file');
+   }
+   saved();
+  }catch(error){failure(error)}
+  finally{busy=false}
+ }
+ async function connect(mode){
+  if(busy||stale())return;
+  const link=db.link,index=db.index,current=plan;
+  busy=true;
+  try{
+   const creating=mode==='create';
+   const chosen=creating?await window.showSaveFilePicker({types:syncTypes,suggestedName:'CaptainsDesk-'+crypto.randomUUID().slice(0,8)+'.json'}):
+    mode==='resume'&&handle?handle:(await window.showOpenFilePicker({types:syncTypes}))[0];
+   if(await chosen.requestPermission(syncAccess)!=='granted')throw new DOMException('Permission required','NotAllowedError');
+   if(stale())return;
+   let snapshot;
+   if(creating){
+    if((await chosen.getFile()).size)throw Error('Choose a new filename to keep the existing file intact.');
+    snapshot={id:crypto.randomUUID(),revision:1,base:JSON.stringify(validate(current))};
+    await writeSyncFile(chosen,snapshot,null,()=>!stale()&&db.plans[index]===current);
+   }else snapshot=await readSyncFile(chosen,link);
+   if(stale())return;
+   await syncHandle(snapshot.id,chosen);
+   if(stale())return;
+   handle=chosen;
+   if(!link){
+    if(creating&&db.plans[index]!==current)throw Error('The plan changed. Open the new file to link it.');
+    const at=creating?index:db.plans.findIndex(p=>JSON.stringify(validate(p))===snapshot.base);
+    if(at<0)db.plans.push(JSON.parse(snapshot.base));
+    db.link={...snapshot,index:at<0?db.plans.length-1:at,name:chosen.name};
+    switchPlan(db.link.index);
+    if(lastStored!==JSON.stringify(db))throw Error('Could not remember the link. Export a backup before reloading.');
+    toast(creating?'File created. Open it on your other computer.':'Sync file linked');
+   }else link.name=chosen.name;
+   display('Checking file…');
+  }catch(error){
+   if(error.name!=='AbortError')failure(error);
+   return;
+  }finally{busy=false}
+  await check();
+ }
+ function unlink(){
+  if(busy||stale())return;
+  const link=db.link;
+  delete db.link;
+  if(!persist()){db.link=link;return failure(Error('Could not save the change. Export a backup.'))}
+  syncHandle(link.id,null).catch(()=>{});
+  handle=null;conflict=false;pending=false;display();
+  toast('Unlinked. Your browser plan and file are both intact.');
+ }
+ function dialog(message=''){
+  const link=db.link;
+  const item=(key,icon,title,detail)=>option('syncAction',key,ico(icon),title,detail);
+  let body='',actions='';
+  if(stopped)body=explain(warning);
+  else if(!supported())body=explain('Open Captain’s Desk in desktop Chrome with browser storage enabled to link a file. You can also use Export plan and Import plan.');
+  else if(busy)body=explain('Checking the file. Try again in a moment.');
+  else if(!link){
+   body=explain('Keep one plan and its layout on two computers with Google Drive for desktop. Other plans and research stay in this browser.');
+   actions=item('create','save','Create sync file','On the first computer, save “'+plan.name+'” under a new filename in a private Drive folder.')+
+    item('open','load','Open sync file','On the other computer, choose that same file. Existing plans are kept.');
+  }else{
+   body=explain(db.plans[link.index].name+' · '+link.name);
+   if(warning)body+='<p class="explain syncWarning">'+esc(warning)+'</p>';
+   if(conflict)actions+=item('both','copy','Keep both','Keep a separate local copy and use the file for sync.');
+   if(link.index!==db.index)actions+=item('show','file','Open linked plan',db.plans[link.index].name);
+   if(handle)actions+=item('resume','sync',warning?'Reconnect':'Check now','Read the file and save pending changes.');
+   actions+=item('open','load','Choose file again','Locate the original sync file in Drive.')+
+    item('unlink','close','Unlink this browser','Keep the browser plan and the file. Stop syncing here.');
+  }
+  if(message)body='<p class="explain syncWarning">'+esc(message)+'</p>'+body;
+  if(actions)body+=explain('Edit on one computer at a time. Wait for “Saved to file” and for Drive to finish syncing before switching.');
+  openBox('Sync plan','<div class="syncPanel">'+body+(actions?menu(actions):'')+'</div>');
+ }
+ function action(key){
+  dismiss(false);
+  if(busy||stale())return;
+  if(key==='unlink')return unlink();
+  if(key==='show')return switchPlan(db.link.index);
+  if(key==='both')return check(true);
+  return connect(key);
+ }
+ window.addEventListener('storage',e=>{if(e.key===storeKey||e.key===null)stale()});
+ window.addEventListener('focus',()=>check());
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+ window.addEventListener('beforeunload',event=>{
+  if(!db.link||stopped)return;
+  try{if(!pending&&JSON.stringify(validate(db.plans[db.link.index]))===db.link.base)return}catch{}
+  event.preventDefault();event.returnValue=true;
+ });
+ setInterval(()=>{if(db.link&&!document.hidden)check()},4000);
+ if(db.link){
+  if(supported()){display('Checking file…');check()}
+  else display('Sync paused','Open in desktop Chrome to continue.');
+ }
+ return {changed,stale,dialog,action};
+})();
 </script>
 </body></html>

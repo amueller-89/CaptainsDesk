@@ -582,3 +582,9 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .bookRow{gap:7px}
  .bookLocked{font-size:0;gap:0}
 }
+
+#syncStatus{color:var(--green);font-size:13px;white-space:nowrap;padding:6px}
+#syncStatus.warn,.dialog .syncWarning{color:var(--accent)}
+.syncPanel{overflow-wrap:anywhere}
+.syncPanel .menu{padding:5px 7px 9px;border-top:1px solid var(--line)}
+.syncPanel .option>svg{color:var(--blue)}

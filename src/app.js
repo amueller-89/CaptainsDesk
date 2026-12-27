@@ -6,7 +6,7 @@ const plain=x=>Number(x.toFixed(8));
 const clone=obj=>JSON.parse(JSON.stringify(obj));
 const previousKey='coi.factory.standalone.v1',storeKey='captains-desk.v2';
 const fileFormat='captains-desk-2';
-let storageAvailable=true;
+let storageAvailable=true,planSync,lastStored;
 let db,plan,result,historyBack=[],historyNext=[],anchor,noticeTimer,edit,searchHandler,modalSubmit;
 function validate(input,refit=false){
  if(!input||typeof input.name!=='string'||!Number.isInteger(input.tier)||!roman[input.tier]||!Array.isArray(input.targets))throw Error('Not a planner file');
@@ -64,18 +64,27 @@ function loadLibrary(saved,upgrade){
  // Keep menu order independent of the stored array and the layout's plan index.
  const previous=Array.isArray(saved?.recent)?saved.recent:[];
  const recent=[...new Set([index??0,...previous.filter(i=>restoredIndices.has(i)).map(i=>restoredIndices.get(i)),...plans.keys()])];
- return {version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
+ const link=saved?.link;
+ const linked=link&&restoredIndices.has(link.index)&&typeof link.id==='string'&&typeof link.base==='string'&&Number.isSafeInteger(link.revision);
+ return {...(linked?{link:{...link,index:restoredIndices.get(link.index)}}:{}),version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
+ lastStored=saved;
  db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
  if(saved===null)persist();
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
 db??=loadLibrary(null,false);
 plan=db.plans[db.index];
 function persist(){
- if(!storageAvailable)return;
- try{localStorage.setItem(storeKey,JSON.stringify(db))}catch{$('storageNotice').hidden=false}
+ if(!storageAvailable)return false;
+ try{
+  if(planSync?.stale())return false;
+  const data=JSON.stringify(db);
+  localStorage.setItem(storeKey,data);lastStored=data;
+  planSync?.changed();
+  return true;
+ }catch{$('storageNotice').hidden=false;return false}
 }
 function toast(text){
  $('toast').textContent=text;clearTimeout(noticeTimer);
@@ -554,7 +563,7 @@ function plans(button){
  const rows=db.recent.map(i=>{
   const p=db.plans[i],count=p.targets.length,current=i===db.index;
   return '<div class="planRow"><button class="option"'+act('switch',i)+(current?' aria-current="true" autofocus':'')+'>'+
-   planIcon(p,26)+'<span>'+esc(p.name)+'<span class="hint">'+count+' target'+(count===1?'':'s')+'</span></span></button>'+
+   planIcon(p,26)+'<span>'+esc(p.name)+'<span class="hint">'+count+' target'+(count===1?'':'s')+(db.link?.index===i?' · Linked':'')+'</span></span></button>'+
    iconButton('rename',i,'edit','Rename '+p.name)+iconButton('duplicate',i,'copy','Duplicate '+p.name)+
    iconButton('delete',i,'trash','Delete '+p.name,'danger')+'</div>';
  }).join('');
@@ -571,8 +580,10 @@ function managePlan(action,index){
    else{source.name=name;persist()}
   });
  }
+ if(db.link?.index===index)return planSync.dialog('Unlink this plan before deleting it.');
  formBox('Delete plan?','<p>Delete <b>'+esc(source.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(index,1);
+  if(db.link?.index>index)db.link.index--;
   db.recent=db.recent.filter(i=>i!==index).map(i=>i>index?i-1:i);
   if(!db.plans.length)db.plans.push(blank());
   if(index===db.index)return switchPlan(db.recent[0]??0);
@@ -581,7 +592,8 @@ function managePlan(action,index){
  });
 }
 function files(button){
- openBox('File',menu(option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
+ openBox('File',menu(option('sync','',ico('sync'),'Sync plan',db.link?'Linked · '+db.plans[db.link.index].name:'Use a file on both computers')+
+ option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
  option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV')+
  (db.unread.length?option('recover','',ico('save'),'Download older plans',db.unread.length+' with unavailable recipes or invalid data'):''))
  +menu(option('starter','diesel',mat('diesel',24),'Advanced diesel','72 diesel · byproduct recovery')+
@@ -784,7 +796,7 @@ function help(){
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange resets positions and keeps copies.</p>'+
  '<p><b>Sources and sinks.</b> Each external input starts on the left and each net output on the right. Select a marker and choose Copy (D) to split the flow evenly. Delete removes a spare copy. Only buildings go into game blueprints.</p>'+
- '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
+ '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or sync one plan through a shared file. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
  let data;
@@ -840,6 +852,8 @@ function action(a,k,button){
  case 'new':return naming('New plan','',name=>{boardUI.show(false);create(blank(name,plan.tier));add()},'Create');
  case 'rename':case 'duplicate':case 'delete':return managePlan(a,Number(k));
  case 'files':return files(button);
+ case 'sync':return planSync.dialog();
+ case 'syncAction':return planSync.action(k);
  case 'help':return help();
  case 'sources':return sourceList();
  case 'add':return add();

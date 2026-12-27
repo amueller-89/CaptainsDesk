@@ -551,5 +551,5 @@ const boardUI=(()=>{
  window.addEventListener('keyup',e=>{if(e.key===' ')resetSpace()});
  window.addEventListener('blur',()=>{cancel();resetSpace()});
  new ResizeObserver(()=>{if(!$('layout').hidden&&autofit&&!gesture)fit()}).observe(board);
- return {refresh,show};
+ return {refresh,show,busy:()=>!!gesture};
 })();
