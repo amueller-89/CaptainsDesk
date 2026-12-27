@@ -343,6 +343,16 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #selection .pos{color:#24669e;font-weight:700}
 #selection strong{color:#b93720}
 #selection button{padding:2px 6px;color:var(--blue)}
+#selection #copyMarker{font-weight:700;background:#e4f1fb;padding:4px 9px}
+#selection #copyMarker:hover{background:#d1e8fb}
+#selection #removeMarker{color:#a64425}
+.marker .base{stroke-width:1.9px}
+.source .role{fill:#195e94}
+.sink .role{fill:#9d450c}
+.far .marker .role{font-size:1.12px;transform:translateY(-.32px)}
+.far .marker .art{transform:translateY(.22px)}
+.tiny .marker .role{display:none}
+.tiny .marker .art{transform:translateY(.95px)}
 @media(max-width:940px){
  .tabs{margin-left:0}
  .tabs button{padding-inline:10px}
@@ -372,7 +382,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .mapbar .seg button{padding-inline:5px}
 }
 
-/* Machine-to-machine material flows */
+/* Material flows */
 #flowToggle{font-size:13px;font-weight:600;gap:7px;padding:8px 10px;margin-right:5px}
 .switchTrack{width:28px;height:16px;border-radius:12px;background:#a2afb0;display:flex;align-items:center;padding:2px}
 .switchTrack:after{content:"";width:12px;height:12px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002}

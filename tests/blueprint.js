@@ -48,6 +48,7 @@ async function check(name,items){
  const decoded=read(await encodeBlueprint(name,items));
  assert.deepEqual(items,copy);
  assert.equal(decoded.name,name);
+ items=items.filter(a=>!a.kind);
  assert.equal(decoded.buildings.length,items.length);
  const shifts=new Set();
  for(const [i,b] of decoded.buildings.entries()){
@@ -70,7 +71,7 @@ async function check(name,items){
 (async()=>{
  for(const p of [...Object.values(starters).map(make=>make()),...Object.values(require('./plans')(blank))]){
   const result=solve(p),items=layoutFor(p,result);
-  assert.equal(items.length,result.installed);
+  assert.equal(items.filter(a=>!a.kind).length,result.installed);
   await check(p.name,items);
   p.layout=positions(items);
   p.layout[items[0].key]=[-311,-125,1];

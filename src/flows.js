@@ -3,6 +3,7 @@
 function materialFlows(plan,result,items){
  const rates=new Map(),edges=[],made={},used={};
  for(const a of items){
+  if(a.kind)continue;
   const r=recipes[a.id],copies=Math.ceil(result.count[a.id]-EPS),load=result.count[a.id]/copies;
   const unit={load,copies,a,i:{},o:{}};
   for(const [side,pool] of [['i',used],['o',made]]){
@@ -34,6 +35,21 @@ function materialFlows(plan,result,items){
     edges.push({from:best.key,to:dest.key,p,rate});
     best.left-=rate;dest.left-=rate;
    }
+  }
+ }
+ // Connect only the remainder to the outside world. This preserves the
+ // internal allocation even when a product is both made and imported.
+ for(const a of items){
+  if(!a.kind)continue;
+  const {p,rate,copies,key}=a,source=a.kind==='source';
+  rates.set(key,{a,copies,i:source?{}:{[p]:rate},o:source?{[p]:rate}:{}});
+  let left=rate;
+  for(const peer of (source?used:made)[p]){
+   if(peer.left<=0)continue;
+   const amount=Math.min(left,peer.left);
+   edges.push({from:source?key:peer.key,to:source?peer.key:key,p,rate:amount});
+   peer.left-=amount;left-=amount;
+   if(left<=EPS)break;
   }
  }
  return {rates,edges};

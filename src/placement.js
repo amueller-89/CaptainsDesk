@@ -37,7 +37,7 @@ function stages(plan,result){
  for(const id of active)(columns[visit(id)]??=[]).push(id);
  return columns;
 }
-function autoLayout(plan,result){
+function autoMachines(plan,result){
  if(result.installed>layoutLimit)return [];
  const columns=stages(plan,result);
  const aisle=5,items=[];
@@ -75,43 +75,95 @@ function autoLayout(plan,result){
  for(const a of items)a.y-=top;
  return items;
 }
+// A source or sink marks a boundary of the plan. Only positions are saved.
+// Copies are numbered within a product and share its current net rate.
+const markerSize=5;
+function withEndpoints(plan,result,items){
+ if(!items.length)return items;
+ const box=bounds(items),markers=[];
+ for(const kind of ['source','sink']){
+  const input=kind==='source',lane=[];
+  for(const p of input?result.imports:result.outputs){
+   const b=result.balance[p],total=input?b.input:b.made-b.used;
+   if(total<=EPS)continue;
+   const id=kind+':'+p;
+   let copies=1;
+   while(plan.layout?.[id+':'+copies])copies++;
+   // Order each edge by the vertical centers of the connected machines.
+   const peers=items.filter(a=>(input?recipes[a.id].i:result.yields[a.id])[p]);
+   if(!peers.length)continue;
+   const center=peers.reduce((sum,a)=>sum+a.y+a.h/2,0)/peers.length;
+   for(let i=0;i<copies;i++)lane.push({id,kind,p,key:id+':'+i,copies,rate:total/copies,
+    w:markerSize,h:markerSize,r:0,x:input?box.x-5-markerSize:box.x+box.w+5,y:center});
+  }
+  markers.push(...lane);
+  lane.sort((a,b)=>a.y-b.y);
+  const step=markerSize+2;
+  let y=box.y+Math.floor((box.h-lane.length*step+2)/2);
+  for(const a of lane){a.y=y;y+=step}
+ }
+ return items.concat(markers);
+}
 function checkPositions(data){
  const clean={};
- if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length>layoutLimit)throw Error('Invalid layout');
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid layout');
+ let buildings=0,extras=0;
  for(const [key,pos] of Object.entries(data)){
-  if(!/^[a-z0-9]+:\d{1,4}$/.test(key)||!own(recipes,key.split(':')[0])||!Array.isArray(pos)||pos.length!==3||
-   !pos.every(n=>Number.isInteger(n)&&Math.abs(n)<=1000000)||pos[2]<0||pos[2]>3)throw Error('Invalid machine position');
+  const marker=/^(source|sink):([a-zA-Z0-9]+):(0|[1-9]\d{0,3})$/.exec(key);
+  if(marker){
+   const [,kind,p,i]=marker;
+   if(!own(products,p)||(+i&&!own(data,kind+':'+p+':'+(i-1))))throw Error('Invalid source or sink position');
+   if(+i)extras++;
+  }else{
+   if(!/^[a-z0-9]+:\d{1,4}$/.test(key)||!own(recipes,key.split(':')[0]))throw Error('Invalid machine position');
+   buildings++;
+  }
+  if(buildings>layoutLimit||extras>layoutLimit)throw Error('Invalid layout');
+  if(!Array.isArray(pos)||pos.length!==3||!pos.every(n=>Number.isInteger(n)&&Math.abs(n)<=1000000)||
+   pos[2]<0||pos[2]>3)throw Error('Invalid layout position');
   clean[key]=pos;
  }
  return clean;
 }
+function autoLayout(plan,result){
+ return withEndpoints(plan,result,autoMachines(plan,result));
+}
 function layoutFor(plan,result,refit=false,changed=new Set()){
- const items=autoLayout(plan,result);
- if(!plan.layout)return items;
+ if(!plan.layout)return autoLayout(plan,result);
+ function restore(a){
+  const pos=plan.layout[a.key];
+  if(pos){
+   [a.x,a.y,a.r]=pos;
+   if(a.r%2)[a.w,a.h]=[a.h,a.w];
+  }
+  return a;
+ }
+ // Use the actual machine positions for new markers, including old plans
+ // whose entire factory was moved away from its original coordinates.
+ const buildings=autoMachines(plan,result).map(restore);
+ const items=withEndpoints(plan,result,buildings);
+ for(const a of items)if(a.kind)restore(a);
  const placed=[],fresh=[];
  // Reserve unchanged neighbors first when a replacement has a larger footprint.
  const order=changed.size?[...items].sort((a,b)=>changed.has(a.id)-changed.has(b.id)):items;
  for(const a of order){
-  const pos=plan.layout[a.key];
-  if(!pos){fresh.push(a);continue}
-  [a.x,a.y,a.r]=pos;
-  if(a.r%2)[a.w,a.h]=[a.h,a.w];
+  if(!plan.layout[a.key]){fresh.push(a);continue}
   if(placed.some(b=>intersects(a,b))){
-   if(!refit)throw Error('Saved machine positions overlap');
+   if(!refit)throw Error('Saved layout positions overlap');
    fresh.push(a);continue;
   }
   placed.push(a);
  }
  // Preserve manual positions when changing rates. Fill vacant slots near peers first.
  for(const a of fresh){
-  const fits=()=>!placed.some(b=>intersects(a,b,b.id===a.id?1:5));
+  const fits=()=>!placed.some(b=>intersects(a,b,a.kind&&b.kind?2:b.id===a.id?1:5));
   if(!fits()){
    const peer=placed.findLast(b=>b.id===a.id);
    let found=false;
    if(peer)for(const [x,y] of [[peer.x,peer.y+peer.h+1],[peer.x+peer.w+1,peer.y],[peer.x,peer.y-a.h-1],[peer.x-a.w-1,peer.y]]){
     a.x=x;a.y=y;if(fits()){found=true;break}
    }
-   if(!found){const box=bounds(placed);a.x=box.x+box.w+5;a.y=box.y}
+   if(!found){const box=bounds(placed);a.x=a.kind==='source'?box.x-a.w-5:box.x+box.w+5;a.y=box.y}
   }
   placed.push(a);
  }
@@ -119,6 +171,27 @@ function layoutFor(plan,result,refit=false,changed=new Set()){
 }
 function positions(items){
  return Object.fromEntries(items.map(a=>[a.key,[a.x,a.y,a.r]]));
+}
+function copyEndpoint(items,a){
+ if(items.filter(b=>b.kind&&b.key!==b.id+':0').length>=layoutLimit)throw Error('Too many copies in this layout.');
+ const copy={...a,key:a.id+':'+a.copies};
+ // Pick a nearby free slot, favoring the outside edge of the factory.
+ const dir=a.kind==='source'?-1:1;
+ for(let d=markerSize+1;d<=1000000;d+=markerSize+1){
+  for(const [dx,dy] of [[dir*d,0],[0,d],[0,-d],[-dir*d,0]]){
+   copy.x=a.x+dx;copy.y=a.y+dy;
+   if(Math.abs(copy.x)<=1000000&&Math.abs(copy.y)<=1000000&&!items.some(b=>intersects(copy,b,1)))return copy;
+  }
+ }
+ throw Error('No room for another copy.');
+}
+function removeEndpoint(items,a){
+ const layout=positions(items);
+ if(a.copies>1){
+  const last=a.id+':'+(a.copies-1);
+  layout[a.key]=layout[last];delete layout[last];
+ }
+ return layout;
 }
 // Preserve copy positions across a machine change. Refit any that no longer fit.
 function replacePositions(layout,id,rid){

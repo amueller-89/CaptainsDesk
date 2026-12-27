@@ -727,7 +727,8 @@ function help(){
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
- '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange resets positions and keeps copies.</p>'+
+ '<p><b>Sources and sinks.</b> Each external input starts on the left and each net output on the right. Select a marker and choose Copy (D) to split the flow evenly. Delete removes a spare copy. Only buildings go into game blueprints.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
@@ -757,7 +758,8 @@ $('upload').onchange=async e=>{
   create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
-async function showBlueprint(name,items){
+async function showBlueprint(name,layout){
+ const items=layout.filter(a=>!a.kind);
  const {w,h}=bounds(items);
  let code;
  try{code=await encodeBlueprint(name,items)}

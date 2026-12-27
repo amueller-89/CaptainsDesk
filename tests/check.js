@@ -74,10 +74,10 @@ for(let n=0;n<480;n++){
  const res=solve(t);
  if(res.installed<=layoutLimit){
   const items=layoutFor(t,res);
-  assert.equal(items.length,res.installed);
+  assert.equal(items.filter(a=>!a.kind).length,res.installed);
   for(const [i,a] of items.entries())for(let j=0;j<i;j++){
    const b=items[j];
-   assert(!intersects(a,b,a.id===b.id?1:5));
+   assert(!intersects(a,b,a.kind&&b.kind?2:a.id===b.id?1:5));
   }
  }
  for(const b of Object.values(res.balance)){

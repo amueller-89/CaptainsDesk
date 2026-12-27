@@ -74,7 +74,7 @@ const {brine,scrap,steam,retired}=require('./plans')(blank);
 for(const q of [brine,scrap,steam,retired]){
  const r=solve(q);
  assert.deepEqual(r.issues,[]);
- assert.equal(layoutFor(q,r).length,r.installed);
+ assert.equal(layoutFor(q,r).filter(a=>!a.kind).length,r.installed);
  assert.deepEqual(validate(JSON.parse(JSON.stringify(q))),q);
 }
 eq(solve(steam).balance.hydrogen.excess,36);
@@ -116,7 +116,7 @@ const p=blank();
 p.sources.steel='wsteel';
 for(let n=1;n<=17;n++){
  p.targets=[{p:'steel',mode:'count',value:n}];
- const items=layoutFor(p,solve(p)),rows=Object.groupBy(items,a=>a.y);
+ const items=layoutFor(p,solve(p)),rows=Object.groupBy(items.filter(a=>!a.kind),a=>a.y);
  const lengths=Object.values(rows).map(a=>a.length);
  assert.deepEqual(lengths,[6,8,10,12,14,16].includes(n)?[n/2,n/2]:[n]);
 }

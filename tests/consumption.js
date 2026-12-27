@@ -49,7 +49,7 @@ const run=new Function('assert','document','URL','setTimeout',code+`
  eq(result.balance.gas.made,12);eq(result.balance.gas.used,24);
  eq(result.count.rflarefuelgas,.5);
  const graph=materialFlows(plan,result,layoutFor(plan,result));
- eq(graph.edges.filter(e=>e.p==='gas').reduce((s,e)=>s+e.rate,0),12);
+ eq(graph.edges.filter(e=>e.p==='gas'&&!graph.rates.get(e.from).a.kind).reduce((s,e)=>s+e.rate,0),12);
  download(true);
  change(q=>setTarget(q,'gas','count',0.125));
  eq(result.balance.gas.excess,6);assert(!result.issues.includes('gas'));

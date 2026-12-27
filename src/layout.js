@@ -14,6 +14,7 @@ const boardUI=(()=>{
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
  function label(a){
+  if(a.kind)return a.kind==='source'?'Source':'Sink';
   return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
@@ -23,7 +24,7 @@ const boardUI=(()=>{
  const flowColors={water:'#318bb8',steamHigh:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
  function endpoint(key){
   const u=graph.rates.get(key);
-  return label(u.a)+(u.copies>1?' #'+(Number(key.split(':')[1])+1):'');
+  return label(u.a)+(u.copies>1?' #'+(Number(key.split(':').at(-1))+1):'');
  }
  function endLabel(side){
   if(side.size===1)return endpoint(side.keys().next().value);
@@ -108,8 +109,18 @@ const boardUI=(()=>{
   return '<section class="'+(side==='i'?'incoming':'outgoing')+'"><b>'+(side==='i'?'Inputs':'Outputs')+'</b>'+
    lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+(side==='o'&&recipes[unit.a.id].variable?.includes(p)?'≈':'')+esc(fmt(q))+'</strong></div>').join('')+'</section>';
  }
+ function markerRate(a,total=false){
+  return (result.balance[a.p].estimate?'≈':'')+fmt(a.rate*(total?a.copies:1))+' / 60 s';
+ }
  function machineTip(key){
-  const u=graph.rates.get(key),r=recipes[u.a.id];
+  const u=graph.rates.get(key),a=u.a,r=recipes[a.id];
+  if(a.kind){
+   const estimate=result.balance[a.p].estimate;
+   return '<div class="transfer">'+mat(a.p,22)+'<b>'+esc(products[a.p])+'</b><strong>'+esc(markerRate(a))+'</strong></div>'+
+    '<div class="tipSub">'+endpoint(key)+(a.copies>1?' of '+a.copies+' · Total '+esc(markerRate(a,true)):' · '+(a.kind==='source'?'External input':'Net output'))+'</div>'+
+    (estimate?'<div class="tipSub">≈ '+esc(estimate)+'</div>':'')+
+    '<div class="tipSub">Select to copy · Drag to move</div>';
+  }
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
    '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
@@ -223,6 +234,7 @@ const boardUI=(()=>{
    '<path transform="translate(0 3)" fill="#dc6717" d="'+path+'"/></g>';
  }
  function symbol(a){
+  if(a.kind)return markerSymbol(a);
   const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
   const [fill,stroke]=colors[machines[a.type].style]||['#dfeeea','#6e9992'];
   const name=machineName(r,tierFor(plan,a.id),short[machines[a.type].style]);
@@ -231,14 +243,31 @@ const boardUI=(()=>{
   const flow=o=>Object.keys(o).filter(p=>o[p]).map(p=>products[p]).join(', ')||'—';
   const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(result.yields[a.id]);
   const badge=Object.keys(result.yields[a.id]).find(p=>result.yields[a.id][p]);
-  return '<g class="unitBlock" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
-   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
-   '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
+  return block(a,title,fill,stroke,
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
    (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
-   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+
+   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a));
+ }
+ function markerSymbol(a){
+  const source=a.kind==='source',name=products[a.p],role=label(a);
+  const fill=source?'#e1f1ff':'#fff0dd',stroke=source?'#2675ad':'#c05b17';
+  const size=Math.min(.83,7.8/(name.length+1));
+  const title=role+' · '+name+' · '+markerRate(a);
+  return block(a,title,fill,stroke,
+   '<g class="art"><use href="#mat-'+a.p+'" x="1.16" y=".23" width="2.68" height="2.68"/>'+
+   '<g transform="translate(3.95 2.2)"><circle r=".69" fill="'+stroke+'" stroke="white" stroke-width=".08"/>'+
+   '<path transform="translate(-.48 -.48) scale(.04)" d="'+paths[source?'outs':'ins']+'" stroke="white" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></g></g>'+
+   '<text class="detail" x="2.5" y="3.62" font-size="'+size+'">'+esc(name)+'</text>'+
+   '<text class="role" x="2.5" y="4.58" font-size=".76">'+role+'</text>');
+ }
+ function block(a,title,fill,stroke,content){
+  const {w,h}=a;
+  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
+   '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
+   content+
    '<g transform="translate(.55 .55)" aria-hidden="true"><g class="selectionMark">'+
    '<circle r="9" stroke="white" stroke-width="1.5"/><path d="M-4 0l2.7 2.8L4-3" fill="none" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>';
  }
@@ -252,6 +281,7 @@ const boardUI=(()=>{
   board.style.setProperty('--major',scale*step*5+'px');
   board.style.setProperty('--markScale',Math.min(.083,1/scale));
   board.classList.toggle('far',scale<10);
+  board.classList.toggle('tiny',scale<7);
   board.classList.toggle('distant',scale<2);
   $('zoomValue').textContent=Math.round(scale*5)+'%';
  }
@@ -273,10 +303,15 @@ const boardUI=(()=>{
   let text='';
   if(list.length===1){
    const a=list[0];
-   text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
+   if(a.kind){
+    text='<b>'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
+    if(!gesture)text+='<button id="copyMarker" title="Copy and split flow evenly (D)">'+ico('copy',15)+'Copy</button>'+
+     (a.copies>1?'<button id="removeMarker" title="Remove this copy (Delete)">'+ico('trash',15)+'Remove</button>':'');
+   }else text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
   }else if(list.length)text='<b>'+list.length+' selected</b>';
   if(list.length){
-   text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
+   if(list.length!==1||!list[0].kind)text+='<span>'+b.w+' × '+b.h+' tiles</span>';
+   text+='<span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
   }else if(items.length)text=pan||space?'Drag to pan · '+(mac?'Pinch':'Scroll')+' to zoom':selectionHint;
@@ -291,7 +326,7 @@ const boardUI=(()=>{
  function refresh(){
   cancel();clearHover();
   const next=layoutFor(plan,result);
-  const sig=next.map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
+  const sig=next.filter(a=>!a.kind).map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
   if(lastPlan!==db.index)selected.clear();
   lastPlan=db.index;signature=sig;items=next;
   world.innerHTML=items.map(symbol).join('');
@@ -319,9 +354,33 @@ const boardUI=(()=>{
   board.classList.toggle('pan',pan||space);details();
  }
  function commit(move){
-  if(move.blocked){toast('Leave room for the other machines.');return}
+  if(move.blocked){toast('Leave room for other machines and markers.');return}
   autofit=false;
   change(next=>{next.layout={...positions(items),...positions(move.changed)}});
+ }
+ function editMarker(remove){
+  if(gesture||selected.size!==1)return;
+  const a=items.find(a=>selected.has(a.key));
+  if(!a?.kind||remove&&a.copies===1)return;
+  const wasFit=autofit;
+  let copy;
+  change(next=>{
+   if(remove)next.layout=removeEndpoint(items,a);
+   else{
+    copy=copyEndpoint(items,a);
+    next.layout=positions([...items,copy]);
+   }
+  });
+  if(remove)select(new Set());
+  else if(copy&&nodes.has(copy.key)){
+   select(new Set([copy.key]));
+   if(!wasFit){
+    // Keep the new selection visible without changing the user's zoom.
+    const reveal=(px,size)=>Math.max(14-px,Math.min(size-14-px-markerSize*scale,0));
+    tx+=reveal(tx+copy.x*scale,board.clientWidth);ty+=reveal(ty+copy.y*scale,board.clientHeight);camera();
+   }
+  }
+  board.focus({preventScroll:true});
  }
  function rotate(){if(selected.size&&!gesture)commit(moveGroup(items,selected,0,0,true))}
  function box(x,y,w,h){
@@ -440,14 +499,22 @@ const boardUI=(()=>{
  $('zoomIn').onclick=()=>zoom(scale*1.25);$('zoomOut').onclick=()=>zoom(scale/1.25);
  $('rotate').onclick=rotate;
  $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
- $('selection').onclick=e=>{if(e.target.id==='clearSelection')select(new Set())};
+ $('selection').onclick=e=>{
+  const id=e.target.closest('button')?.id;
+  if(id==='clearSelection')select(new Set());
+  if(id==='copyMarker'||id==='removeMarker')editMarker(id==='removeMarker');
+ };
  $('arrange').onclick=()=>{
-  select(new Set());change(next=>delete next.layout);fit();
+  select(new Set());change(next=>{
+   if(items.some(a=>a.copies>1))next.layout=positions(autoLayout(plan,result));
+   else delete next.layout;
+  });fit();
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
+  '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. These markers stay out of game blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
-  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
+  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');
  document.addEventListener('keydown',e=>{
   if($('layout').hidden||!layer.hidden||e.target.matches('input,textarea'))return;
   const key=e.key.toLowerCase();
@@ -458,6 +525,8 @@ const boardUI=(()=>{
    return;
   }
   if(key===' '&&!e.repeat&&!e.target.closest('button:focus-visible')){e.preventDefault();space=true;mode(pan)}
+  if(key==='d'&&!e.repeat)editMarker(false);
+  if(key==='delete'||key==='backspace'){e.preventDefault();if(!e.repeat)editMarker(true)}
   if(key==='r')rotate();
   if(key==='f')fit();
   const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];

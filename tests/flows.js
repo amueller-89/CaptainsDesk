@@ -22,13 +22,20 @@ function check(plan){
  for(const [p,b] of Object.entries(r.balance)){
   const lines=edges.filter(e=>e.p===p);
   const total=lines.reduce((s,e)=>s+e.rate,0);
-  eq(total,Math.min(b.made,b.used));
+  const internal=lines.filter(e=>!rates.get(e.from).a.kind&&!rates.get(e.to).a.kind);
+  eq(internal.reduce((s,e)=>s+e.rate,0),Math.min(b.made,b.used));
+  const supplied=r.imports.includes(p)?b.input:0,exported=Math.max(0,b.made-b.used);
+  eq(total,b.made+supplied);
+  eq(lines.filter(e=>rates.get(e.from).a.kind==='source').reduce((s,e)=>s+e.rate,0),supplied);
+  eq(lines.filter(e=>rates.get(e.to).a.kind==='sink').reduce((s,e)=>s+e.rate,0),exported);
   for(const [side,key,expected] of [['i','to',b.used],['o','from',b.made]]){
    let sum=0;
    for(const [k,unit] of rates){
     const v=unit[side][p]||0;
     const routed=lines.filter(e=>e[key]===k).reduce((s,e)=>s+e.rate,0);
-    assert(routed<=v+1e-6);sum+=v;
+    assert(routed<=v+1e-6);
+    if(unit.a.kind)eq(routed,v);
+    else sum+=v;
    }
    eq(sum,expected);
   }
@@ -65,6 +72,19 @@ check(wastePlan());
 for(const p of Object.values(require('./plans')(blank)))check(p);
 let p=dieselPlan(),{items,rates,edges,groups}=check(p);
 assert(groups.length>10);assert(edges.length>groups.length);
+// Copies split only external rates. Water is also produced internally.
+const splitPlan={...p,layout:{...positions(items),'source:water:1':[-18,9,0],
+ 'sink:diesel:1':[110,5,0],'sink:diesel:2':[116,5,0]}};
+function checkCopies(q){
+ const {groups}=check(q),result=solve(q);
+ const diesel=groups.find(g=>g.p==='diesel'),water=groups.find(g=>g.p==='water');
+ assert.equal(diesel.to.size,3);
+ for(let i=0;i<3;i++)eq(diesel.to.get('sink:diesel:'+i),q.targets[0].value/3);
+ for(let i=0;i<2;i++)eq(water.from.get('source:water:'+i),result.balance.water.input/2);
+ eq(water.rate,result.balance.water.used);
+}
+checkCopies(splitPlan);
+checkCopies({...splitPlan,targets:[{p:'diesel',mode:'rate',value:36}]});
 const steam=groups.find(g=>g.p==='steamHigh');
 eq(steam.rate,solve(p).balance.steamHigh.made);
 eq(steam.from.get('wsteamheavy:0'),steam.rate);
@@ -82,5 +102,5 @@ eq(check(p).groups.find(g=>g.p==='steamHigh').rate,steam.rate/2);
 p=dieselPlan();p.fixed.wsteamheavy=0;assert(!check(p).edges.some(e=>e.p==='steamHigh'));
 p=dieselPlan();p.fixed.wstage2=1;check(p);
 p=dieselPlan();p.tiers.wacid=1;check(p);
-p=dieselPlan();p.sources={diesel:'wstage2'};p.sinks={};assert.equal(check(p).edges.length,0);
+p=dieselPlan();p.sources={diesel:'wstage2'};p.sinks={};assert(check(p).edges.every(e=>e.from.startsWith('source:')||e.to.startsWith('sink:')));
 console.log('Per-machine loads, shared product lines, branch totals, rotation, imports, recycling and tier changes passed.');

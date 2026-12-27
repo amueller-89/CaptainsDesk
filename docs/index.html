@@ -448,6 +448,16 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #selection .pos{color:#24669e;font-weight:700}
 #selection strong{color:#b93720}
 #selection button{padding:2px 6px;color:var(--blue)}
+#selection #copyMarker{font-weight:700;background:#e4f1fb;padding:4px 9px}
+#selection #copyMarker:hover{background:#d1e8fb}
+#selection #removeMarker{color:#a64425}
+.marker .base{stroke-width:1.9px}
+.source .role{fill:#195e94}
+.sink .role{fill:#9d450c}
+.far .marker .role{font-size:1.12px;transform:translateY(-.32px)}
+.far .marker .art{transform:translateY(.22px)}
+.tiny .marker .role{display:none}
+.tiny .marker .art{transform:translateY(.95px)}
 @media(max-width:940px){
  .tabs{margin-left:0}
  .tabs button{padding-inline:10px}
@@ -477,7 +487,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .mapbar .seg button{padding-inline:5px}
 }
 
-/* Machine-to-machine material flows */
+/* Material flows */
 #flowToggle{font-size:13px;font-weight:600;gap:7px;padding:8px 10px;margin-right:5px}
 .switchTrack{width:28px;height:16px;border-radius:12px;background:#a2afb0;display:flex;align-items:center;padding:2px}
 .switchTrack:after{content:"";width:12px;height:12px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002}
@@ -663,13 +673,13 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
    <div id="mapStats"></div>
    <span class="push"></span>
    <button id="flowToggle" aria-pressed="true" title="Toggle material flowlines"><span class="switchTrack"></span>Flowlines</button>
-   <button id="arrange" class="neutral" title="Reset positions with five tiles between groups"><i data-icon="network"></i>Auto-arrange</button>
+   <button id="arrange" class="neutral" title="Reset positions and keep source and sink copies"><i data-icon="network"></i>Auto-arrange</button>
    <span class="divider"></span>
    <div class="zoom">
     <button id="zoomOut" class="icon" aria-label="Zoom out"><i data-icon="minus"></i></button>
     <button id="zoomValue" title="Reset zoom">100%</button>
     <button id="zoomIn" class="icon" aria-label="Zoom in"><i data-icon="plus"></i></button>
-    <button id="fit" class="icon" title="Fit all machines (F)" aria-label="Fit all machines"><i data-icon="fit"></i></button>
+    <button id="fit" class="icon" title="Fit full layout (F)" aria-label="Fit full layout"><i data-icon="fit"></i></button>
    </div>
    <button id="generateBlueprint" class="primary" disabled><i data-icon="layers"></i>Generate blueprint</button>
   </div>
@@ -2442,7 +2452,7 @@ function stages(plan,result){
  for(const id of active)(columns[visit(id)]??=[]).push(id);
  return columns;
 }
-function autoLayout(plan,result){
+function autoMachines(plan,result){
  if(result.installed>layoutLimit)return [];
  const columns=stages(plan,result);
  const aisle=5,items=[];
@@ -2480,43 +2490,95 @@ function autoLayout(plan,result){
  for(const a of items)a.y-=top;
  return items;
 }
+// A source or sink marks a boundary of the plan. Only positions are saved.
+// Copies are numbered within a product and share its current net rate.
+const markerSize=5;
+function withEndpoints(plan,result,items){
+ if(!items.length)return items;
+ const box=bounds(items),markers=[];
+ for(const kind of ['source','sink']){
+  const input=kind==='source',lane=[];
+  for(const p of input?result.imports:result.outputs){
+   const b=result.balance[p],total=input?b.input:b.made-b.used;
+   if(total<=EPS)continue;
+   const id=kind+':'+p;
+   let copies=1;
+   while(plan.layout?.[id+':'+copies])copies++;
+   // Order each edge by the vertical centers of the connected machines.
+   const peers=items.filter(a=>(input?recipes[a.id].i:result.yields[a.id])[p]);
+   if(!peers.length)continue;
+   const center=peers.reduce((sum,a)=>sum+a.y+a.h/2,0)/peers.length;
+   for(let i=0;i<copies;i++)lane.push({id,kind,p,key:id+':'+i,copies,rate:total/copies,
+    w:markerSize,h:markerSize,r:0,x:input?box.x-5-markerSize:box.x+box.w+5,y:center});
+  }
+  markers.push(...lane);
+  lane.sort((a,b)=>a.y-b.y);
+  const step=markerSize+2;
+  let y=box.y+Math.floor((box.h-lane.length*step+2)/2);
+  for(const a of lane){a.y=y;y+=step}
+ }
+ return items.concat(markers);
+}
 function checkPositions(data){
  const clean={};
- if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length>layoutLimit)throw Error('Invalid layout');
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid layout');
+ let buildings=0,extras=0;
  for(const [key,pos] of Object.entries(data)){
-  if(!/^[a-z0-9]+:\d{1,4}$/.test(key)||!own(recipes,key.split(':')[0])||!Array.isArray(pos)||pos.length!==3||
-   !pos.every(n=>Number.isInteger(n)&&Math.abs(n)<=1000000)||pos[2]<0||pos[2]>3)throw Error('Invalid machine position');
+  const marker=/^(source|sink):([a-zA-Z0-9]+):(0|[1-9]\d{0,3})$/.exec(key);
+  if(marker){
+   const [,kind,p,i]=marker;
+   if(!own(products,p)||(+i&&!own(data,kind+':'+p+':'+(i-1))))throw Error('Invalid source or sink position');
+   if(+i)extras++;
+  }else{
+   if(!/^[a-z0-9]+:\d{1,4}$/.test(key)||!own(recipes,key.split(':')[0]))throw Error('Invalid machine position');
+   buildings++;
+  }
+  if(buildings>layoutLimit||extras>layoutLimit)throw Error('Invalid layout');
+  if(!Array.isArray(pos)||pos.length!==3||!pos.every(n=>Number.isInteger(n)&&Math.abs(n)<=1000000)||
+   pos[2]<0||pos[2]>3)throw Error('Invalid layout position');
   clean[key]=pos;
  }
  return clean;
 }
+function autoLayout(plan,result){
+ return withEndpoints(plan,result,autoMachines(plan,result));
+}
 function layoutFor(plan,result,refit=false,changed=new Set()){
- const items=autoLayout(plan,result);
- if(!plan.layout)return items;
+ if(!plan.layout)return autoLayout(plan,result);
+ function restore(a){
+  const pos=plan.layout[a.key];
+  if(pos){
+   [a.x,a.y,a.r]=pos;
+   if(a.r%2)[a.w,a.h]=[a.h,a.w];
+  }
+  return a;
+ }
+ // Use the actual machine positions for new markers, including old plans
+ // whose entire factory was moved away from its original coordinates.
+ const buildings=autoMachines(plan,result).map(restore);
+ const items=withEndpoints(plan,result,buildings);
+ for(const a of items)if(a.kind)restore(a);
  const placed=[],fresh=[];
  // Reserve unchanged neighbors first when a replacement has a larger footprint.
  const order=changed.size?[...items].sort((a,b)=>changed.has(a.id)-changed.has(b.id)):items;
  for(const a of order){
-  const pos=plan.layout[a.key];
-  if(!pos){fresh.push(a);continue}
-  [a.x,a.y,a.r]=pos;
-  if(a.r%2)[a.w,a.h]=[a.h,a.w];
+  if(!plan.layout[a.key]){fresh.push(a);continue}
   if(placed.some(b=>intersects(a,b))){
-   if(!refit)throw Error('Saved machine positions overlap');
+   if(!refit)throw Error('Saved layout positions overlap');
    fresh.push(a);continue;
   }
   placed.push(a);
  }
  // Preserve manual positions when changing rates. Fill vacant slots near peers first.
  for(const a of fresh){
-  const fits=()=>!placed.some(b=>intersects(a,b,b.id===a.id?1:5));
+  const fits=()=>!placed.some(b=>intersects(a,b,a.kind&&b.kind?2:b.id===a.id?1:5));
   if(!fits()){
    const peer=placed.findLast(b=>b.id===a.id);
    let found=false;
    if(peer)for(const [x,y] of [[peer.x,peer.y+peer.h+1],[peer.x+peer.w+1,peer.y],[peer.x,peer.y-a.h-1],[peer.x-a.w-1,peer.y]]){
     a.x=x;a.y=y;if(fits()){found=true;break}
    }
-   if(!found){const box=bounds(placed);a.x=box.x+box.w+5;a.y=box.y}
+   if(!found){const box=bounds(placed);a.x=a.kind==='source'?box.x-a.w-5:box.x+box.w+5;a.y=box.y}
   }
   placed.push(a);
  }
@@ -2524,6 +2586,27 @@ function layoutFor(plan,result,refit=false,changed=new Set()){
 }
 function positions(items){
  return Object.fromEntries(items.map(a=>[a.key,[a.x,a.y,a.r]]));
+}
+function copyEndpoint(items,a){
+ if(items.filter(b=>b.kind&&b.key!==b.id+':0').length>=layoutLimit)throw Error('Too many copies in this layout.');
+ const copy={...a,key:a.id+':'+a.copies};
+ // Pick a nearby free slot, favoring the outside edge of the factory.
+ const dir=a.kind==='source'?-1:1;
+ for(let d=markerSize+1;d<=1000000;d+=markerSize+1){
+  for(const [dx,dy] of [[dir*d,0],[0,d],[0,-d],[-dir*d,0]]){
+   copy.x=a.x+dx;copy.y=a.y+dy;
+   if(Math.abs(copy.x)<=1000000&&Math.abs(copy.y)<=1000000&&!items.some(b=>intersects(copy,b,1)))return copy;
+  }
+ }
+ throw Error('No room for another copy.');
+}
+function removeEndpoint(items,a){
+ const layout=positions(items);
+ if(a.copies>1){
+  const last=a.id+':'+(a.copies-1);
+  layout[a.key]=layout[last];delete layout[last];
+ }
+ return layout;
 }
 // Preserve copy positions across a machine change. Refit any that no longer fit.
 function replacePositions(layout,id,rid){
@@ -2546,6 +2629,7 @@ function moveGroup(items,keys,dx,dy,rotate=false){
 function materialFlows(plan,result,items){
  const rates=new Map(),edges=[],made={},used={};
  for(const a of items){
+  if(a.kind)continue;
   const r=recipes[a.id],copies=Math.ceil(result.count[a.id]-EPS),load=result.count[a.id]/copies;
   const unit={load,copies,a,i:{},o:{}};
   for(const [side,pool] of [['i',used],['o',made]]){
@@ -2577,6 +2661,21 @@ function materialFlows(plan,result,items){
     edges.push({from:best.key,to:dest.key,p,rate});
     best.left-=rate;dest.left-=rate;
    }
+  }
+ }
+ // Connect only the remainder to the outside world. This preserves the
+ // internal allocation even when a product is both made and imported.
+ for(const a of items){
+  if(!a.kind)continue;
+  const {p,rate,copies,key}=a,source=a.kind==='source';
+  rates.set(key,{a,copies,i:source?{}:{[p]:rate},o:source?{[p]:rate}:{}});
+  let left=rate;
+  for(const peer of (source?used:made)[p]){
+   if(peer.left<=0)continue;
+   const amount=Math.min(left,peer.left);
+   edges.push({from:source?key:peer.key,to:source?peer.key:key,p,rate:amount});
+   peer.left-=amount;left-=amount;
+   if(left<=EPS)break;
   }
  }
  return {rates,edges};
@@ -2872,6 +2971,7 @@ function blueprintBuildings(items){
 }
 
 async function encodeBlueprint(name,items){
+ items=items.filter(a=>!a.kind);
  if(!items.length||items.length>layoutLimit)throw Error('No layout to export.');
  if(typeof CompressionStream!=='function')throw Error('Update your browser to generate blueprints.');
  const bytes=[4],strings=new Map([[null,0]]),utf8=new TextEncoder();
@@ -4207,7 +4307,8 @@ function help(){
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
- '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
+ '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange resets positions and keeps copies.</p>'+
+ '<p><b>Sources and sinks.</b> Each external input starts on the left and each net output on the right. Select a marker and choose Copy (D) to split the flow evenly. Delete removes a spare copy. Only buildings go into game blueprints.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
 function download(csv){
@@ -4237,7 +4338,8 @@ $('upload').onchange=async e=>{
   create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
-async function showBlueprint(name,items){
+async function showBlueprint(name,layout){
+ const items=layout.filter(a=>!a.kind);
  const {w,h}=bounds(items);
  let code;
  try{code=await encodeBlueprint(name,items)}
@@ -4369,6 +4471,7 @@ const boardUI=(()=>{
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
  function label(a){
+  if(a.kind)return a.kind==='source'?'Source':'Sink';
   return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
@@ -4378,7 +4481,7 @@ const boardUI=(()=>{
  const flowColors={water:'#318bb8',steamHigh:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
  function endpoint(key){
   const u=graph.rates.get(key);
-  return label(u.a)+(u.copies>1?' #'+(Number(key.split(':')[1])+1):'');
+  return label(u.a)+(u.copies>1?' #'+(Number(key.split(':').at(-1))+1):'');
  }
  function endLabel(side){
   if(side.size===1)return endpoint(side.keys().next().value);
@@ -4463,8 +4566,18 @@ const boardUI=(()=>{
   return '<section class="'+(side==='i'?'incoming':'outgoing')+'"><b>'+(side==='i'?'Inputs':'Outputs')+'</b>'+
    lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+(side==='o'&&recipes[unit.a.id].variable?.includes(p)?'≈':'')+esc(fmt(q))+'</strong></div>').join('')+'</section>';
  }
+ function markerRate(a,total=false){
+  return (result.balance[a.p].estimate?'≈':'')+fmt(a.rate*(total?a.copies:1))+' / 60 s';
+ }
  function machineTip(key){
-  const u=graph.rates.get(key),r=recipes[u.a.id];
+  const u=graph.rates.get(key),a=u.a,r=recipes[a.id];
+  if(a.kind){
+   const estimate=result.balance[a.p].estimate;
+   return '<div class="transfer">'+mat(a.p,22)+'<b>'+esc(products[a.p])+'</b><strong>'+esc(markerRate(a))+'</strong></div>'+
+    '<div class="tipSub">'+endpoint(key)+(a.copies>1?' of '+a.copies+' · Total '+esc(markerRate(a,true)):' · '+(a.kind==='source'?'External input':'Net output'))+'</div>'+
+    (estimate?'<div class="tipSub">≈ '+esc(estimate)+'</div>':'')+
+    '<div class="tipSub">Select to copy · Drag to move</div>';
+  }
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
    '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
@@ -4578,6 +4691,7 @@ const boardUI=(()=>{
    '<path transform="translate(0 3)" fill="#dc6717" d="'+path+'"/></g>';
  }
  function symbol(a){
+  if(a.kind)return markerSymbol(a);
   const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
   const [fill,stroke]=colors[machines[a.type].style]||['#dfeeea','#6e9992'];
   const name=machineName(r,tierFor(plan,a.id),short[machines[a.type].style]);
@@ -4586,14 +4700,31 @@ const boardUI=(()=>{
   const flow=o=>Object.keys(o).filter(p=>o[p]).map(p=>products[p]).join(', ')||'—';
   const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(result.yields[a.id]);
   const badge=Object.keys(result.yields[a.id]).find(p=>result.yields[a.id][p]);
-  return '<g class="unitBlock" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
-   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
-   '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
+  return block(a,title,fill,stroke,
    '<g fill="'+stroke+'" opacity=".65">'+[.35,w-.35].map(x=>[.35,h-.35].map(y=>'<circle cx="'+x+'" cy="'+y+'" r=".09"/>').join('')).join('')+'</g>'+
    '<g class="art"><use href="#plant-'+a.type+'" x="'+(cx-icon/2)+'" y="'+(h*.38-icon/2)+'" width="'+icon+'" height="'+icon+'"/>'+
    (badge?'<g transform="translate('+(cx+icon*.36)+' '+(h*.38+icon*.29)+') scale('+Math.min(1,icon*.36)+')"><circle r=".79" fill="white" stroke="'+stroke+'" stroke-width=".06"/><use href="#mat-'+badge+'" x="-.62" y="-.62" width="1.24" height="1.24"/></g>':'')+'</g>'+
    '<g class="detail"><text x="'+cx+'" y="'+(h*.765)+'" font-size="'+size+'">'+name+'</text>'+
-   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a)+
+   '<text class="dimension" x="'+cx+'" y="'+(h*.905)+'" font-size="'+Math.min(.7,h*.115)+'">'+w+' × '+h+'</text></g>'+ports(a));
+ }
+ function markerSymbol(a){
+  const source=a.kind==='source',name=products[a.p],role=label(a);
+  const fill=source?'#e1f1ff':'#fff0dd',stroke=source?'#2675ad':'#c05b17';
+  const size=Math.min(.83,7.8/(name.length+1));
+  const title=role+' · '+name+' · '+markerRate(a);
+  return block(a,title,fill,stroke,
+   '<g class="art"><use href="#mat-'+a.p+'" x="1.16" y=".23" width="2.68" height="2.68"/>'+
+   '<g transform="translate(3.95 2.2)"><circle r=".69" fill="'+stroke+'" stroke="white" stroke-width=".08"/>'+
+   '<path transform="translate(-.48 -.48) scale(.04)" d="'+paths[source?'outs':'ins']+'" stroke="white" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/></g></g>'+
+   '<text class="detail" x="2.5" y="3.62" font-size="'+size+'">'+esc(name)+'</text>'+
+   '<text class="role" x="2.5" y="4.58" font-size=".76">'+role+'</text>');
+ }
+ function block(a,title,fill,stroke,content){
+  const {w,h}=a;
+  return '<g class="unitBlock'+(a.kind?' marker '+a.kind:'')+'" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
+   '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
+   '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+
+   content+
    '<g transform="translate(.55 .55)" aria-hidden="true"><g class="selectionMark">'+
    '<circle r="9" stroke="white" stroke-width="1.5"/><path d="M-4 0l2.7 2.8L4-3" fill="none" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>';
  }
@@ -4607,6 +4738,7 @@ const boardUI=(()=>{
   board.style.setProperty('--major',scale*step*5+'px');
   board.style.setProperty('--markScale',Math.min(.083,1/scale));
   board.classList.toggle('far',scale<10);
+  board.classList.toggle('tiny',scale<7);
   board.classList.toggle('distant',scale<2);
   $('zoomValue').textContent=Math.round(scale*5)+'%';
  }
@@ -4628,10 +4760,15 @@ const boardUI=(()=>{
   let text='';
   if(list.length===1){
    const a=list[0];
-   text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
+   if(a.kind){
+    text='<b>'+endpoint(a.key)+' · '+esc(products[a.p])+'</b><span>'+esc(markerRate(a))+'</span>';
+    if(!gesture)text+='<button id="copyMarker" title="Copy and split flow evenly (D)">'+ico('copy',15)+'Copy</button>'+
+     (a.copies>1?'<button id="removeMarker" title="Remove this copy (Delete)">'+ico('trash',15)+'Remove</button>':'');
+   }else text='<b>'+label(a)+'</b><span>'+recipes[a.id].name+'</span>';
   }else if(list.length)text='<b>'+list.length+' selected</b>';
   if(list.length){
-   text+='<span>'+b.w+' × '+b.h+' tiles</span><span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
+   if(list.length!==1||!list[0].kind)text+='<span>'+b.w+' × '+b.h+' tiles</span>';
+   text+='<span class="pos">X '+b.x+' &nbsp; Y '+b.y+'</span>';
    if(preview?.blocked)text+='<strong>Move blocked</strong>';
    else if(!gesture)text+='<button id="clearSelection">Deselect</button>';
   }else if(items.length)text=pan||space?'Drag to pan · '+(mac?'Pinch':'Scroll')+' to zoom':selectionHint;
@@ -4646,7 +4783,7 @@ const boardUI=(()=>{
  function refresh(){
   cancel();clearHover();
   const next=layoutFor(plan,result);
-  const sig=next.map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
+  const sig=next.filter(a=>!a.kind).map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
   if(lastPlan!==db.index)selected.clear();
   lastPlan=db.index;signature=sig;items=next;
   world.innerHTML=items.map(symbol).join('');
@@ -4674,9 +4811,33 @@ const boardUI=(()=>{
   board.classList.toggle('pan',pan||space);details();
  }
  function commit(move){
-  if(move.blocked){toast('Leave room for the other machines.');return}
+  if(move.blocked){toast('Leave room for other machines and markers.');return}
   autofit=false;
   change(next=>{next.layout={...positions(items),...positions(move.changed)}});
+ }
+ function editMarker(remove){
+  if(gesture||selected.size!==1)return;
+  const a=items.find(a=>selected.has(a.key));
+  if(!a?.kind||remove&&a.copies===1)return;
+  const wasFit=autofit;
+  let copy;
+  change(next=>{
+   if(remove)next.layout=removeEndpoint(items,a);
+   else{
+    copy=copyEndpoint(items,a);
+    next.layout=positions([...items,copy]);
+   }
+  });
+  if(remove)select(new Set());
+  else if(copy&&nodes.has(copy.key)){
+   select(new Set([copy.key]));
+   if(!wasFit){
+    // Keep the new selection visible without changing the user's zoom.
+    const reveal=(px,size)=>Math.max(14-px,Math.min(size-14-px-markerSize*scale,0));
+    tx+=reveal(tx+copy.x*scale,board.clientWidth);ty+=reveal(ty+copy.y*scale,board.clientHeight);camera();
+   }
+  }
+  board.focus({preventScroll:true});
  }
  function rotate(){if(selected.size&&!gesture)commit(moveGroup(items,selected,0,0,true))}
  function box(x,y,w,h){
@@ -4795,14 +4956,22 @@ const boardUI=(()=>{
  $('zoomIn').onclick=()=>zoom(scale*1.25);$('zoomOut').onclick=()=>zoom(scale/1.25);
  $('rotate').onclick=rotate;
  $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
- $('selection').onclick=e=>{if(e.target.id==='clearSelection')select(new Set())};
+ $('selection').onclick=e=>{
+  const id=e.target.closest('button')?.id;
+  if(id==='clearSelection')select(new Set());
+  if(id==='copyMarker'||id==='removeMarker')editMarker(id==='removeMarker');
+ };
  $('arrange').onclick=()=>{
-  select(new Set());change(next=>delete next.layout);fit();
+  select(new Set());change(next=>{
+   if(items.some(a=>a.copies>1))next.layout=positions(autoLayout(plan,result));
+   else delete next.layout;
+  });fit();
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
+  '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. These markers stay out of game blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
-  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit all machines.</p></div>');
+  '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');
  document.addEventListener('keydown',e=>{
   if($('layout').hidden||!layer.hidden||e.target.matches('input,textarea'))return;
   const key=e.key.toLowerCase();
@@ -4813,6 +4982,8 @@ const boardUI=(()=>{
    return;
   }
   if(key===' '&&!e.repeat&&!e.target.closest('button:focus-visible')){e.preventDefault();space=true;mode(pan)}
+  if(key==='d'&&!e.repeat)editMarker(false);
+  if(key==='delete'||key==='backspace'){e.preventDefault();if(!e.repeat)editMarker(true)}
   if(key==='r')rotate();
   if(key==='f')fit();
   const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];

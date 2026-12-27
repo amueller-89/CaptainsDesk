@@ -12,6 +12,7 @@ function blueprintBuildings(items){
 }
 
 async function encodeBlueprint(name,items){
+ items=items.filter(a=>!a.kind);
  if(!items.length||items.length>layoutLimit)throw Error('No layout to export.');
  if(typeof CompressionStream!=='function')throw Error('Update your browser to generate blueprints.');
  const bytes=[4],strings=new Map([[null,0]]),utf8=new TextEncoder();
