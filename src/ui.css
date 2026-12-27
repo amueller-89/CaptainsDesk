@@ -122,7 +122,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .dialog.pop{position:fixed;width:min(394px,calc(100vw - 20px));max-height:min(600px,88dvh);border-radius:11px}
 .dialog.slim{width:min(292px,calc(100vw - 20px))}
 .dialogHead{padding:16px 19px 10px;gap:10px;font-size:18px;letter-spacing:-.4px}
-.dialogHead strong{margin-right:auto}
+.dialogHead .dialogClose{margin-left:auto}
+.planRow{display:flex;align-items:center;border-radius:8px;padding-right:6px}
+.planRow .option{min-width:0;flex:1}
+.planRow .hint{display:block}
+.planRow:has([aria-current=true]){background:#eaf5ee}
+.planRow [aria-current=true]{color:#1c6241;background:transparent}
+.planRow .icon{color:#798486}
+.planRow .icon:hover{background:#e4e9e7;color:#364246}
+.planRow .danger:hover{background:#fff1ec;color:#bc3f19}
 .dialog p{color:#58676b;font-size:14px;line-height:1.55}
 .dialog .explain{padding:0 19px 12px}
 .dialog .block{padding:0 19px 18px}
