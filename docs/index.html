@@ -663,6 +663,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookStats span{gap:6px}
 .bookStats .ico,.bookResearch .ico{color:var(--muted)}
 .bookMachine .seg button{white-space:normal}
+.bookUnlock,.bookUnlock span{display:flex;align-items:center;gap:8px}
+.bookUnlock{flex-wrap:wrap;margin:15px 0;font-size:13px;color:var(--muted);gap:12px}
+.bookUnlock span{flex:1;min-width:145px}
+.bookUnlock button{font-size:13px;min-height:33px;padding:6px 10px}
+.bookUnlock.done{color:var(--green);font-weight:700;background:#eaf5ee;border-radius:8px;padding:4px 8px 4px 12px}
+.bookUnlock.done button:hover{background:#d8ecdf}
 .bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
 .bookResearch .ico{align-self:flex-start;margin-top:2px}
 .bookResearch button{display:inline;padding:2px;color:var(--blue);font-weight:500;text-align:left}
@@ -2302,6 +2308,27 @@ function toggleResearch(state,id){
  // A forward pass also removes dependents that lost their last route.
  return researchState({all:false,ids:[...selected]});
 }
+// A recipe may require several groups, each with alternative technologies.
+// Reuse the tree's prerequisite policy and never toggle off existing research.
+function researchForRecipe(state,id,t){
+ let next=state;
+ for(const group of recipes[id].variants[t].requires||[]){
+  if(!group.some(key=>next.ids.includes(key)))next=toggleResearch(next,group[0]);
+ }
+ return next===state?state:{...next,all:state.all};
+}
+const researchHistory=[];
+let refreshResearch;
+function saveResearch(next){
+ if(next===db.research)return;
+ researchHistory.push(db.research);
+ if(researchHistory.length>80)researchHistory.shift();
+ db.research=next;persist();updateResearchButton();
+}
+function undoResearch(){
+ if(!researchHistory.length)return;
+ db.research=researchHistory.pop();persist();updateResearchButton();
+}
 function filtering(){return db?.research?.all===false}
 function availableTiers(id){
  const r=recipes[id];
@@ -2426,7 +2453,7 @@ function researchDialog(){
   '<ul id="techInfo" class="unlocks"></ul></div></div>');
  const box=layer.firstElementChild,search=box.querySelector('input'),list=$('techList'),map=$('techMap'),view=$('treeScroll');
  box.classList.add('researchDialog');
- const history=[],nodes=Object.values(research);
+ const nodes=Object.values(research);
  const top=Math.min(...nodes.map(n=>n.y)),left=Math.min(...nodes.map(n=>n.x));
  const x=n=>24+(n.x-left)*54,y=n=>20+(n.y-top)*17;
  const w=170,h=52,width=Math.max(...nodes.map(x))+w+24,height=Math.max(...nodes.map(y))+h+20;
@@ -2475,7 +2502,7 @@ function researchDialog(){
   $('unlockAll').checked=all;
   $('techStatus').textContent=all?'Click a technology to browse. Check its box to filter recipes.':
    selected.size+' of '+researchIds.length+' selected · Prerequisites included';
-  $('undoTech').disabled=!history.length;
+  $('undoTech').disabled=!researchHistory.length;
   for(const label of list.children){
    if(!label.dataset.node)continue;
    label.classList.toggle('active',label.dataset.node===active);
@@ -2499,16 +2526,15 @@ function researchDialog(){
   if(search.value&&matches.length){active=matches[0].id;center(active)}
   paint();
  }
- function save(next){
-  history.push(db.research);db.research=next;persist();paint();
- }
+ refreshResearch=paint;
+ function save(next){saveResearch(next);paint()}
  function toggle(id){
   active=id;
   if(!research[id].start)save(toggleResearch(db.research,id));else paint();
  }
  $('unlockAll').onchange=e=>save({...db.research,all:e.target.checked});
  $('resetTech').onclick=()=>save(researchState({all:false}));
- $('undoTech').onclick=()=>{if(history.length){db.research=history.pop();persist();paint()}};
+ $('undoTech').onclick=()=>{undoResearch();paint()};
  search.oninput=filter;
  search.onkeydown=e=>{
   if(e.key==='Enter'&&matches.length){e.preventDefault();recipeBook.open('tech:'+matches[0].id)}
@@ -4222,7 +4248,7 @@ function dialogOpener(){
  return null;
 }
 function dismiss(restore=true){
- layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;hideTip();
+ layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;refreshResearch=null;hideTip();
  if(restore&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
 }
 function place(){
@@ -4245,7 +4271,7 @@ function openBox(title,body,button=null,slim=false,headAction=''){
  if(layer.hidden)focusReturn=dialogOpener();
  if(button&&layer.contains(button))button=anchor;
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
- searchHandler=null;modalSubmit=null;
+ searchHandler=null;modalSubmit=null;refreshResearch=null;
  layer.className=anchor?'':'modal';layer.hidden=false;
  layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
  place();
@@ -4342,6 +4368,14 @@ function add(){
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
+ refreshResearch=()=>{
+  const results=$('results'),scroll=results.scrollTop;
+  const key=results.querySelector('.alternatives[aria-expanded=true]')?.dataset.key;
+  list(input.value);
+  const expanded=key&&[...results.querySelectorAll('.alternatives')].find(b=>b.dataset.key===key);
+  if(expanded)alternatives(key,expanded);
+  results.scrollTop=scroll;
+ };
  const buttons=layer.querySelectorAll('.direction button');
  buttons.forEach((button,i)=>button.onclick=()=>{
   consume=i===1;
@@ -4425,6 +4459,7 @@ function routePicker(side,p,button){
  }
  openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
  layer.querySelector('.dialogHead strong').dataset.book='item:'+p;
+ refreshResearch=()=>routePicker(side,p,button);
 }
 function recipePicker(id,button){
  const links=result.links[id];
@@ -4463,6 +4498,7 @@ function tierPicker(id,button){
  let choices=r.tiers.length>1&&suggested!==null?option('tier',id+':0',ico('reset'),'Use default',machineName(r,suggested),!plan.tiers[id]&&tierFor(plan,id)===suggested):'';
  choices+=[id,...alternatives].map(rid=>availableTiers(rid).map(t=>choice(rid,t)).join('')).join('');
  openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines unlocked')),button);
+ refreshResearch=()=>tierPicker(id,button);
 }
 function replaceMachine(key){
  const [id,rid,t]=key.split(':');
@@ -5272,7 +5308,19 @@ function bookItem(p,uses=!makers[p].length){
   (uses?routes(false,users[p]):routes(true,makers[p]))+
   (!uses&&makers[p].some(id=>recipes[id].variable?.includes(p))?'<p>≈ Estimated yield. Open the recipe for assumptions.</p>':'');
 }
-function bookRecipe(id,t){
+function bookUnlock(id,t,canUndo){
+ const state=db.research,next=researchForRecipe(state,id,t);
+ const count=next.ids.length-state.ids.length;
+ if(!count){
+  if(!canUndo)return '';
+  return '<div class="bookUnlock done"><span role="status">'+ico('check',16)+(filtering()?'Recipe unlocked':'Added to research')+'</span>'+
+   '<button data-undo-unlock>'+ico('undo',15)+'Undo</button></div>';
+ }
+ const detail=count===1?'Adds one technology.':'Adds '+count+' technologies including prerequisites.';
+ return '<div class="bookUnlock"><button data-unlock class="'+(filtering()?'primary':'neutral')+'">'+ico('flask',16)+
+  (filtering()?'Unlock recipe':'Add to research')+'</button><span>'+detail+(filtering()?'':' Unlock all stays on.')+'</span></div>';
+}
+function bookRecipe(id,t,canUndo=false){
  const r=recipes[id],v=r.variants[t],machine=machines[v.machine];
  function materials(output){
   const rows=Object.entries(output?outputsFor(r,result.rows):r.i).filter(([,n])=>n).map(([p,n])=>{
@@ -5290,9 +5338,11 @@ function bookRecipe(id,t){
   '<div class="bookMachine">'+(r.tiers.length>1?'<div class="seg">'+variants+'</div>':'<b>'+esc(machineName(r,t))+'</b>')+bookLock(id,t)+'</div>'+
   '<div class="bookStats"><span>'+ico('power',16)+fmt(v.kw)+' kW</span><span>'+ico('workers',16)+machine.workers+
   (machine.workers===1?' worker':' workers')+'</span><span>'+ico('grid',15)+machine.size.join(' × ')+' tiles</span></div>'+
+  (filtering()?bookUnlock(id,t,canUndo):'')+
   '<p>One machine at full load · Per 60 s</p>'+materials(false)+materials(true)+
   (r.variable?'<p>≈ '+esc(estimateNote(r,result.rows))+'</p>':'')+
-  (unlocks?'<div class="bookResearch">'+ico('flask',17)+'<span><b>Research</b> '+unlocks+'</span></div>':'');
+  (unlocks?'<div class="bookResearch">'+ico('flask',17)+'<span><b>Research</b> '+unlocks+'</span></div>':'')+
+  (filtering()?'':bookUnlock(id,t,canUndo));
 }
 function techLink(id){
  return '<button data-book="tech:'+id+'">'+esc(research[id].name)+'</button>';
@@ -5332,7 +5382,7 @@ function bookBuilding(key){
 const recipeBook=(()=>{
  const dialog=$('recipeBook'),page=$('bookPage'),list=$('bookList'),search=$('bookSearch'),back=$('bookBack');
  const filters=[...$('bookFilters').children],index=bookIndex();
- let current,history=[],filter;
+ let current,history=[],filter,initialResearch,lastUnlock;
  function results(){
   const hits=bookMatches(index,search.value,filter);
   list.innerHTML=hits.map(({kind,id,key,name})=>{
@@ -5358,7 +5408,7 @@ const recipeBook=(()=>{
  function paint(scroll=0){
   const {kind,id,t}=current;
   page.innerHTML=kind==='tech'?bookTech(id):kind==='building'?bookBuilding(id):
-   kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
+   kind==='item'?bookItem(id,current.uses):bookRecipe(id,t,lastUnlock===id+':'+t);
   page.scrollTop=scroll;
   back.disabled=!history.length;
   highlight(true);
@@ -5375,6 +5425,7 @@ const recipeBook=(()=>{
   if(dialog.open){visit(ref);return}
   hideTip();clearTrace();
   const first=targetRows(plan)[0];
+  initialResearch=db.research;lastUnlock=null;
   current=null;history=[];filter='all';search.value='';list.replaceChildren();
   if(layer.hidden)dialogOpener();
   dialog.showModal();
@@ -5413,6 +5464,16 @@ const recipeBook=(()=>{
    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
    return;
   }
+  const unlock=e.target.closest('[data-unlock],[data-undo-unlock]');
+  if(unlock){
+   const {id,t}=current,scroll=page.scrollTop,listScroll=list.scrollTop;
+   if(unlock.hasAttribute('data-unlock')){
+    saveResearch(researchForRecipe(db.research,id,t));lastUnlock=id+':'+t;
+   }else{undoResearch();lastUnlock=null}
+   results();paint(scroll);list.scrollTop=listScroll;
+   page.querySelector('[data-unlock],[data-undo-unlock]')?.focus({preventScroll:true});
+   return;
+  }
   const link=e.target.closest('button[data-book]');
   if(link)visit(link.dataset.book);
   const direction=e.target.closest('[data-uses]');
@@ -5426,7 +5487,14 @@ const recipeBook=(()=>{
    page.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   }
  };
- dialog.onclose=()=>{list.replaceChildren();page.replaceChildren();history=[]};
+ dialog.onclose=()=>{
+  list.replaceChildren();page.replaceChildren();history=[];
+  if(db.research!==initialResearch&&refreshResearch){
+   const scroll=layer.firstElementChild.scrollTop;
+   refreshResearch();
+   layer.firstElementChild.scrollTop=scroll;
+  }
+ };
  $('openBook').onclick=()=>open();
  $('closeBook').onclick=()=>dialog.close();
  return {open};

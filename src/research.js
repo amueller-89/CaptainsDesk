@@ -29,6 +29,27 @@ function toggleResearch(state,id){
  // A forward pass also removes dependents that lost their last route.
  return researchState({all:false,ids:[...selected]});
 }
+// A recipe may require several groups, each with alternative technologies.
+// Reuse the tree's prerequisite policy and never toggle off existing research.
+function researchForRecipe(state,id,t){
+ let next=state;
+ for(const group of recipes[id].variants[t].requires||[]){
+  if(!group.some(key=>next.ids.includes(key)))next=toggleResearch(next,group[0]);
+ }
+ return next===state?state:{...next,all:state.all};
+}
+const researchHistory=[];
+let refreshResearch;
+function saveResearch(next){
+ if(next===db.research)return;
+ researchHistory.push(db.research);
+ if(researchHistory.length>80)researchHistory.shift();
+ db.research=next;persist();updateResearchButton();
+}
+function undoResearch(){
+ if(!researchHistory.length)return;
+ db.research=researchHistory.pop();persist();updateResearchButton();
+}
 function filtering(){return db?.research?.all===false}
 function availableTiers(id){
  const r=recipes[id];
@@ -153,7 +174,7 @@ function researchDialog(){
   '<ul id="techInfo" class="unlocks"></ul></div></div>');
  const box=layer.firstElementChild,search=box.querySelector('input'),list=$('techList'),map=$('techMap'),view=$('treeScroll');
  box.classList.add('researchDialog');
- const history=[],nodes=Object.values(research);
+ const nodes=Object.values(research);
  const top=Math.min(...nodes.map(n=>n.y)),left=Math.min(...nodes.map(n=>n.x));
  const x=n=>24+(n.x-left)*54,y=n=>20+(n.y-top)*17;
  const w=170,h=52,width=Math.max(...nodes.map(x))+w+24,height=Math.max(...nodes.map(y))+h+20;
@@ -202,7 +223,7 @@ function researchDialog(){
   $('unlockAll').checked=all;
   $('techStatus').textContent=all?'Click a technology to browse. Check its box to filter recipes.':
    selected.size+' of '+researchIds.length+' selected · Prerequisites included';
-  $('undoTech').disabled=!history.length;
+  $('undoTech').disabled=!researchHistory.length;
   for(const label of list.children){
    if(!label.dataset.node)continue;
    label.classList.toggle('active',label.dataset.node===active);
@@ -226,16 +247,15 @@ function researchDialog(){
   if(search.value&&matches.length){active=matches[0].id;center(active)}
   paint();
  }
- function save(next){
-  history.push(db.research);db.research=next;persist();paint();
- }
+ refreshResearch=paint;
+ function save(next){saveResearch(next);paint()}
  function toggle(id){
   active=id;
   if(!research[id].start)save(toggleResearch(db.research,id));else paint();
  }
  $('unlockAll').onchange=e=>save({...db.research,all:e.target.checked});
  $('resetTech').onclick=()=>save(researchState({all:false}));
- $('undoTech').onclick=()=>{if(history.length){db.research=history.pop();persist();paint()}};
+ $('undoTech').onclick=()=>{undoResearch();paint()};
  search.oninput=filter;
  search.onkeydown=e=>{
   if(e.key==='Enter'&&matches.length){e.preventDefault();recipeBook.open('tech:'+matches[0].id)}

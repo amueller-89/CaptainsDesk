@@ -68,5 +68,44 @@ Function('assert',code+`
  assert(bookItem('steel').includes('data-book="recipe:wsteel"'));
  assert.equal(search('','recipe').length,360);
  assert.deepEqual(db,before);
+ assert(bookRecipe('wsteel',2).includes('Unlock recipe'));
+ // Every exact variant becomes selectable without changing the saved plan.
+ const initial=db.research;
+ for(const [id,r] of Object.entries(recipes))for(const t of r.tiers){
+  db.research=initial;
+  const locked=!availableTiers(id).includes(t);
+  assert.equal(bookRecipe(id,t).includes('data-unlock'),locked);
+  db.research=researchForRecipe(initial,id,t);
+  assert(availableTiers(id).includes(t),id+':'+t);
+  assert.equal(db.research.all,false);
+  assert.equal(researchForRecipe(db.research,id,t),db.research);
+  assert(!bookRecipe(id,t).includes('data-unlock'));
+  assert.deepEqual(researchState(db.research),db.research);
+  for(const group of r.variants[t].requires||[])if(group.length>1){
+   const alternate=toggleResearch(initial,group.at(-1));
+   const added=researchForRecipe(alternate,id,t);
+   assert(alternate.ids.every(key=>added.ids.includes(key)));
+  }
+ }
+ let writes=0;
+ function persist(){writes++}
+ const document={getElementById:()=>({classList:{toggle(){}},removeAttribute(){}})};
+ db.research=initial;
+ saveResearch(researchForRecipe(db.research,'wsteel',1));
+ assert.deepEqual(availableTiers('wsteel'),[1]);
+ assert(bookRecipe('wsteel',1,true).includes('data-undo-unlock'));
+ assert(bookRecipe('wsteel',2).includes('Unlock recipe'));
+ const tierOne=db.research;
+ saveResearch(researchForRecipe(db.research,'wsteel',2));
+ assert.deepEqual(availableTiers('wsteel'),[1,2]);
+ assert.deepEqual(loadLibrary(clone(db),false).research,db.research);
+ undoResearch();assert.equal(db.research,tierOne);
+ undoResearch();assert.deepEqual(db,before);assert.equal(writes,4);
+ assert.deepEqual(plan,saved.plan);assert.deepEqual(result,saved.result);
+ db.research={...initial,all:true};
+ assert(bookRecipe('wsteel',2).includes('Add to research'));
+ saveResearch(researchForRecipe(db.research,'wsteel',2));
+ assert(db.research.all&&db.research.ids.includes('ResearchAdvancedSmelting'));
+ assert(!bookRecipe('wsteel',2).includes('data-unlock'));
 `)(assert);
-console.log('Recipe book search, item links, machine rates, estimates and research lock indicators passed.');
+console.log('Recipe book search, item links, machine rates, estimates and variant unlocks, research persistence and undo passed.');

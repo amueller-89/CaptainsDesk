@@ -558,6 +558,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookStats span{gap:6px}
 .bookStats .ico,.bookResearch .ico{color:var(--muted)}
 .bookMachine .seg button{white-space:normal}
+.bookUnlock,.bookUnlock span{display:flex;align-items:center;gap:8px}
+.bookUnlock{flex-wrap:wrap;margin:15px 0;font-size:13px;color:var(--muted);gap:12px}
+.bookUnlock span{flex:1;min-width:145px}
+.bookUnlock button{font-size:13px;min-height:33px;padding:6px 10px}
+.bookUnlock.done{color:var(--green);font-weight:700;background:#eaf5ee;border-radius:8px;padding:4px 8px 4px 12px}
+.bookUnlock.done button:hover{background:#d8ecdf}
 .bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
 .bookResearch .ico{align-self:flex-start;margin-top:2px}
 .bookResearch button{display:inline;padding:2px;color:var(--blue);font-weight:500;text-align:left}

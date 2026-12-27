@@ -520,7 +520,7 @@ function dialogOpener(){
  return null;
 }
 function dismiss(restore=true){
- layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;hideTip();
+ layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;refreshResearch=null;hideTip();
  if(restore&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
 }
 function place(){
@@ -543,7 +543,7 @@ function openBox(title,body,button=null,slim=false,headAction=''){
  if(layer.hidden)focusReturn=dialogOpener();
  if(button&&layer.contains(button))button=anchor;
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
- searchHandler=null;modalSubmit=null;
+ searchHandler=null;modalSubmit=null;refreshResearch=null;
  layer.className=anchor?'':'modal';layer.hidden=false;
  layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
  place();
@@ -640,6 +640,14 @@ function add(){
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
+ refreshResearch=()=>{
+  const results=$('results'),scroll=results.scrollTop;
+  const key=results.querySelector('.alternatives[aria-expanded=true]')?.dataset.key;
+  list(input.value);
+  const expanded=key&&[...results.querySelectorAll('.alternatives')].find(b=>b.dataset.key===key);
+  if(expanded)alternatives(key,expanded);
+  results.scrollTop=scroll;
+ };
  const buttons=layer.querySelectorAll('.direction button');
  buttons.forEach((button,i)=>button.onclick=()=>{
   consume=i===1;
@@ -723,6 +731,7 @@ function routePicker(side,p,button){
  }
  openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
  layer.querySelector('.dialogHead strong').dataset.book='item:'+p;
+ refreshResearch=()=>routePicker(side,p,button);
 }
 function recipePicker(id,button){
  const links=result.links[id];
@@ -761,6 +770,7 @@ function tierPicker(id,button){
  let choices=r.tiers.length>1&&suggested!==null?option('tier',id+':0',ico('reset'),'Use default',machineName(r,suggested),!plan.tiers[id]&&tierFor(plan,id)===suggested):'';
  choices+=[id,...alternatives].map(rid=>availableTiers(rid).map(t=>choice(rid,t)).join('')).join('');
  openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines unlocked')),button);
+ refreshResearch=()=>tierPicker(id,button);
 }
 function replaceMachine(key){
  const [id,rid,t]=key.split(':');
