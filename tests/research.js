@@ -25,12 +25,27 @@ Function('assert','document',code+`
  assert.equal(researchMatches('cooled caster')[0].id,'ResearchSteelSmelting');
  assert.equal(researchMatches('zzzunknown').length,0);
  assert(recipeTerms('wsteel').includes('Advanced smelting'));
+ // Only directly unlocked buildings and recipes belong in a hover list.
+ const names=id=>researchUnlocks(id).split('</li>').filter(Boolean).map(s=>s.replace(/<[^>]+>/g,''));
+ assert.deepEqual(names('ResearchSteelSmelting'),['Oxygen furnace','Air separator','Cooled caster',
+  'Steelmaking I','Air separation','Steel casting','Vent nitrogen','Vent oxygen']);
+ assert.deepEqual(names('ResearchElectricity'),['Diesel generator']);
+ assert.deepEqual(names('ResearchIndustrialMixerT2'),['Mixer II']);
+ assert.deepEqual(names('ResearchTools'),[]);
+ assert.deepEqual(names('ResearchPipeTransports'),['Pipe connector']);
+ assert.equal(names('ResearchAdvancedSmelting').length,14);
+ for(const id of Object.keys(researchBuildings)){
+  assert(artwork[(machines[id]?'plant-':'building-')+id]);
+ }
  for(const key of researchIds){
   const node=research[key],progress=toggleResearch(researchState(),key);
   assert(progress.ids.includes(key));
   assert(parentsMet(node,new Set(progress.ids)));
   assert(researchMatches(node.name).some(match=>match.id===key));
   if(node.icon)assert(artwork[node.icon]);
+  const unlocks=names(key);
+  assert.equal(unlocks.length,new Set(unlocks).size);
+  assert(!unlocks.some(name=>!name||name.includes('undefined')));
  }
  db.research.all=false;
  assert.equal(targetOptions('steel',false).length,0);
@@ -99,4 +114,4 @@ Function('assert','document',code+`
  action('remove','vp2');assert.equal(targetRows(plan)[0].p,'cp3');
  assert(!plan.targetOrder.includes('vp2'));
 `)(assert,{getElementById(){return {focus(){},select(){}}}});
-console.log('Research graph, search, tier filtering, unlock persistence and target icons passed.');
+console.log('Research graph, unlock tooltips, search, tier filtering, unlock persistence and target icons passed.');

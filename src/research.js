@@ -99,6 +99,21 @@ function recipeTerms(id){
  }
  return labels.join(' ');
 }
+// Search covers related technologies too. A hover lists only direct unlocks.
+function researchUnlocks(id){
+ const node=research[id],items=new Map();
+ for(const key of node.buildings||[]){
+  const name=researchBuildings[key];
+  const icon=machines[key]?pic('plant-'+key,21):artwork['building-'+key]?
+   '<img width="21" height="21" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',21);
+  items.set(name,icon);
+ }
+ for(const key of node.recipes||[]){
+  const r=recipes[key],product=Object.keys(r.o)[0]||Object.keys(r.i)[0];
+  if(!items.has(r.name))items.set(r.name,product?mat(product,19):ico('factory',19));
+ }
+ return [...items].map(([name,icon])=>'<li>'+icon+esc(name)+'</li>').join('');
+}
 function updateResearchButton(){
  const button=$('researchButton');
  button.classList.toggle('filtered',filtering());
@@ -114,7 +129,7 @@ function researchDialog(){
   '<div class="researchBody"><div id="techList"></div><div class="techMain">'+
   '<div class="treeWindow"><div id="treeScroll"><div id="treeSize"><div id="techMap"></div></div></div>'+
   '<div class="treeZoom"><button id="treeOut" class="icon" aria-label="Zoom out">'+ico('minus')+'</button><button id="treeScale" title="Reset zoom"></button><button id="treeIn" class="icon" aria-label="Zoom in">'+ico('plus')+'</button></div></div>'+
-  '<div id="techInfo"></div></div></div>');
+  '<ul id="techInfo" class="unlocks"></ul></div></div>');
  const box=layer.firstElementChild,search=box.querySelector('input'),list=$('techList'),map=$('techMap'),view=$('treeScroll');
  box.classList.add('researchDialog');
  const history=[],nodes=Object.values(research);
@@ -129,7 +144,7 @@ function researchDialog(){
  map.innerHTML='<svg aria-hidden="true" width="'+width+'" height="'+height+'">'+edges.join('')+'</svg>'+
   researchIds.map(id=>{
    const n=research[id];
-   return '<button class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" title="'+esc(n.name+(n.start?' · Available from the start':''))+'">'+
+   return '<button class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
     (n.icon?pic(n.icon,26):ico('flask',19))+'<span>'+esc(n.name)+'</span>'+ico('check',14)+'</button>';
   }).join('');
  const cards=[...map.querySelectorAll('button')],paths=[...map.querySelectorAll('path[data-to]')];
@@ -140,6 +155,7 @@ function researchDialog(){
   view.scrollTop=(y(n)+h/2)*zoom-view.clientHeight/2;
  }
  function scale(value){
+  hideTip();
   const cx=(view.scrollLeft+view.clientWidth/2)/zoom,cy=(view.scrollTop+view.clientHeight/2)/zoom;
   zoom=Math.min(1.4,Math.max(.35,value));
   $('treeSize').style.cssText='width:'+width*zoom+'px;height:'+height*zoom+'px';
@@ -159,15 +175,6 @@ function researchDialog(){
  };
  view.onpointermove=e=>{if(drag){view.scrollLeft=drag[0]-e.clientX;view.scrollTop=drag[1]-e.clientY}};
  view.onlostpointercapture=()=>drag=null;
- function info(){
-  const n=research[active];
-  const parents=n.parents.map(k=>research[k].name).join(n.any?' or ':' + ');
-  const needs=[parents,...(n.conditions||[])].filter(Boolean).join(' · ');
-  const entries=[...new Set([...n.entities,...(n.recipes||[]).map(k=>recipes[k].name)])];
-  $('techInfo').scrollTop=0;
-  $('techInfo').innerHTML='<b>'+esc(n.name)+'</b> <span>'+(n.start?'Available from the start':needs?'Requires '+esc(needs):'No prerequisites')+'</span>'+
-   (entries.length?'<p>'+esc(entries.join(' · '))+'</p>':'');
- }
  function paint(){
   const {all,ids}=db.research,selected=new Set(ids),found=new Set(matches.map(item=>item.id));
   $('unlockAll').checked=all;
@@ -190,14 +197,18 @@ function researchDialog(){
    path.classList.toggle('done',selected.has(from)&&selected.has(to));
    path.classList.toggle('near',from===active||to===active);
   }
-  info();updateResearchButton();
+  // The selected list stays accessible on touch screens without hover.
+  $('techInfo').innerHTML=researchUnlocks(active);
+  $('techInfo').scrollTop=0;
+  updateResearchButton();
  }
  function filter(){
+  hideTip();
   matches=researchMatches(search.value);
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
-   return '<div class="techRow" data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled title="Available from the start"':'')+'>'+
-    '<button title="Show in tree"><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
+   return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
+    '<button><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   if(search.value&&matches.length){active=matches[0].id;center(active)}

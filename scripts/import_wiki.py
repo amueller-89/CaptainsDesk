@@ -141,6 +141,12 @@ def research_tree(z, nodes, processes, buildings, recipes, machines, keys):
         assert all(p in tree for p in parents)
         entities = list(dict.fromkeys(names[u['proto']] for u in node.get('unlocks', []) if 'proto' in u))
         entry = dict(name=node['name'], **node['grid'], parents=parents, entities=entities)
+        # Keep the broad entity names for search. Only actual buildings
+        # belong in the tooltip, excluding hidden markers and subcomponents.
+        structures = list(dict.fromkeys(u['proto'] for u in node.get('unlocks', [])
+                                        if u.get('proto') in buildings and not u.get('hidden')))
+        if structures:
+            entry['buildings'] = structures
         direct = list(dict.fromkeys(recipe_keys[u['recipe']] for u in node.get('unlocks', []) if 'recipe' in u))
         if direct:
             entry['recipes'] = direct
@@ -250,6 +256,10 @@ def convert(z):
     recycling_recipes(recipes, machines, buildings, keys, icon)
     scrap_content(recipes, materials, keys)
     tree = research_tree(z, read('researchNode'), processes, buildings, recipes, machines, keys)
+    research_buildings = {k: buildings[k]['name'] for node in tree.values() for k in node.get('buildings', [])}
+    for key in research_buildings:
+        if key not in machines:
+            icon('building-' + key, buildings[key])
     constants = read('constant')
     edicts = read('edict')
     recycling = dict(base=constants['Constant_RecyclingRatioBase']['value'],
@@ -261,7 +271,7 @@ def convert(z):
     meta = dict(version=manifest['game']['version'], difficulty=manifest['difficulty'],
                 build=manifest['game']['build'])
     data = js('game', meta) + js('recycling', recycling) + js('products', products) + js('machines', machines) + js('recipes', recipes)
-    return HEADER + data + js('research', tree), images
+    return HEADER + data + js('researchBuildings', research_buildings) + js('research', tree), images
 
 
 def main():
@@ -272,7 +282,8 @@ def main():
         data, images = convert(z)
         icons = {}
         for key, path in images.items():
-            raw = subprocess.run(['cwebp', '-quiet', '-resize', '96', '0', '-q', '90', '-o', '-', '--', '-'],
+            width = '48' if key.startswith('building-') else '96'
+            raw = subprocess.run(['cwebp', '-quiet', '-resize', width, '0', '-q', '90', '-o', '-', '--', '-'],
                                  input=z.read(path), stdout=subprocess.PIPE, check=True).stdout
             icons[key] = base64.b64encode(raw).decode('ascii')
         (ROOT / 'src/catalog.js').write_text(data)

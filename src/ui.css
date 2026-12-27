@@ -416,15 +416,18 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .sourceRow:first-of-type{margin-top:12px}
 
 /* Research */
-#researchButton{padding:7px 9px}
-#researchButton.filtered{color:#ffd2af;background:#553d2d}
+.heading:has(.targetActions){padding-block:9px 12px}
+.targetActions{display:grid;gap:4px}
+#researchButton{padding:4px 8px;color:#516063;font-size:13px;gap:5px}
+#researchButton.filtered{color:#206344;background:#e5f3ea}
+#researchButton.filtered::after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .dialog.researchDialog{width:min(1160px,100%);height:min(820px,92dvh);max-height:96dvh;display:flex;flex-direction:column;overflow:hidden}
 .researchBar,.allTech,.techRow,.treeZoom{display:flex;align-items:center}
 .researchBar{border-bottom:1px solid var(--line);padding:0 15px 13px 18px;gap:6px;flex-wrap:wrap}
 .researchBar .search{margin:0 14px 0 0;width:278px;padding:8px 10px;font-weight:400}
 .researchDialog input[type=checkbox]{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--green);flex:none}
 .allTech{gap:7px;cursor:pointer;white-space:nowrap;padding:6px 0}
-#techStatus,#techInfo span{color:var(--muted);font-size:13px;font-weight:400;margin-left:10px}
+#techStatus{color:var(--muted);font-size:13px;font-weight:400;margin-left:10px}
 .researchBody{display:grid;grid-template-columns:310px minmax(0,1fr);flex:1;min-height:0}
 #techList,#techInfo,#treeScroll{overflow:auto;overscroll-behavior:contain}
 #techList{padding:7px;border-right:1px solid var(--line)}
@@ -434,7 +437,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techRow button{flex:1;justify-content:space-between;text-align:left;background:none;padding:10px 9px 10px 0;font-weight:500;min-width:0}
 .techRow button .hint{display:block;color:#596967}
 .techRow button .ico{color:#859291}
-.techMain{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 112px}
+.techMain{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
 .treeWindow{position:relative;min-height:0}
 #treeScroll{position:absolute;inset:0;background:radial-gradient(#d5deda 1px,transparent 1px) 0 0/18px 18px,#f6f8f6;cursor:grab;user-select:none;overflow-anchor:none}
 #treeScroll:active{cursor:grabbing}
@@ -452,25 +455,29 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techNode:hover,.techNode.active{background:#fff6ee;color:#903f14;border-color:#eb803d;box-shadow:0 0 0 2px #f28a443b}
 .treeZoom{position:absolute;bottom:12px;right:14px;background:white;border-radius:8px;border:1px solid var(--line);box-shadow:0 2px 6px #17242914}
 #treeScale{width:47px;font-size:13px;padding:6px}
-#techInfo{padding:14px 18px;border-top:1px solid var(--line);font-size:15px}
-#techInfo p{margin-top:5px;font-size:13px}
+.unlocks{list-style:none;margin:0;padding:0}
+.unlocks li{display:flex;align-items:center;gap:9px;min-height:26px;line-height:1.28;break-inside:avoid}
+.unlocks li :is(img,svg){flex:none;width:21px;object-fit:contain}
+#tip.unlocks{background:#fff;color:var(--ink);border:1px solid #d5dad9;border-radius:10px;box-shadow:0 6px 24px #152b3326;padding:8px 13px;width:max-content;max-width:min(310px,95vw);font-size:13px}
+#techInfo{display:none}
+@media(hover:none){
+ #techInfo:not(:empty){display:block;font-size:13px;padding:8px 12px;max-height:17dvh;border-top:1px solid var(--line)}
+}
+@media(max-height:500px){
+ #tip.unlocks{columns:2;max-width:min(530px,95vw);font-size:12px}
+ #tip.unlocks li{min-height:23px}
+}
 @media(max-width:980px){
  #techStatus{order:6;width:100%;margin:2px 0 0}
  .researchBody{grid-template-columns:260px minmax(0,1fr)}
 }
-@media(max-width:820px){
- #researchButton span{display:none}
-}
 @media(max-width:680px){
  .researchBar .search{width:100%;margin:0}
  .researchBody{grid-template-columns:1fr;grid-template-rows:40% minmax(0,1fr)}
- .techMain{grid-template-rows:minmax(0,1fr) 75px}
  #techList{border-right:none;border-bottom:1px solid var(--line)}
  .researchBar{padding:0 12px 9px}
- #techInfo{padding:8px 12px}
  #techStatus{font-size:12px}
 }
 @media(max-width:385px){
- #researchButton{padding:5px}
  .bar .version{font-size:10px}
 }
