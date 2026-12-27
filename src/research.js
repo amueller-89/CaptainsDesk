@@ -119,6 +119,19 @@ function updateResearchButton(){
  button.classList.toggle('filtered',filtering());
  button.title=filtering()?db.research.ids.length+' technologies selected · Filter recipe choices':'Research tree and recipe filter';
 }
+function paintResearchTree(cards,paths,selected,found,active){
+ for(const card of cards){
+  const id=card.dataset.node,unlocked=selected.has(id);
+  card.classList.toggle('active',id===active);
+  card.classList.toggle('dim',!unlocked&&id!==active&&!found.has(id));
+  card.setAttribute('aria-pressed',String(unlocked));
+ }
+ for(const path of paths){
+  const {from,to}=path.dataset,done=selected.has(from)&&selected.has(to);
+  path.classList.toggle('done',done);
+  path.classList.toggle('near',!done&&(from===active||to===active));
+ }
+}
 function researchDialog(){
  openBox('Research',
   '<div class="researchBar"><label class="search">'+ico('search',18)+'<input autofocus type="search" autocomplete="off" placeholder="Technology, building or recipe" aria-label="Search research"></label>'+
@@ -186,17 +199,7 @@ function researchDialog(){
    label.classList.toggle('active',label.dataset.node===active);
    label.querySelector('input').checked=selected.has(label.dataset.node);
   }
-  for(const card of cards){
-   const id=card.dataset.node;
-   card.classList.toggle('active',id===active);
-   card.classList.toggle('dim',!found.has(id)&&id!==active);
-   card.setAttribute('aria-pressed',String(selected.has(id)));
-  }
-  for(const path of paths){
-   const {from,to}=path.dataset;
-   path.classList.toggle('done',selected.has(from)&&selected.has(to));
-   path.classList.toggle('near',from===active||to===active);
-  }
+  paintResearchTree(cards,paths,selected,found,active);
   // The selected list stays accessible on touch screens without hover.
   $('techInfo').innerHTML=researchUnlocks(active);
   $('techInfo').scrollTop=0;

@@ -47,6 +47,31 @@ Function('assert','document',code+`
   assert.equal(unlocks.length,new Set(unlocks).size);
   assert(!unlocks.some(name=>!name||name.includes('undefined')));
  }
+ // The search stays open while a technology and its prerequisites unlock.
+ const element=dataset=>{
+  const classes=new Set();
+  return {dataset,classes,classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key)},
+   setAttribute(key,value){this[key]=value}};
+ };
+ const cards=researchIds.map(node=>element({node}));
+ const treeEdges=researchIds.flatMap(to=>research[to].parents.map(from=>element({from,to})));
+ const active='ResearchAdvancedSmelting',found=new Set(researchMatches('advanced smelting').map(m=>m.id));
+ const branch=new Set(toggleResearch(db.research,active).ids);
+ paintResearchTree(cards,treeEdges,branch,found,active);
+ assert(branch.has('ResearchResearchLab3')&&!found.has('ResearchResearchLab3'));
+ for(const card of cards){
+  const id=card.dataset.node;
+  assert.equal(card['aria-pressed'],String(branch.has(id)));
+  if(branch.has(id))assert(!card.classes.has('dim'));
+ }
+ assert(cards.some(card=>card.classes.has('dim')));
+ for(const path of treeEdges){
+  const {from,to}=path.dataset;
+  if(branch.has(from)&&branch.has(to))assert(path.classes.has('done')&&!path.classes.has('near'));
+ }
+ paintResearchTree(cards,treeEdges,new Set(db.research.ids),new Set(researchIds),active);
+ assert(cards.every(card=>!card.classes.has('dim')));
+ assert(treeEdges.every(path=>!path.classes.has('done')));
  db.research.all=false;
  assert.equal(targetOptions('steel',false).length,0);
  assert.deepEqual(targetOptions('moltenIron',false),['wironscrap']);

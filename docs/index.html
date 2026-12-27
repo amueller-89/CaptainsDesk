@@ -521,9 +521,13 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .sourceRow:first-of-type{margin-top:12px}
 
 /* Research */
-.heading:has(.targetActions){padding-block:9px 12px}
-.targetActions{display:grid;gap:4px}
-#researchButton{padding:4px 8px;color:#516063;font-size:13px;gap:5px}
+.heading:has(.targetActions){flex-wrap:wrap}
+.targetActions{display:flex;align-items:stretch;gap:8px;margin-left:auto}
+#researchButton{padding:6px 10px;color:#516063;font-size:14px;gap:5px}
+@media(max-width:720px){
+ .targetActions{gap:5px}
+ #researchButton{padding-inline:6px;font-size:13px}
+}
 #researchButton.filtered{color:#206344;background:#e5f3ea}
 #researchButton.filtered::after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .dialog.researchDialog{width:min(1160px,100%);height:min(820px,92dvh);max-height:96dvh;display:flex;flex-direction:column;overflow:hidden}
@@ -539,6 +543,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techRow{border-radius:7px;gap:10px;padding-left:12px}
 .techRow:hover{background:#f3f5f4}
 .techRow.active{background:#fff0e4}
+.techRow:has(input:checked){color:#145c40;background:#e6f4ec}
+.techRow.active:has(input:checked){box-shadow:inset 3px 0 var(--orange)}
 .techRow button{flex:1;justify-content:space-between;text-align:left;background:none;padding:10px 9px 10px 0;font-weight:500;min-width:0}
 .techRow button .hint{display:block;color:#596967}
 .techRow button .ico{color:#859291}
@@ -557,7 +563,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techNode[aria-pressed=false] .ico:last-child{display:none}
 .techNode.dim:not(:hover,:focus-visible){color:#84908d;border-color:#dde3e0;background:#f8faf9}
 .techNode.dim:not(:hover,:focus-visible) svg{opacity:.55}
-.techNode:hover,.techNode.active{background:#fff6ee;color:#903f14;border-color:#eb803d;box-shadow:0 0 0 2px #f28a443b}
+.techNode:is(:hover,.active){border-color:#eb803d;box-shadow:0 0 0 2px #f28a443b}
+.techNode[aria-pressed=false]:is(:hover,.active){background:#fff6ee;color:#903f14}
 .treeZoom{position:absolute;bottom:12px;right:14px;background:white;border-radius:8px;border:1px solid var(--line);box-shadow:0 2px 6px #17242914}
 #treeScale{width:47px;font-size:13px;padding:6px}
 .unlocks{list-style:none;margin:0;padding:0}
@@ -2268,6 +2275,19 @@ function updateResearchButton(){
  button.classList.toggle('filtered',filtering());
  button.title=filtering()?db.research.ids.length+' technologies selected · Filter recipe choices':'Research tree and recipe filter';
 }
+function paintResearchTree(cards,paths,selected,found,active){
+ for(const card of cards){
+  const id=card.dataset.node,unlocked=selected.has(id);
+  card.classList.toggle('active',id===active);
+  card.classList.toggle('dim',!unlocked&&id!==active&&!found.has(id));
+  card.setAttribute('aria-pressed',String(unlocked));
+ }
+ for(const path of paths){
+  const {from,to}=path.dataset,done=selected.has(from)&&selected.has(to);
+  path.classList.toggle('done',done);
+  path.classList.toggle('near',!done&&(from===active||to===active));
+ }
+}
 function researchDialog(){
  openBox('Research',
   '<div class="researchBar"><label class="search">'+ico('search',18)+'<input autofocus type="search" autocomplete="off" placeholder="Technology, building or recipe" aria-label="Search research"></label>'+
@@ -2335,17 +2355,7 @@ function researchDialog(){
    label.classList.toggle('active',label.dataset.node===active);
    label.querySelector('input').checked=selected.has(label.dataset.node);
   }
-  for(const card of cards){
-   const id=card.dataset.node;
-   card.classList.toggle('active',id===active);
-   card.classList.toggle('dim',!found.has(id)&&id!==active);
-   card.setAttribute('aria-pressed',String(selected.has(id)));
-  }
-  for(const path of paths){
-   const {from,to}=path.dataset;
-   path.classList.toggle('done',selected.has(from)&&selected.has(to));
-   path.classList.toggle('near',from===active||to===active);
-  }
+  paintResearchTree(cards,paths,selected,found,active);
   // The selected list stays accessible on touch screens without hover.
   $('techInfo').innerHTML=researchUnlocks(active);
   $('techInfo').scrollTop=0;
