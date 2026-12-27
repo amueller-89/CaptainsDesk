@@ -39,40 +39,50 @@ function stages(plan,result){
 }
 function autoMachines(plan,result){
  if(result.installed>layoutLimit)return [];
- const columns=stages(plan,result);
  const aisle=5,items=[];
- const groups=columns.map(column=>column.map(id=>{
+ // One column per dependency level. Adjacent columns with matching
+ // stacks share row heights so copies line up across production steps.
+ const columns=stages(plan,result).map(ids=>{
+  const groups=ids.map(id=>{
    const type=machineId(plan,id),[w,h]=machines[type].size,n=Math.ceil(result.count[id]-EPS);
-   const across=n>4&&n%2===0?n/2:n;
-   return {id,type,n,w,h,across,width:across*(w+1)-1,height:Math.ceil(n/across)*(h+1)-1};
- }));
- // Fold long stages into adjacent lanes so independent production chains
- // and plans with many raw materials do not become one very tall stack.
- const area=groups.flat().reduce((s,b)=>s+(b.width+aisle)*(b.height+aisle),0);
- const maxHeight=Math.ceil(Math.sqrt(area/1.6)*1.15);
- const lanes=[];
- for(const group of groups){
-  let lane=[],height=0;
-  for(const block of group){
-   if(lane.length&&height+block.height>maxHeight){lanes.push(lane);lane=[];height=0}
-   lane.push(block);height+=block.height+aisle;
+   return {id,type,n,w,h};
+  });
+  return {groups,width:Math.max(...groups.map(b=>b.w))};
+ });
+ if(!columns.length)return [];
+ let height=0,rows,pattern;
+ for(const column of columns){
+  const counts=column.groups.map(b=>b.n).join(',');
+  if(counts!==pattern){
+   rows=column.groups.map(b=>b.h);
+   pattern=counts;
   }
-  lanes.push(lane);
+  column.rows=rows;
+  column.groups.forEach((b,i)=>rows[i]=Math.max(rows[i],b.h));
  }
- let x=0;
- for(const blocks of lanes){
-  const width=Math.max(...blocks.map(b=>b.width));
-  let y=-Math.floor((blocks.reduce((a,b)=>a+b.height+aisle,0)-aisle)/2);
-  for(const b of blocks){
-   const {id,type,n,w,h,across}=b;
-   for(let i=0;i<n;i++)items.push({id,type,key:id+':'+i,w,h,r:0,
-    x:x+Math.floor((width-b.width)/2)+(i%across)*(w+1),y:y+Math.floor(i/across)*(h+1)});
-   y+=b.height+aisle;
+ for(const column of columns){
+  column.height=column.groups.reduce((sum,b,i)=>sum+b.n*(column.rows[i]+1)-1+aisle,-aisle);
+  height=Math.max(height,column.height);
+ }
+ // Use a common center spacing without letting one oversized building
+ // stretch every aisle in the factory.
+ const widths=columns.map(c=>c.width).sort((a,b)=>a-b);
+ const pitch=widths[Math.floor(widths.length/2)]+aisle;
+ let center=0;
+ for(const [i,column] of columns.entries()){
+  const {groups,width}=column;
+  if(i)center+=Math.max(pitch,Math.ceil((columns[i-1].width+width)/2)+aisle);
+  const extra=(height-column.height)/groups.length;
+  let top=extra/2;
+  for(const [k,b] of groups.entries()){
+   const {id,type,n,w,h}=b,row=column.rows[k];
+   const x=Math.floor(center-w/2),y=Math.floor(top+(row-h)/2);
+   for(let j=0;j<n;j++)items.push({id,type,key:id+':'+j,w,h,r:0,x,y:y+j*(row+1)});
+   top+=n*(row+1)-1+aisle+extra;
   }
-  x+=width+aisle;
  }
- const top=bounds(items).y;
- for(const a of items)a.y-=top;
+ const left=bounds(items).x;
+ for(const a of items)a.x-=left;
  return items;
 }
 // A source or sink marks a boundary of the plan. Only positions are saved.
@@ -96,11 +106,11 @@ function withEndpoints(plan,result,items){
    for(let i=0;i<copies;i++)lane.push({id,kind,p,key:id+':'+i,copies,rate:total/copies,
     w:markerSize,h:markerSize,r:0,x:input?box.x-5-markerSize:box.x+box.w+5,y:center});
   }
+  if(!lane.length)continue;
   markers.push(...lane);
   lane.sort((a,b)=>a.y-b.y);
-  const step=markerSize+2;
-  let y=box.y+Math.floor((box.h-lane.length*step+2)/2);
-  for(const a of lane){a.y=y;y+=step}
+  const step=Math.max(markerSize+2,box.h/lane.length);
+  lane.forEach((a,i)=>a.y=box.y+Math.floor((box.h-markerSize+(2*i+1-lane.length)*step)/2));
  }
  return items.concat(markers);
 }

@@ -116,9 +116,13 @@ const p=blank();
 p.sources.steel='wsteel';
 for(let n=1;n<=17;n++){
  p.targets=[{p:'steel',mode:'count',value:n}];
- const items=layoutFor(p,solve(p)),rows=Object.groupBy(items.filter(a=>!a.kind),a=>a.y);
- const lengths=Object.values(rows).map(a=>a.length);
- assert.deepEqual(lengths,[6,8,10,12,14,16].includes(n)?[n/2,n/2]:[n]);
+ const items=layoutFor(p,solve(p)).filter(a=>!a.kind);
+ assert.equal(items.length,n);
+ assert(items.every((a,i)=>a.x===items[0].x&&a.y===i*(a.h+1)));
+ // Existing horizontal layouts retain their positions until Auto-arrange.
+ const layout=Object.fromEntries(items.map((a,i)=>[a.key,[i*(a.w+1),0,0]]));
+ const saved=validate({...p,layout});
+ for(const a of items)assert.deepEqual(saved.layout[a.key],layout[a.key]);
 }
 // The seawater pump runs at 108. The double-speed recipe is separate.
 eq(recipes.roceanwaterpumping.o.sea*multiplier('roceanwaterpumping',1),108);

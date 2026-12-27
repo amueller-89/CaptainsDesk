@@ -138,7 +138,7 @@ function flowRouter(items){
   for(const start of exits(a))push(start.k,start.d,start.off+(taken.has(start.k)&&!tree?.has(start.k)?6:0),null,start);
   let winner,endCost=Infinity;
   // Bound work for very large maps or completely enclosed machines.
-  const budget=items.length>300?450:tree?9000:2600;
+  const budget=items.length>300?450:items.length<=100?18000:tree?9000:2600;
   while(heap.length&&cost.size<budget){
    const n=pop();
    if(n.f>=endCost)break;
@@ -329,4 +329,93 @@ function flowShape(path){
   for(const t of len>5?[.5,.25,.75,.17,.83,.33,.67]:[.5])badges.push(toward(a,b,len*t));
  }
  return {d,arrow:'translate('+last+') rotate('+angle+')',badges,pts};
+}
+
+// Each swatch pairs a line color with a lighter machine fill and border.
+const layoutSwatches=[
+ ['#db4141','#fbdedb','#c97470'],['#237cbd','#dceefa','#6093ae'],
+ ['#008674','#d4efe7','#589c8c'],['#b27809','#ffebc5','#ba8a40'],
+ ['#8551b0','#ece0fa','#9772b8'],['#55882a','#e3efcf','#86a35b'],
+ ['#c04d86','#f9deed','#b87096'],['#374c69','#dce3ee','#7487a1'],
+ ['#c45b1a','#ffe2d0','#bb7950'],['#009db4','#d4f2f6','#5b9da7'],
+ ['#88513f','#f0ded5','#a37d69'],['#5761c5','#e2e4ff','#8187c0']
+];
+function layoutPalette(preferences){
+ const nearby=new Map([...preferences.keys()].map(id=>[id,new Map()]));
+ function near(a,b,weight=1){
+  if(a===b)return;
+  const left=nearby.get(a),right=nearby.get(b);
+  if((left.get(b)||0)>=weight)return;
+  left.set(b,weight);right.set(a,weight);
+ }
+ function assign(previous){
+  const rgb=hex=>hex.slice(1).match(/../g).map(s=>parseInt(s,16));
+  const colors=layoutSwatches.map(s=>rgb(s[0]));
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],1.3*(a[1]-b[1]),a[2]-b[2]);
+  const chosen=new Map();
+  // Give the most constrained groups first choice. Product resemblance is
+  // a tie-breaker when neighboring colors would be hard to tell apart.
+  const order=[...nearby.keys()].sort((a,b)=>nearby.get(b).size-nearby.get(a).size||a.localeCompare(b));
+  if(preferences.has('oxygen'))chosen.set('oxygen',0);
+  for(const id of order){
+   if(chosen.has(id))continue;
+   const prefer=rgb(preferences.get(id)||'#678594');
+   let best=Infinity,index=0;
+   for(const [i,c] of colors.entries()){
+    // A drag should only recolor the parts that need more contrast.
+    let score=distance(c,prefer)/220;
+    if(previous?.get(id)===layoutSwatches[i])score-=7;
+    for(const [other,weight] of nearby.get(id)){
+     const j=chosen.get(other);
+     if(j===undefined)continue;
+     score+=weight*(i===j?100:Math.max(0,1-distance(c,colors[j])/155)**2*5);
+    }
+    if(score<best){best=score;index=i}
+   }
+   chosen.set(id,index);
+  }
+  return new Map([...chosen].map(([id,i])=>[id,layoutSwatches[i]]));
+ }
+ return {near,assign};
+}
+function machineColors(items,yields,previous){
+ const units=items.filter(a=>!a.kind),prefs=new Map();
+ for(const {id} of units)if(!prefs.has(id)){
+  const p=Object.keys(yields[id]).find(p=>yields[id][p]);
+  prefs.set(id,palette[p]);
+ }
+ const colors=layoutPalette(prefs);
+ for(let i=0;i<units.length;i++){
+  const a=units[i];
+  for(let j=0;j<i;j++){
+   const b=units[j];
+   if(a.id!==b.id&&intersects(a,b,20))colors.near(a.id,b.id,intersects(a,b,10)?3:1);
+  }
+ }
+ return colors.assign(previous);
+}
+function networkColors(networks,previous){
+ const colors=layoutPalette(new Map(networks.map(({e})=>[e.p,palette[e.p]])));
+ const terminals=new Map(),tiles=new Map();
+ for(const {e,parts} of networks){
+  for(const key of [...e.from.keys(),...e.to.keys()]){
+   if(!terminals.has(key))terminals.set(key,new Set());
+   const peers=terminals.get(key);
+   for(const p of peers)colors.near(e.p,p,2);
+   peers.add(e.p);
+  }
+  // Routed paths already contain a point for every tile. Compare to the
+  // products up to two tiles away, prioritizing immediate neighbors.
+  for(const {path} of parts)for(const [x,y] of path){
+   const u=Math.floor(x),v=Math.floor(y),key=u+','+v;
+   if(tiles.get(key)?.has(e.p))continue;
+   for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){
+    const peers=tiles.get((u+dx)+','+(v+dy));
+    if(peers)for(const p of peers)colors.near(e.p,p,4-Math.max(Math.abs(dx),Math.abs(dy)));
+   }
+   if(!tiles.has(key))tiles.set(key,new Set());
+   tiles.get(key).add(e.p);
+  }
+ }
+ return colors.assign(previous);
 }

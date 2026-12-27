@@ -5,11 +5,7 @@ const boardUI=(()=>{
  const navigation=mac?'Two fingers to pan · Pinch to zoom':'Right-drag to pan · Scroll to zoom';
  const selectionHint='Drag a box to select · '+navigation;
  board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
- const colors={
-  stage1:['#f7e4d9','#aa7660'],stage2:['#ffebc9','#be883e'],stage3:['#ffebc9','#be883e'],stripper:['#dfecda','#789a70'],
-  cell:['#dceefa','#6093ae'],boiler:['#e4e9ef','#788b9f'],assembly:['#e1e9fa','#738ab7'],
-  reactor:['#e7e2f5','#8e7cb3'],blast:['#f6dfd4','#b77856'],oxygenFurnace:['#ebe5da','#a59378']
- };
+ let colors,wires;
  const short={stripper:'Stripper',reactor:'Chemical plant',treatment:'Treatment'};
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
@@ -21,7 +17,6 @@ const boardUI=(()=>{
  let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
  try{enabled=(localStorage.getItem(storeKey+'.flowlines')??localStorage.getItem(previousKey+'.flowlines'))!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
- const flowColors={water:'#318bb8',steamHigh:'#788196',light:'#b57627',hydrogen:'#178b8e',sour:'#75903e',oxygen:palette.oxygen};
  function endpoint(key){
   const u=graph.rates.get(key);
   return label(u.a)+(u.copies>1?' #'+(Number(key.split(':').at(-1))+1):'');
@@ -44,8 +39,9 @@ const boardUI=(()=>{
    for(const part of parts)part.shape=flowShape(part.path);
    return {e,parts,dots};
   });
+  wires=networkColors(networks,wires);
   const html=networks.map(({e,parts,dots},i)=>{
-   const color=flowColors[e.p]||['#527695','#a86d42','#527d70','#8266a9','#a25e79'][Object.keys(products).indexOf(e.p)%5];
+   const [color]=wires.get(e.p);
    const description=endLabel(e.from)+' → '+endLabel(e.to);
    const name=products[e.p]+' · '+(result.balance[e.p].estimate?'≈':'')+fmt(e.rate)+' / 60 s · '+description;
    // Keep the product icon on the shared line and clear of crossings.
@@ -236,7 +232,7 @@ const boardUI=(()=>{
  function symbol(a){
   if(a.kind)return markerSymbol(a);
   const r=recipes[a.id],w=a.w,h=a.h,cx=w/2;
-  const [fill,stroke]=colors[machines[a.type].style]||['#dfeeea','#6e9992'];
+  const [,fill,stroke]=colors.get(a.id);
   const name=machineName(r,tierFor(plan,a.id),short[machines[a.type].style]);
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
@@ -329,6 +325,8 @@ const boardUI=(()=>{
   const sig=next.filter(a=>!a.kind).map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
   if(lastPlan!==db.index)selected.clear();
   lastPlan=db.index;signature=sig;items=next;
+  if(reset||!plan.layout)colors=wires=null;
+  colors=machineColors(items,result.yields,colors);
   world.innerHTML=items.map(symbol).join('');
   nodes=new Map([...world.children].map(n=>[n.dataset.key,n]));
   graph=materialFlows(plan,result,items);drawLinks();
@@ -527,13 +525,14 @@ const boardUI=(()=>{
   if(id==='copyMarker'||id==='removeMarker')editMarker(id==='removeMarker');
  };
  $('arrange').onclick=()=>{
+  colors=wires=null;
   select(new Set());change(next=>{
    if(items.some(a=>a.copies>1))next.layout=positions(autoLayout(plan,result));
    else delete next.layout;
   });fit();
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
-  '<p>One small grid square is one tile at normal zoom. Auto-arrange leaves five tiles between recipe groups and one between copies. You can move them closer by hand.</p>'+
+  '<p>One small grid square is one tile at normal zoom. Auto-arrange puts each production step in a column, with at least five tiles between recipe groups and at least one between copies. You can move them closer by hand.</p>'+
   '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. These markers stay out of game blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');

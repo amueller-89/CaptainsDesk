@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const program=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
-const {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}=
+const {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup,machineColors,networkColors,palette}=
  Function(program.slice(0,program.indexOf('try{\n const saved='))+
- 'return {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup}')();
+ 'return {blank,wikiStarter,dieselPlan,wastePlan,solve,layoutFor,materialFlows,productFlows,flowRouter,flowShape,positions,directFlow,moveGroup,machineColors,networkColors,palette}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 function check(plan){
  const r=solve(plan),items=layoutFor(plan,r);
@@ -42,10 +42,12 @@ function check(plan){
  }
  const groups=productFlows({edges,rates}),router=flowRouter(items);
  assert.equal(groups.length,new Set(edges.map(e=>e.p)).size);
+ const networks=[];
  for(const g of groups){
   eq(g.rate,edges.filter(e=>e.p===g.p).reduce((s,e)=>s+e.rate,0));
   for(const side of [g.from,g.to])eq(g.rate,[...side.values()].reduce((s,n)=>s+n,0));
   const {parts,dots}=router.network(g,rates);
+  networks.push({e:g,parts});
   const terminals=g.from.size+g.to.size;
   assert.equal(parts.filter(t=>t.arrow).length,g.to.size);
   if(terminals===2)assert.equal(parts.length,1);
@@ -65,8 +67,34 @@ function check(plan){
    assert(!/NaN|undefined|Infinity/.test(flowShape(t.path).d));
   }
  }
+ if(!plan.layout){
+  const wires=networkColors(networks),blocks=machineColors(items,r.yields);
+  assert.deepEqual(networkColors(networks,wires),wires);
+  if(wires.has('oxygen'))assert.equal(wires.get('oxygen')[0],palette.oxygen);
+  const seen=new Map();
+  for(const {e,parts} of networks)for(const {path} of parts){
+   for(const [i,[x,y]] of path.entries()){
+    if(i)assert(x===path[i-1][0]||y===path[i-1][1],'diagonal on '+e.p);
+    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
+     const key=[x+dx,y+dy,wires.get(e.p)[0]].join();
+     assert(!seen.has(key)||seen.get(key)===e.p,e.p+' too close to '+seen.get(key));
+    }
+    seen.set([x,y,wires.get(e.p)[0]].join(),e.p);
+   }
+  }
+  for(const a of items)for(const b of items){
+   if(a.kind||b.kind||a.id===b.id)continue;
+   if(a.x<=b.x+b.w+5&&b.x<=a.x+a.w+5&&a.y<=b.y+b.h+5&&b.y<=a.y+a.h+5)
+    assert.notEqual(blocks.get(a.id)[1],blocks.get(b.id)[1]);
+  }
+ }
  return {items,rates,edges,groups};
 }
+// Even products with identical preferred hues must separate when brought together.
+const line=(p,y)=>({e:{p,from:new Map(),to:new Map()},parts:[{path:[[2,y],[3,y],[4,y]]}]});
+const far=networkColors([line('water',1),line('sea',9)]);
+const near=networkColors([line('water',1),line('sea',2)],far);
+assert.notEqual(near.get('water')[0],near.get('sea')[0]);
 check(wikiStarter(false));check(wikiStarter(true));
 check(wastePlan());
 for(const p of Object.values(require('./plans')(blank)))check(p);
