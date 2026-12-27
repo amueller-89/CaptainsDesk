@@ -4,6 +4,8 @@
 
 Start with **Advanced diesel**, **Steelworks** or **Waste recovery**. Set a negative target to consume a product. The footer shows full-load power and staffing for all installed machines.
 
+Drag a target to the top to set the plan icon. Open **Research** to filter recipe and machine choices. **Unlock all** keeps your selection for later.
+
 Use **Layout → Generate blueprint → Copy string** to export all buildings without belts or pipes. In game, choose **F4 → Import from string**.
 
 Plans save in your browser. Use **File → Export plan** for backups. For offline use, download [index.html](https://raw.githubusercontent.com/amueller-89/CaptainsDesk/main/docs/index.html).

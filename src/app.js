@@ -29,10 +29,11 @@ function validate(input,refit=false){
   writeTarget(target,t.mode,t.value,consuming(t));
   p.targets.push(target);
  }
- if(input.recipeOrder!==undefined){
-  const ids=input.recipeOrder;
-  if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!own(recipes,id))||new Set(ids).size!==ids.length)throw Error('Invalid recipe order');
-  p.recipeOrder=ids.slice();
+ for(const [key,catalog] of [['recipeOrder',recipes],['targetOrder',products]]){
+  const ids=input[key];
+  if(ids===undefined)continue;
+  if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!own(catalog,id))||new Set(ids).size!==ids.length)throw Error('Invalid row order');
+  p[key]=ids.slice();
  }
  prune(p);
  const solved=solve(p);
@@ -59,14 +60,14 @@ function loadLibrary(saved,upgrade){
   if(index===undefined&&saved?.plans?.[saved.index]?.name===p.name)index=plans.length;
   plans.push(p);
  }
- return {version:game.version,plans,index:index??0,unread:[...(saved?.unread||[]),...unread]};
+ return {version:game.version,research:researchState(saved?.research),plans,index:index??0,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
  db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
  if(saved===null)persist();
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
-db??={plans:defaultPlans(),index:0,unread:[]};
+db??={research:researchState(),plans:defaultPlans(),index:0,unread:[]};
 plan=db.plans[db.index];
 function persist(){
  if(!storageAvailable)return;
@@ -125,7 +126,8 @@ function setTarget(next,p,mode,value){
  const consume=mode==='rate'&&value!==0?value<0:consuming(t);
  if(consume!==consuming(t)){
   const recipe=preferred(p,consume);
-  if(!recipe)throw Error('No recipe in the catalog '+(consume?'consumes ':'produces ')+products[p]+'.');
+  if(!recipe)throw Error((filtering()?'No unlocked recipe ':'No recipe in the catalog ')+(consume?'consumes ':'produces ')+products[p]+'.');
+  attachChoice(next,recipe);
   delete next[targetSide(t)][p];
   next[consume?'sinks':'sources'][p]=recipe;
  }
@@ -180,9 +182,15 @@ function targetChoice(t){
  const id=targetRecipe(plan,t);
  return chooseButton(consuming(t)?'sink':'source',t.p,recipes[id].name,'Change recipe for '+products[t.p]);
 }
+function planIcon(p,size){
+ const first=targetRows(p)[0];
+ return first?mat(first.p,size):ico('folder',size);
+}
 function targetRow(t){
  const p=t.p;
- return '<div class="target"><div class="product" data-material="'+p+'">'+mat(p,32)+'<span>'+products[p]+'</span></div>'+
+ const handle=plan.targets.length<2?mat(p,32):
+  '<button class="reorder" aria-label="Reorder '+esc(products[p])+' target" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · First target sets the plan icon')+'>'+mat(p,32)+'</button>';
+ return '<div class="target" data-target="'+p+'"><div class="product" data-material="'+p+'">'+handle+'<span>'+products[p]+'</span></div>'+
  targetChoice(t)+
  '<div class="qty">'+targetField(t,'rate')+targetField(t,'count')+'</div>'+
  iconButton('remove',p,'close','Remove '+products[p]+' target','danger')+'</div>';
@@ -265,6 +273,7 @@ function calculate(){
   }
   return '<button'+(result.locked[id]||own(plan.fixed,id)?act('fix',id):act(b.shortage?'source':'sink',k))+'>'+products[k]+' · '+esc(fmt(b.shortage||b.left))+(b.shortage?' short':' unhandled')+'</button>';
  }).join(''):'';
+ updateResearchButton();
  $('dataMode').textContent='CoI '+game.version;
  $('rowCount').textContent=rows.length;
  $('chain').innerHTML=rows.length?'<div class="gridrow labels"><span>Recipe &amp; machine</span><span>Machines</span><span>Inputs</span><span></span><span>Outputs</span></div>'+recipeRows(plan,rows).map(processRow).join(''):
@@ -279,9 +288,9 @@ function calculate(){
 function render(){
  hideTip();
  document.title=plan.name+" · Captain's Desk";
- $('name').textContent=plan.name;
+ $('name').innerHTML=planIcon(plan,34)+'<span>'+esc(plan.name)+'</span>';
  $('default').innerHTML='Default <b>Tier '+roman[plan.tier]+'</b>'+down;
- $('targets').innerHTML=plan.targets.map(targetRow).join('')||'<div class="empty">Choose a product, then set its net rate or machine count.</div>';
+ $('targets').innerHTML=targetRows(plan).map(targetRow).join('')||'<div class="empty">Choose a product, then set its net rate or machine count.</div>';
  calculate();
  if(!$('layout').hidden)boardUI.refresh();
 }
@@ -307,32 +316,61 @@ document.addEventListener('input',e=>{
  prune(plan);
  calculate();persist();
 });
-// Reorder a view of the recipe list. Commit once on drop for a single undo step.
+// Reorder a view of either list. Commit once on drop for a single undo step.
 function reorderRecipe(from,to){
  const order=recipeRows(plan,result.rows).slice();
  if(from===to||to<0||to>=order.length)return;
  order.splice(to,0,order.splice(from,1)[0]);
  change(next=>{next.recipeOrder=order});
 }
+function reorderTarget(from,to){
+ const order=targetRows(plan).map(t=>t.p);
+ if(from===to||to<0||to>=order.length)return;
+ order.splice(to,0,order.splice(from,1)[0]);
+ change(next=>{next.targetOrder=order});
+}
 const chain=$('chain');
 let dragRow=null;
-chain.addEventListener('keydown',e=>{
- if(dragRow||!e.target.matches('.reorder')||!['ArrowUp','ArrowDown'].includes(e.key))return;
- e.preventDefault();
- const id=e.target.closest('.gridrow').dataset.recipe,from=recipeRows(plan,result.rows).indexOf(id);
- reorderRecipe(from,from+(e.key==='ArrowUp'?-1:1));
- const handle=chain.querySelector('[data-recipe="'+id+'"] .reorder');
- handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest'});
-});
-chain.addEventListener('pointerdown',e=>{
- const handle=e.target.closest('.reorder');
- if(!handle||e.button!==0||dragRow)return;
- e.preventDefault();finishEdit();hideTip();clearTrace();
- const row=handle.closest('.gridrow'),rows=[...chain.querySelectorAll('.gridrow[data-recipe]')];
- const from=rows.indexOf(row),boxes=rows.map(n=>n.getBoundingClientRect());
- dragRow={row,rows,from,to:from,boxes,start:e.clientY,y:e.clientY,scroll:window.scrollY,pointer:e.pointerId};
- chain.setPointerCapture(e.pointerId);
-});
+for(const [list,selector,reorder] of [[chain,'.gridrow[data-recipe]',reorderRecipe],[$('targets'),'.target',reorderTarget]]){
+ list.addEventListener('keydown',e=>{
+  if(dragRow||!e.target.matches('.reorder')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  e.preventDefault();
+  const handles=[...list.querySelectorAll('.reorder')],from=handles.indexOf(e.target);
+  const to=from+(e.key==='ArrowUp'?-1:1);
+  if(!handles[to])return;
+  reorder(from,to);
+  const handle=list.querySelectorAll('.reorder')[to];
+  handle.focus({preventScroll:true});handle.scrollIntoView({block:'nearest'});
+ });
+ list.addEventListener('pointerdown',e=>{
+  const handle=e.target.closest('.reorder');
+  if(!handle||e.button!==0||dragRow)return;
+  e.preventDefault();finishEdit();hideTip();clearTrace();
+  const row=handle.closest(selector),rows=[...list.querySelectorAll(selector)];
+  const from=rows.indexOf(row),boxes=rows.map(n=>n.getBoundingClientRect());
+  dragRow={list,reorder,row,rows,from,to:from,boxes,start:e.clientY,y:e.clientY,scroll:window.scrollY,pointer:e.pointerId};
+  list.setPointerCapture(e.pointerId);
+ });
+ list.addEventListener('pointermove',e=>{
+  const d=dragRow;
+  if(!d||d.pointer!==e.pointerId)return;
+  d.y=e.clientY;
+  if(!d.active){
+   if(Math.abs(d.y-d.start)<4)return;
+   d.active=true;list.classList.add('sorting');d.row.classList.add('lifted');
+  }
+  previewOrder();
+  if(!d.frame)d.frame=requestAnimationFrame(scrollOrder);
+ });
+ list.addEventListener('pointerup',e=>{
+  if(dragRow?.pointer!==e.pointerId)return;
+  if(dragRow.active){dragRow.y=e.clientY;previewOrder()}
+  stopReorder(true);
+ });
+ for(const type of ['pointercancel','lostpointercapture'])list.addEventListener(type,e=>{
+  if(dragRow?.pointer===e.pointerId)stopReorder();
+ });
+}
 function previewOrder(){
  const d=dragRow;
  const {row,rows,boxes,from}=d,box=boxes[from];
@@ -359,34 +397,15 @@ function scrollOrder(){
  window.scrollBy(0,Math.sign(delta)*Math.min(18,Math.ceil(Math.abs(delta)/3)));
  if(window.scrollY!==before){previewOrder();d.frame=requestAnimationFrame(scrollOrder)}
 }
-chain.addEventListener('pointermove',e=>{
- const d=dragRow;
- if(!d||d.pointer!==e.pointerId)return;
- d.y=e.clientY;
- if(!d.active){
-  if(Math.abs(d.y-d.start)<4)return;
-  d.active=true;chain.classList.add('sorting');d.row.classList.add('lifted');
- }
- previewOrder();
- if(!d.frame)d.frame=requestAnimationFrame(scrollOrder);
-});
 function stopReorder(drop=false){
  const d=dragRow;if(!d)return;
  dragRow=null;
  if(d.frame)cancelAnimationFrame(d.frame);
- if(chain.hasPointerCapture(d.pointer))chain.releasePointerCapture(d.pointer);
- chain.classList.remove('sorting');d.row.classList.remove('lifted');
+ if(d.list.hasPointerCapture(d.pointer))d.list.releasePointerCapture(d.pointer);
+ d.list.classList.remove('sorting');d.row.classList.remove('lifted');
  for(const n of d.rows)n.style.transform='';
- if(drop&&d.active)reorderRecipe(d.from,d.to);
+ if(drop&&d.active)d.reorder(d.from,d.to);
 }
-chain.addEventListener('pointerup',e=>{
- if(dragRow?.pointer!==e.pointerId)return;
- if(dragRow.active){dragRow.y=e.clientY;previewOrder()}
- stopReorder(true);
-});
-for(const type of ['pointercancel','lostpointercapture'])chain.addEventListener(type,e=>{
- if(dragRow?.pointer===e.pointerId)stopReorder();
-});
 window.addEventListener('blur',()=>stopReorder());
 window.addEventListener('resize',()=>stopReorder());
 function showTip(el){
@@ -486,7 +505,7 @@ function naming(title,name,fn,confirm='Save'){
  formBox(title,'<label>Plan name<input class="field" name="name" autofocus required maxlength="70" pattern=".*\\S.*" value="'+esc(name)+'"></label>',confirm,d=>fn(d.get('name').trim()));
 }
 function plans(button){
- openBox('Your plans',menu(db.plans.map((p,i)=>option('switch',i,ico('folder'),p.name,p.targets.length+' target'+(p.targets.length===1?'':'s'),i===db.index)).join(''))+
+ openBox('Your plans',menu(db.plans.map((p,i)=>option('switch',i,planIcon(p,26),p.name,p.targets.length+' target'+(p.targets.length===1?'':'s'),i===db.index)).join(''))+
  menu(option('new','',ico('plus'),'New plan')+option('rename','',ico('edit'),'Rename current plan')+option('duplicate','',ico('copy'),'Duplicate current plan')+
  option('delete','',ico('trash'),'Delete current plan')),button);
 }
@@ -502,7 +521,7 @@ function files(button){
 }
 function add(){
  let consume=false;
- openBox('Add product','<div class="seg direction"><button class="on" aria-pressed="true">Produce</button><button aria-pressed="false">Consume</button></div><label class="search">'+ico('search',19)+'<input autofocus type="search" autocomplete="off" placeholder="Find a product or recipe" aria-label="Search products"></label><div class="results" id="results"></div>');
+ openBox('Add product','<div class="seg direction"><button class="on" aria-pressed="true">Produce</button><button aria-pressed="false">Consume</button></div><label class="search">'+ico('search',19)+'<input autofocus type="search" autocomplete="off" placeholder="Product, recipe, machine or technology" aria-label="Search products"></label><div class="results" id="results"></div>');
  const selected=new Set(plan.targets.map(t=>t.p));
  const existing=Object.keys(result.balance);
  const items=Object.keys(products).filter(k=>!selected.has(k)).sort((a,b)=>{
@@ -513,16 +532,19 @@ function add(){
   const text=productQuery(q);
   const tokens=text.split(/\s+/);
   const routes=Object.fromEntries(items.map(p=>[p,targetOptions(p,consume)]));
-  const hits=items.filter(k=>routes[k].length&&tokens.every(t=>[products[k],k,...routes[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
+  const hits=items.filter(k=>routes[k].length&&(!text||routes[k].some(id=>{
+   const terms=(products[k]+' '+k+' '+recipeTerms(id)).toLowerCase();
+   return tokens.every(t=>terms.includes(t));
+  })));
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
   hits.sort((a,b)=>score(a)-score(b)||(consume?Number(result.outputs.includes(b))-Number(result.outputs.includes(a)):0));
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
-   const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,tierFor(plan,id)):r.name;
+   const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
    const quick=option('addTarget',key,mat(p,27),products[p],hint,false,ico('plus',16));
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
-  }).join('')||'<div class="empty">No more matching products in the catalog.</div>';
+  }).join('')||'<div class="empty">'+(filtering()?'No matching unlocked recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
@@ -541,12 +563,14 @@ function add(){
  };
 }
 function targetOptions(p,consume){
- return consume?users[p]:makers[p].filter(id=>outputsFor(recipes[id],result.rows)[p]);
+ const ids=consume?users[p]:makers[p].filter(id=>outputsFor(recipes[id],result.rows)[p]);
+ return filtering()?ids.filter(id=>choiceTier(id)!==null):ids;
 }
 function preferred(p,consume=false){
- if(consume)return plan.sinks[p]||disposal[p]||users[p].find(id=>!Object.keys(recipes[id].o).length)||users[p].find(id=>result.rows.includes(id))||users[p][0];
- const options=targetOptions(p,false);
- return (options.includes(plan.sources[p])&&plan.sources[p])||options.find(id=>result.rows.includes(id))||primary[p]||options[0];
+ const options=targetOptions(p,consume);
+ const allowed=id=>options.includes(id)?id:null;
+ if(consume)return allowed(plan.sinks[p])||allowed(disposal[p])||options.find(id=>!Object.keys(recipes[id].o).length)||options.find(id=>result.rows.includes(id))||options[0];
+ return allowed(plan.sources[p])||options.find(id=>result.rows.includes(id))||allowed(primary[p])||options[0];
 }
 function alternatives(key,button){
  const consume=key.startsWith('-'),p=consume?key.slice(1):key;
@@ -556,8 +580,8 @@ function alternatives(key,button){
  layer.querySelectorAll('.alternatives').forEach(n=>n.setAttribute('aria-expanded','false'));
  if(!expand)return;
  box.innerHTML=targetOptions(p,consume).map(id=>{
-  const r=recipes[id],t=tierFor(plan,id);
-  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
+  const r=recipes[id],t=choiceTier(id);
+  return '<button class="option"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
  }).join('');
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
@@ -566,6 +590,7 @@ function addTarget(key){
  const consume=key.startsWith('-'),[p,selected]=(consume?key.slice(1):key).split(':');
  change(next=>{
   const id=selected||preferred(p,consume);
+  attachChoice(next,id);
   next[consume?'sinks':'sources'][p]=id;
   const rate=consume?-recipes[id].i[p]:outputsFor(recipes[id],result.rows)[p];
   if(!rate)throw Error('The estimated feed contains no '+products[p].toLowerCase()+'.');
@@ -593,10 +618,10 @@ function routePicker(side,p,button){
  if(!isTarget)content+=menu(option('route',side+':'+p+':',ico(source?'ins':'outs',20),source?'Import as needed':'Keep as output',source?'Import the remaining demand':'Leave surplus available for export',!id));
  if(options.length){
   content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
-   const r=recipes[rid],t=tierFor(plan,rid);
-   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+   const r=recipes[rid],t=choiceTier(rid);
+   return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
- }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
+ }else content+=filtering()?explain('No unlocked '+(source?'producer':'consumer')+'.')+menu(option('research','',ico('flask'),'Check research')):explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||result.yields[id][p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
@@ -615,7 +640,7 @@ function route(key){
  const [side,p,id]=key.split(':'),old=plan[side][p];
  if(old===id)return;
  change(next=>{
-  if(id)next[side][p]=id;else delete next[side][p];
+  if(id){attachChoice(next,id);next[side][p]=id}else delete next[side][p];
   if(id&&next.targets.some(t=>t.p===p&&targetSide(t)===side&&t.mode==='count')){
    if(result.locked[id]&&result.locked[id]!==p)throw Error('Edit the rate for one of these shared targets first.');
    delete next.fixed[id];
@@ -627,7 +652,7 @@ function tierPicker(id,button){
   const choices=[1,2,3,4,5].map(t=>option('tier',':'+t,ico('factory',21),'Tier '+roman[t],'',plan.tier===t)).join('');
   return openBox('Default machine tier',explain('Applies to all recipes without an override. The nearest available tier is used when necessary.')+menu(choices),button);
  }
- const r=recipes[id],alternatives=machineAlternatives(id,result);
+ const r=recipes[id],alternatives=machineAlternatives(id,result).filter(other=>availableTiers(other).length);
  const choice=(rid,t)=>{
   const candidate=recipes[rid],same=rid===id,current=same&&(r.tiers.length===1||t===plan.tiers[id]);
   const key=same?id+':'+t:id+':'+rid+':'+t;
@@ -638,13 +663,14 @@ function tierPicker(id,button){
    plant(rid,34,t)+'<span>'+esc(label)+'<div class="hint">'+esc(detail)+'</div>'+formula(rid,multiplier(rid,t))+'</span>'+
    (current?ico('check',16):'')+'</button>';
  };
- let choices=r.tiers.length>1?option('tier',id+':0',ico('reset'),'Use default',machineName(r,tierFor({...plan,tiers:{}},id)),!plan.tiers[id]):'';
- choices+=[id,...alternatives].map(rid=>recipes[rid].tiers.map(t=>choice(rid,t)).join('')).join('');
- openBox('Change machine',menu(choices),button);
+ const suggested=availableDefault(plan,id);
+ let choices=r.tiers.length>1&&suggested!==null?option('tier',id+':0',ico('reset'),'Use default',machineName(r,suggested),!plan.tiers[id]&&tierFor(plan,id)===suggested):'';
+ choices+=[id,...alternatives].map(rid=>availableTiers(rid).map(t=>choice(rid,t)).join('')).join('');
+ openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines unlocked')),button);
 }
 function replaceMachine(key){
  const [id,rid,t]=key.split(':');
- if(!machineAlternatives(id,result).includes(rid)||!recipes[rid].tiers.includes(Number(t)))return;
+ if(!machineAlternatives(id,result).includes(rid)||!availableTiers(rid).includes(Number(t)))return;
  change(next=>{
   for(const {side,p} of result.links[id])next[side][p]=rid;
   if(own(next.fixed,id))next.fixed[rid]=next.fixed[id];
@@ -677,9 +703,10 @@ function sourceList(){
 function help(){
  openBox('How to plan', '<div class="block"><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
+ '<p><b>Research.</b> Search for a technology, building, product or recipe. Check a technology to include its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
- '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag a recipe by its handle or machine icon to reorder the list. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
+ '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
  '<p><b>Layout.</b> Drag a box or Shift-click to select several machines. Drag the selection to move it. Right-drag or hold Space and drag to pan. On Mac, slide two fingers to pan and pinch to zoom. Select the hand tool to pan over machines. Press R to rotate or F to fit. Auto-arrange restores the generated layout.</p>'+
  '<p><b>Keep your work.</b> Plans save in this browser when storage is available. Use File to export a backup or move a plan to another device. Click the plan name to switch, rename or duplicate.</p></div>');
 }
@@ -731,6 +758,7 @@ async function showBlueprint(name,items){
 }
 function action(a,k,button){
  switch(a){
+ case 'research':return researchDialog();
  case 'plans':return plans(button);
  case 'files':return files(button);
  case 'help':return help();
@@ -777,7 +805,15 @@ function action(a,k,button){
  case 'tier':return change(next=>{
   const [id,v]=k.split(':'),t=Number(v);
   if(id&&recipes[id].tiers.length===1)return;
-  if(!id)next.tier=t;else if(!t)delete next.tiers[id];else next.tiers[id]=t;
+  if(!id){
+   next.tier=t;
+   if(filtering())for(const rid of result.rows){
+    if(own(plan.tiers,rid))continue;
+    if(availableDefault(next,rid)!==null)applyAvailableDefault(next,rid);
+    else if(tierFor(next,rid)!==tierFor(plan,rid))next.tiers[rid]=tierFor(plan,rid);
+   }
+  }else if(!t)applyAvailableDefault(next,id);
+  else if(availableTiers(id).includes(t))next.tiers[id]=t;
   preserveTargetCounts(next);
  });
  case 'auto':return change(next=>{

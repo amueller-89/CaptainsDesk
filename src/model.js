@@ -41,7 +41,19 @@ function recipeRows(plan,rows){
  const remaining=new Set(rows);
  return plan.recipeOrder.filter(id=>remaining.delete(id)).concat([...remaining]);
 }
+function targetRows(plan){
+ if(!plan.targetOrder)return plan.targets;
+ const remaining=new Map(plan.targets.map(t=>[t.p,t])),ordered=[];
+ for(const p of plan.targetOrder){
+  if(remaining.has(p)){ordered.push(remaining.get(p));remaining.delete(p)}
+ }
+ return ordered.concat([...remaining.values()]);
+}
 function prune(plan){
+ if(plan.targetOrder){
+  if(plan.targets.length<2)delete plan.targetOrder;
+  else plan.targetOrder=targetRows(plan).map(t=>t.p);
+ }
  const {rows,links}=network(plan);
  if(plan.recipeOrder){
   if(rows.length<2)delete plan.recipeOrder;

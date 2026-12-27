@@ -1,0 +1,102 @@
+// Exercise the shipped library, research gates and picker actions together.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const js=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
+const section=(a,b)=>js.slice(js.indexOf(a),js.indexOf(b));
+const code=js.slice(0,js.indexOf('try{\n const saved='))+
+ section('function change(','function switchPlan(')+section('function tip(','function calculate(')+
+ section('function reorderRecipe(',"const chain=$('chain')")+
+ section('const menu=','function formBox(')+section('function targetOptions(','function fix(')+
+ section('function action(',"document.addEventListener('click'");
+Function('assert','document',code+`
+ function persist(){} function finishEdit(){} function dismiss(){} function render(){result=solve(plan)}
+ function toast(message){throw Error(message)}
+ let menuHtml;
+ function openBox(title,body){menuHtml=body}
+ function start(p){plan=p;db=loadLibrary({plans:[p]},false);historyBack=[];historyNext=[];render()}
+ const select=id=>{db.research=toggleResearch(db.research,id)};
+ const reload=()=>{db=loadLibrary(clone(db),false);plan=db.plans[db.index];render()};
+ start(blank());
+ assert.equal(researchIds.length,209);
+ assert.equal(db.research.all,true);
+ assert.equal(db.research.ids.length,5);
+ assert.equal(researchMatches('steel smelting')[0].id,'ResearchSteelSmelting');
+ assert.equal(researchMatches('steel casting')[0].id,'ResearchSteelSmelting');
+ assert.equal(researchMatches('LARGE crusher')[0].id,'ResearchAdvancedSmelting');
+ assert.equal(researchMatches('cooled caster')[0].id,'ResearchSteelSmelting');
+ assert.equal(researchMatches('zzzunknown').length,0);
+ assert(recipeTerms('wsteel').includes('Advanced smelting'));
+ for(const key of researchIds){
+  const node=research[key],progress=toggleResearch(researchState(),key);
+  assert(progress.ids.includes(key));
+  assert(parentsMet(node,new Set(progress.ids)));
+  assert(researchMatches(node.name).some(match=>match.id===key));
+  if(node.icon)assert(artwork[node.icon]);
+ }
+ db.research.all=false;
+ assert.equal(targetOptions('steel',false).length,0);
+ assert.deepEqual(targetOptions('moltenIron',false),['wironscrap']);
+ assert.equal(preferred('moltenIron'),'wironscrap');
+ assert.equal(preferred('sour',true),undefined);
+ assert.deepEqual(availableTiers('sortrecyclables'),[]);
+ select('ResearchSteelSmelting');
+ assert.deepEqual(availableTiers('wsteel'),[1]);
+ assert.deepEqual(availableTiers('wair'),[1]);
+ assert(!recipeTerms('wsteel').includes('Advanced smelting'));
+ assert.equal(choiceTier('wsteel'),1);
+ assert.equal(preferred('moltenSteel'),'woxygen');
+ addTarget('steel');
+ assert.equal(tierFor(plan,'wsteel'),1);
+ assert.equal(plan.targets[0].value,12);
+ route('sources:moltenSteel:woxygen');
+ tierPicker('wsteel');
+ assert(!menuHtml.includes('Cooled caster II'));
+ tierPicker('woxygen');
+ assert(!menuHtml.includes('Oxygen furnace II'));
+ const baseline=clone(plan),saved=db.research.ids;
+ db.research.all=true;reload();
+ assert.deepEqual(plan,baseline);
+ assert.deepEqual(db.research.ids,saved);
+ assert.deepEqual(availableTiers('wsteel'),[1,2]);
+ db.research.all=false;reload();
+ assert.deepEqual(availableTiers('wsteel'),[1]);
+ select('ResearchAdvancedSmelting');
+ assert.deepEqual(availableTiers('wsteel'),[1,2]);
+ tierPicker('wsteel');assert(menuHtml.includes('Cooled caster II'));
+ action('tier','wsteel:0');
+ assert.equal(tierFor(plan,'wsteel'),2);
+ assert.equal(result.count.wsteel,1);
+ const current=clone(plan),before=structuredClone(result);
+ select('ResearchResearchLab2');
+ assert(!db.research.ids.includes('ResearchAdvancedSmelting'));
+ assert.deepEqual(availableTiers('wsteel'),[]);
+ reload();assert.deepEqual(plan,current);assert.deepEqual(result,before);
+ // Alternative parents survive losing one route. Other recipes need two groups.
+ db.research=researchState({all:false});
+ select('ResearchResearchLab3');select('ResearchFermentation');
+ assert(!db.research.ids.includes('ResearchCornCrop'));
+ select('ResearchCornCrop');select('ResearchResearchLab3');
+ assert(db.research.ids.includes('ResearchFermentation'));
+ select('ResearchCornCrop');assert(!db.research.ids.includes('ResearchFermentation'));
+ db.research={all:false,ids:['ResearchSaltProduction']};
+ assert.deepEqual(availableTiers('wbrinemix'),[]);
+ db.research.ids.push('ResearchGlassSmelting');
+ assert.deepEqual(availableTiers('wbrinemix'),[1]);
+ db.research=researchState({all:false,ids:researchIds});
+ for(const r of Object.values(recipes))assert.deepEqual(availableTiers(r.id),r.tiers);
+ start(wikiStarter(true));
+ plan.layout=positions(layoutFor(plan,result));
+ const original=clone(plan),balance=structuredClone(result);
+ assert(planIcon(plan,26).includes('#mat-cp3'));
+ reorderTarget(1,0);
+ assert(planIcon(plan,26).includes('#mat-vp2'));
+ assert.deepEqual(result,balance);
+ assert.deepEqual(plan.layout,original.layout);
+ assert.deepEqual(validate(clone(plan)),plan);
+ assert.throws(()=>validate({...plan,targetOrder:['unknown']}));
+ assert.throws(()=>validate({...plan,targetOrder:['cp3','cp3']}));
+ travel(true);assert.deepEqual(plan,original);
+ travel(false);reload();assert.equal(targetRows(plan)[0].p,'vp2');
+ action('remove','vp2');assert.equal(targetRows(plan)[0].p,'cp3');
+ assert(!plan.targetOrder.includes('vp2'));
+`)(assert,{getElementById(){return {focus(){},select(){}}}});
+console.log('Research graph, search, tier filtering, unlock persistence and target icons passed.');

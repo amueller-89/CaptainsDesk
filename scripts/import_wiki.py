@@ -114,6 +114,61 @@ def scrap_content(recipes, materials, keys):
             assert r['scrap'], r['proto']
 
 
+def research_tree(z, nodes, processes, buildings, recipes, machines, keys):
+    # The export already simplifies each machine's requirements. Every
+    # group is required, with alternative technologies within one group.
+    names = {row['id']: row.get('name', row['id'])
+             for f in z.namelist() if f.startswith('entities/') and f.endswith('.json')
+             for row in json.loads(z.read(f))['entities']}
+    tree = {}
+    recipe_keys = {v['proto']: k for k, v in recipes.items()}
+    icons = {**{k: 'mat-' + v for k, v in keys.items()}, **{k: 'plant-' + k for k in machines}}
+    for key, node in sorted(nodes.items(), key=lambda pair: pair[1]['order']):
+        parents = node.get('parents', []).copy()
+        conditions = []
+        for c in node.get('unlockingConditions', []):
+            if c['type'] == 'protoRequired':
+                if c['proto'] in nodes:
+                    if c['proto'] not in parents:
+                        parents.append(c['proto'])
+                else:
+                    conditions.append(names[c['proto']])
+            elif c['type'] == 'productTotal':
+                conditions.append(str(c['quantity']) + ' ' + names[c['product']])
+            else:
+                assert c['type'] == 'spaceStationTier'
+                conditions.append('Space station tier ' + str(c['tier']))
+        assert all(p in tree for p in parents)
+        entities = list(dict.fromkeys(names[u['proto']] for u in node.get('unlocks', []) if 'proto' in u))
+        entry = dict(name=node['name'], **node['grid'], parents=parents, entities=entities)
+        direct = list(dict.fromkeys(recipe_keys[u['recipe']] for u in node.get('unlocks', []) if 'recipe' in u))
+        if direct:
+            entry['recipes'] = direct
+        for proto in node.get('iconProtos', []):
+            if proto in icons:
+                entry['icon'] = icons[proto]
+                break
+        if node['anyParentCanUnlock']:
+            entry['any'] = True
+        if node['unlockedFromStart']:
+            entry['start'] = True
+        if conditions:
+            entry['conditions'] = conditions
+        tree[key] = entry
+    for recipe in recipes.values():
+        for variant in recipe['variants'].values():
+            machine = variant['machine']
+            if recipe.get('buildingOnly'):
+                requirements = [buildings[machine]['unlockedBy']]
+            else:
+                row = next(m for m in processes[recipe['proto']]['machines'] if m['machine'] == machine)
+                requirements = [group['anyOf'] for group in row.get('requiredResearch', [])]
+            assert all(group and set(group) <= tree.keys() for group in requirements)
+            if requirements:
+                variant['requires'] = requirements
+    return tree
+
+
 def convert(z):
     manifest = json.loads(z.read('manifest.json'))
     if (manifest['formatVersion'] != 2 or manifest['difficulty'] != 'Normal'
@@ -194,6 +249,7 @@ def convert(z):
     assert not pairs
     recycling_recipes(recipes, machines, buildings, keys, icon)
     scrap_content(recipes, materials, keys)
+    tree = research_tree(z, read('researchNode'), processes, buildings, recipes, machines, keys)
     constants = read('constant')
     edicts = read('edict')
     recycling = dict(base=constants['Constant_RecyclingRatioBase']['value'],
@@ -205,7 +261,7 @@ def convert(z):
     meta = dict(version=manifest['game']['version'], difficulty=manifest['difficulty'],
                 build=manifest['game']['build'])
     data = js('game', meta) + js('recycling', recycling) + js('products', products) + js('machines', machines) + js('recipes', recipes)
-    return HEADER + data, images
+    return HEADER + data + js('research', tree), images
 
 
 def main():
