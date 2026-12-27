@@ -10,7 +10,7 @@ for idx,case in enumerate(json.load(open(sys.argv[1]))):
         return (0,None)
     bounds=[bound(r) for r in case['rows']]+[(0,None)]*(k*2)
     costs=[[0]*n+case['unfixed']+[0]*k,[0]*n+case['source']+[0]*k,
-           [0]*n+case['consume']*2,[0]*(n+k)+case['sink'],[0]*(n+k)+case['competing'],
+           [0]*n+case['consume']*2,[0]*(n+k)+case['sink'],[0]*n+case['handlerImport']+case['competing'],
            [0]*n+[1]*k+[0]*k,[1]*n+[0]*(2*k)]
     for j,c in enumerate(costs):
         v=linprog(c,A_eq=A,b_eq=b,bounds=bounds,method='highs')

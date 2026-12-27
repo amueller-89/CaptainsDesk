@@ -3,6 +3,29 @@ const {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarte
  ['model','catalog','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
  ';return {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
+// A disposal route can return useful inputs. Remelt the actual byproduct
+// and supply the balance from glass mix, even when cullet is cheaper.
+const glass=require('./plans')(blank).glass;
+for(const fresh of ['wglassbf','wglassbf2','wglassarc','wglassarc2']){
+ for(const handler of ['wcullet','wcullet2','wculletarc','wculletarc2']){
+  const q={...glass,sources:{glass:'wglass',moltenGlass:fresh},sinks:{brokenGlass:handler}};
+  const {balance,count,issues}=solve(q);
+  eq(balance.glass.made,36);eq(balance.brokenGlass.made,36);
+  eq(balance.brokenGlass.used,36);eq(balance.brokenGlass.input,0);
+  eq(balance.moltenGlass.used,72);eq(balance.glassMix.input,60);
+  eq(count[fresh]*factor(q,fresh)*recipes[fresh].o.moltenGlass,48);
+  eq(count[handler]*factor(q,handler)*recipes[handler].o.moltenGlass,24);
+  assert.deepEqual(issues,[]);
+ }
+}
+const extra=solve({...glass,targets:[...glass.targets,{p:'brokenGlass',mode:'rate',value:-12}]});
+eq(extra.balance.brokenGlass.input,12);eq(extra.balance.brokenGlass.used,48);
+eq(extra.balance.glassMix.input,50);assert.deepEqual(extra.issues,[]);
+const pinned=solve({...glass,fixed:{wcullet:2}});
+eq(pinned.balance.brokenGlass.input,36);eq(pinned.balance.glass.made,36);
+const tight=solve({...glass,fixed:{wglassbf:1}});
+eq(tight.balance.brokenGlass.input,36);eq(tight.balance.glass.made,36);
+assert.deepEqual(tight.issues,[]);
 let t=dieselPlan(),r=solve(t);
 eq(r.installed,18);eq(r.balance.diesel.made,72);eq(r.kw,2480);eq(r.workers,124);
 assert.deepEqual(r.issues,[]);
@@ -68,6 +91,8 @@ for(let n=0;n<480;n++){
  const total=fn=>keys.reduce((sum,p)=>sum+fn(res.balance[p],p),0);
  const consumes=p=>res.target[p]<0;
  const competing=competingSupplies(t,rows,res.links,t.fixed);
+ const handlerImport=p=>!!t.sinks[p]&&!t.sources[p]&&!consumes(p)&&
+  !(t.sinks[p] in t.fixed)&&res.links[t.sinks[p]].length===1;
  const avoidable=p=>competing.has(p)&&!consumes(p);
  cases.push({keys,rows,fixed:t.fixed,
   A:keys.map(p=>rows.map(id=>((res.yields[id][p]||0)-(recipes[id].i[p]||0))*factor(t,id))),
@@ -76,10 +101,11 @@ for(let n=0;n<480;n++){
   unfixed:keys.map(p=>Number(!!t.sources[p]&&!consumes(p)&&!(t.sources[p] in t.fixed))),
   consume:keys.map(p=>Number(consumes(p))),
   sink:keys.map(p=>Number(!!t.sinks[p]&&!consumes(p))),
+  handlerImport:keys.map(p=>Number(handlerImport(p))),
   competing:keys.map(p=>Number(avoidable(p))),
   cost:[total((b,p)=>(t.sources[p] in t.fixed)?0:b.shortage),total(b=>b.shortage),
    total(b=>b.consume?b.over+b.left:0),total(b=>b.consume?0:b.left),
-   total((b,p)=>avoidable(p)?b.excess:0),
+   total((b,p)=>(avoidable(p)?b.excess:0)+(handlerImport(p)?b.input:0)),
    total(b=>b.consume?b.over:b.input),res.machines]});
 }
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(cases));

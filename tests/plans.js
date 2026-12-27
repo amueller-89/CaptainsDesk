@@ -1,6 +1,9 @@
 // Test-only plans. Return fresh objects so edits in one check never leak into another.
 module.exports=function regressionPlans(blank){
  return {
+  glass:{...blank('Glass with cullet return',1),
+   targets:[{p:'glass',mode:'rate',value:36}],
+   sources:{glass:'wglass',moltenGlass:'wglassbf'},sinks:{brokenGlass:'wcullet'}},
   steam:{...blank('Sour water and electrolysis',1),
    targets:[{p:'sour',mode:'rate',value:-36}],
    sources:{steamHigh:'wsteame'},sinks:{sour:'wstrip',water:'wwatercell'}},

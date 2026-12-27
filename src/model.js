@@ -158,14 +158,20 @@ function solve(plan){
   const a=n+2*i;
   row[a]=sign;row[a+1]=-sign;
   A.push(row);b.push(Math.abs(rhs));basis.push(rhs<0?a+1:a);
-  // After shortages, signed targets and assigned surplus, avoid making extra
-  // supply (e.g. steam) to use up a handler's input. Then minimize imports and time.
+  // Before minimizing total imports and time, avoid feeding surplus handlers
+  // with imports (e.g. broken glass) or making unnecessary supply (e.g. steam).
+  // Explicit consumption and assigned sources have their own priorities.
   // A bottleneck in a pinned producer should surface there, not as an
   // arbitrary cancellation of the requested downstream recipe.
   const bottleneck=required(p)&&own(fixed,plan.sources[p]);
   const exact=netConsumption.has(p)?1:0;
-  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,0,1,0],
-            [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,required(p)&&competing.has(p)?1:0,0,0]);
+  const surplus=plan.sinks[p]&&!consumers.has(p);
+  // A fixed handler or one selected as a supplier has an independent job.
+  // Discouraging its input can force the upstream plant to overproduce.
+  const handler=plan.sinks[p];
+  const handlerImport=surplus&&!plan.sources[p]&&!own(fixed,handler)&&links[handler]?.length===1?1:0;
+  cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,handlerImport,1,0],
+            [0,0,exact,surplus?1:0,required(p)&&competing.has(p)?1:0,0,0]);
  }
  // Measure activity in units of the largest material flow during pivots.
  // This keeps high-throughput sorters and fractional yields on similar scales.
