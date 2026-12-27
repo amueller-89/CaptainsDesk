@@ -302,7 +302,7 @@ const boardUI=(()=>{
   $('mapStats').innerHTML='<b>'+result.installed+' machine'+(result.installed===1?'':'s')+'</b>'+(items.length?'<span>'+b.w+' × '+b.h+' tiles</span>':'');
   $('mapEmpty').hidden=!!items.length;
   $('emptyText').textContent=result.installed>layoutLimit?'Layout supports up to '+layoutLimit+' machines. Reduce production to continue.':'Add a production target to place machines.';
-  $('arrange').disabled=!items.length;
+  $('arrange').disabled=$('generateBlueprint').disabled=!items.length;
   if(reset||autofit)fit();
  }
  function show(on){
@@ -439,6 +439,7 @@ const boardUI=(()=>{
  $('fit').onclick=fit;$('zoomValue').onclick=()=>zoom(20);
  $('zoomIn').onclick=()=>zoom(scale*1.25);$('zoomOut').onclick=()=>zoom(scale/1.25);
  $('rotate').onclick=rotate;
+ $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
  $('selection').onclick=e=>{if(e.target.id==='clearSelection')select(new Set())};
  $('arrange').onclick=()=>{
   select(new Set());change(next=>delete next.layout);fit();

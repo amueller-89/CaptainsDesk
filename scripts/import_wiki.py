@@ -78,7 +78,7 @@ def recycling_recipes(recipes, machines, buildings, keys, icon):
             proto = 'Office' if rid == 'recycleoffice' else machine
             if machine == 'WasteSortingPlant':
                 proto += ' / ' + src
-            r = recipes.setdefault(rid, dict(proto=proto,
+            r = recipes.setdefault(rid, dict(proto=proto, buildingOnly=True,
                                              name=name, i={src: 1}, o={}, variants={}, variable=variable))
             tier = b.get('tier', 1)
             assert tier not in r['variants'] and r['i'] == {src: 1}

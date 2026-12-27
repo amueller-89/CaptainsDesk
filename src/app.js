@@ -710,6 +710,25 @@ $('upload').onchange=async e=>{
   create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
+async function showBlueprint(name,items){
+ const {w,h}=bounds(items);
+ let code;
+ try{code=await encodeBlueprint(name,items)}
+ catch(err){toast('Blueprint failed. '+err.message);return}
+ openBox('Buildings only','<div class="block"><p>'+items.length+' building'+(items.length===1?'':'s')+' · '+w+' × '+h+' tiles</p>'+
+  '<textarea id="blueprintString" class="field" rows="4" aria-label="Blueprint string" readonly spellcheck="false"></textarea>'+
+  '<p>In game, press F4 and choose <b>Import from string</b>.</p></div>'+
+  '<div class="dialogActions"><button class="neutral" id="saveBlueprint">Save .txt</button>'+
+  '<button class="primary" autofocus id="copyBlueprint">'+ico('copy')+'Copy string</button></div>');
+ const field=$('blueprintString');
+ field.value=code;
+ field.onclick=()=>field.select();
+ $('copyBlueprint').onclick=async()=>{
+  try{await navigator.clipboard.writeText(code);toast('Blueprint copied')}
+  catch{field.focus();field.select();toast('String selected. Press Ctrl+C or ⌘C to copy.')}
+ };
+ $('saveBlueprint').onclick=()=>saveFile(code,(name.replace(/[^\p{L}\p{N} -]/gu,'')||'blueprint')+'.txt','text/plain');
+}
 function action(a,k,button){
  switch(a){
  case 'plans':return plans(button);
@@ -779,7 +798,7 @@ document.addEventListener('keydown',e=>{
  if(!layer.hidden){
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
   if(e.key==='Tab'){
-   const list=[...layer.querySelectorAll('button:not(:disabled),input')],first=list[0],last=list.at(-1);
+   const list=[...layer.querySelectorAll('button:not(:disabled),input,textarea')],first=list[0],last=list.at(-1);
    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
    if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
   }

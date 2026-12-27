@@ -8,7 +8,7 @@
 
 ## From layout to blueprint
 
-Start with a buildings-only import string that preserves positions and rotations. Check the decoded layout, then confirm placement in Sandbox. Add belts and pipes once the ports are reliable. Test sustained throughput in-game separately from import success.
+Import the app’s buildings-only exports in Sandbox. Check recipe assignments, placement and rotations against the decoded layouts, including even-sized machines. Add belts and pipes once the ports are reliable. Test sustained throughput in-game separately from import success.
 
 ## Ideas to try
 

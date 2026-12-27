@@ -300,9 +300,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .tabs button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 10px 0;height:3px;background:#ff9854}
 #layout{margin-bottom:20px}
 .mapbar,.zoom,.mapfoot,#selection,#mapStats{display:flex;align-items:center}
-.mapbar{padding:10px 14px;gap:6px;border-bottom:1px solid var(--line)}
+.mapbar{flex-wrap:wrap;padding:10px 14px;gap:6px;border-bottom:1px solid var(--line)}
 .mapbar .seg button{padding:6px 9px}
-.mapbar .neutral{font-size:13px;min-height:34px}
+.mapbar .neutral,#generateBlueprint{font-size:13px;min-height:34px}
+#generateBlueprint{margin-left:6px}
+#blueprintString{font:13px/1.5 ui-monospace,monospace;word-break:break-all;resize:vertical;margin:12px 0;background:#f6f8f6}
 #mapStats,#selection,.mapfoot button{font-size:13px;gap:8px;color:#586669}
 #mapStats b,#selection b{color:var(--ink)}
 #zoomValue{width:50px;height:32px;font-size:13px}
@@ -348,7 +350,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .tabs button{flex:1}
  .mapbar{padding:8px;gap:3px;flex-wrap:wrap}
  .mapbar .divider{display:none}
- .mapbar .neutral{padding:6px 8px;font-size:12px}
+ .mapbar .neutral,#generateBlueprint{padding:6px 8px;font-size:12px}
+ #generateBlueprint{order:8;margin-left:auto}
  .mapbar .icon{width:28px}
  .mapbar .seg button{padding-inline:7px}
  #mapStats{order:6;flex-direction:row;width:100%;justify-content:space-between;margin-top:3px;padding-inline:3px}

@@ -405,9 +405,11 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .tabs button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 10px 0;height:3px;background:#ff9854}
 #layout{margin-bottom:20px}
 .mapbar,.zoom,.mapfoot,#selection,#mapStats{display:flex;align-items:center}
-.mapbar{padding:10px 14px;gap:6px;border-bottom:1px solid var(--line)}
+.mapbar{flex-wrap:wrap;padding:10px 14px;gap:6px;border-bottom:1px solid var(--line)}
 .mapbar .seg button{padding:6px 9px}
-.mapbar .neutral{font-size:13px;min-height:34px}
+.mapbar .neutral,#generateBlueprint{font-size:13px;min-height:34px}
+#generateBlueprint{margin-left:6px}
+#blueprintString{font:13px/1.5 ui-monospace,monospace;word-break:break-all;resize:vertical;margin:12px 0;background:#f6f8f6}
 #mapStats,#selection,.mapfoot button{font-size:13px;gap:8px;color:#586669}
 #mapStats b,#selection b{color:var(--ink)}
 #zoomValue{width:50px;height:32px;font-size:13px}
@@ -453,7 +455,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  .tabs button{flex:1}
  .mapbar{padding:8px;gap:3px;flex-wrap:wrap}
  .mapbar .divider{display:none}
- .mapbar .neutral{padding:6px 8px;font-size:12px}
+ .mapbar .neutral,#generateBlueprint{padding:6px 8px;font-size:12px}
+ #generateBlueprint{order:8;margin-left:auto}
  .mapbar .icon{width:28px}
  .mapbar .seg button{padding-inline:7px}
  #mapStats{order:6;flex-direction:row;width:100%;justify-content:space-between;margin-top:3px;padding-inline:3px}
@@ -585,6 +588,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
     <button id="zoomIn" class="icon" aria-label="Zoom in"><i data-icon="plus"></i></button>
     <button id="fit" class="icon" title="Fit all machines (F)" aria-label="Fit all machines"><i data-icon="fit"></i></button>
    </div>
+   <button id="generateBlueprint" class="primary" disabled><i data-icon="layers"></i>Generate blueprint</button>
   </div>
   <div id="board" tabindex="0" aria-label="Factory floor">
    <svg id="floor" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><g id="flowLayer"></g><g id="world"></g><rect id="marquee" width="0" height="0"/></svg>
@@ -1485,13 +1489,13 @@ const recipes={
  "wtreat":{"proto":"WaterTreatmentT2","name":"Wastewater treatment","i":{"waste":80,"filter":4,"chlorine":8},"o":{"water":60,"sludge":18},"variants":{"1":{"machine":"WaterTreatmentPlant","scale":2.0,"kw":600}}},
  "rwheatdigestion":{"proto":"WheatDigestion","name":"Wheat digestion","i":{"wheat":12},"o":{"gas":12,"compost":1},"variants":{"1":{"machine":"AnaerobicDigester","scale":1.0,"kw":50}}},
  "rwheatmilling":{"proto":"WheatMilling","name":"Wheat milling","i":{"wheat":8},"o":{"flour":8,"feed":1},"variants":{"1":{"machine":"FoodMill","scale":2.0,"kw":120}}},
- "recycleoffice":{"proto":"Office","name":"Office recycling","i":{"officeSupplies":1},"o":{},"variants":{"1":{"machine":"OfficeBuildingT1","kw":250,"scale":2},"2":{"machine":"OfficeBuildingT2","kw":400,"scale":4},"3":{"machine":"OfficeBuildingT3","kw":600,"scale":8}},"variable":["recyclables"],"scrap":{"brokenGlass":0.20833333333333334,"ironScrap":0.16666666666666666,"copperScrap":0.375}},
- "recyclelab1":{"proto":"ResearchLab2","name":"Lab recycling I","i":{"lab1":1},"o":{},"variants":{"1":{"machine":"ResearchLab2","kw":200,"scale":6}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333}},
- "recyclelab2":{"proto":"ResearchLab3","name":"Lab recycling II","i":{"lab2":1},"o":{},"variants":{"2":{"machine":"ResearchLab3","kw":400,"scale":12}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333,"brokenGlass":0.3333333333333333}},
- "recyclelabequipment3":{"proto":"ResearchLab4","name":"Lab recycling III","i":{"labEquipment3":1},"o":{},"variants":{"3":{"machine":"ResearchLab4","kw":600,"scale":24}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.7083333333333334,"brokenGlass":0.375}},
- "recyclelabequipment4":{"proto":"ResearchLab5","name":"Lab recycling IV","i":{"labEquipment4":1},"o":{},"variants":{"4":{"machine":"ResearchLab5","kw":1000,"scale":48}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":1.3541666666666667,"brokenGlass":0.4375,"goldScrap":0.08333333333333333}},
- "sortrecyclables":{"proto":"WasteSortingPlant / recyclables","name":"Sort recyclables","i":{"recyclables":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":144}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]},
- "sortrecyclablespressed":{"proto":"WasteSortingPlant / recyclablesPressed","name":"Sort pressed recyclables","i":{"recyclablesPressed":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":48}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]}
+ "recycleoffice":{"proto":"Office","buildingOnly":true,"name":"Office recycling","i":{"officeSupplies":1},"o":{},"variants":{"1":{"machine":"OfficeBuildingT1","kw":250,"scale":2},"2":{"machine":"OfficeBuildingT2","kw":400,"scale":4},"3":{"machine":"OfficeBuildingT3","kw":600,"scale":8}},"variable":["recyclables"],"scrap":{"brokenGlass":0.20833333333333334,"ironScrap":0.16666666666666666,"copperScrap":0.375}},
+ "recyclelab1":{"proto":"ResearchLab2","buildingOnly":true,"name":"Lab recycling I","i":{"lab1":1},"o":{},"variants":{"1":{"machine":"ResearchLab2","kw":200,"scale":6}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333}},
+ "recyclelab2":{"proto":"ResearchLab3","buildingOnly":true,"name":"Lab recycling II","i":{"lab2":1},"o":{},"variants":{"2":{"machine":"ResearchLab3","kw":400,"scale":12}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333,"brokenGlass":0.3333333333333333}},
+ "recyclelabequipment3":{"proto":"ResearchLab4","buildingOnly":true,"name":"Lab recycling III","i":{"labEquipment3":1},"o":{},"variants":{"3":{"machine":"ResearchLab4","kw":600,"scale":24}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.7083333333333334,"brokenGlass":0.375}},
+ "recyclelabequipment4":{"proto":"ResearchLab5","buildingOnly":true,"name":"Lab recycling IV","i":{"labEquipment4":1},"o":{},"variants":{"4":{"machine":"ResearchLab5","kw":1000,"scale":48}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":1.3541666666666667,"brokenGlass":0.4375,"goldScrap":0.08333333333333333}},
+ "sortrecyclables":{"proto":"WasteSortingPlant / recyclables","buildingOnly":true,"name":"Sort recyclables","i":{"recyclables":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":144}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]},
+ "sortrecyclablespressed":{"proto":"WasteSortingPlant / recyclablesPressed","buildingOnly":true,"name":"Sort pressed recyclables","i":{"recyclablesPressed":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":48}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]}
 };
 
 // The export gives recovery modifiers and scrap equivalents but no per-recipe yields.
@@ -2076,6 +2080,64 @@ function flowShape(path){
   for(const t of len>5?[.5,.25,.75,.17,.83,.33,.67]:[.5])badges.push(toward(a,b,len*t));
  }
  return {d,arrow:'translate('+last+') rotate('+angle+')',badges,pts};
+}
+
+// The planner uses top-left tiles and clockwise turns. CoI uses an anchor
+// tile, north-positive Y and counterclockwise turns from east.
+function blueprintBuildings(items){
+ const buildings=items.map(({id,type,x,y,w,h,r})=>{
+  const base=machines[type].style==='assembly'?3:type.startsWith('ResearchLab')?1:0;
+  return {type,recipe:recipes[id].buildingOnly?null:recipes[id].proto,
+   x:x+Math.floor(w/2),y:-y-Math.floor((h-1)/2),rotation:(base+4-r)%4};
+ });
+ const left=Math.min(...buildings.map(b=>b.x)),bottom=Math.min(...buildings.map(b=>b.y));
+ for(const b of buildings){b.x-=left;b.y-=bottom}
+ return buildings;
+}
+
+async function encodeBlueprint(name,items){
+ if(!items.length||items.length>layoutLimit)throw Error('No layout to export.');
+ if(typeof CompressionStream!=='function')throw Error('Update your browser to generate blueprints.');
+ const bytes=[4],strings=new Map([[null,0]]),utf8=new TextEncoder();
+ function uint(n,out=bytes){
+  if(!Number.isSafeInteger(n)||n<0||n>0xffffffff)throw Error('Invalid blueprint value.');
+  while(n>=128){out.push(128|(n&127));n>>>=7}
+  out.push(n);
+ }
+ function integer(n,out){uint(n<0?-2*n-1:2*n,out)}
+ // Strings are numbered in order of first use across the whole blueprint.
+ function string(s){
+  if(strings.has(s)){uint(strings.get(s));return}
+  uint(strings.size);strings.set(s,strings.size);
+  const data=utf8.encode(s);
+  uint(data.length);bytes.push(...data);
+ }
+ // Known v4 save header. The wiki build number is a separate identifier.
+ string('0.8.5');uint(315);string(name);string("Buildings only. Generated by Captain's Desk.");
+ uint(items.length);
+ for(const [index,b] of blueprintBuildings(items).entries()){
+  // Each entity has five counted groups of typed fields.
+  uint(4);
+  string('OriginalEntityId');integer(10001+index);
+  string('LogisticsInputMode');integer(0);
+  string('LogisticsOutputMode');integer(0);
+  string('GeneralPriority');integer(9);
+  uint(0); // Flags
+  uint(1);string('Prototype');string(b.type);
+  uint(b.recipe?1:0);
+  if(b.recipe){string('Recipes');uint(1);string(b.recipe)}
+  uint(1);string('Transform');
+  const transform=[];
+  for(const n of [b.x,b.y,0,b.rotation,0])integer(n,transform);
+  uint(transform.length);bytes.push(...transform);
+ }
+ bytes.push(0,0,0,0,0);
+ const compressed=new Blob([Uint8Array.from(bytes)]).stream().pipeThrough(new CompressionStream('gzip'));
+ const data=new Uint8Array(await new Response(compressed).arrayBuffer());
+ let binary='';
+ for(let i=0;i<data.length;i+=16384)binary+=String.fromCharCode(...data.subarray(i,i+16384));
+ const body=btoa(binary);
+ return 'B'+body.length+':'+body;
 }
 
 // Generated by scripts/import_wiki.py. Game data and icons © MaFi Games.
@@ -3235,6 +3297,25 @@ $('upload').onchange=async e=>{
   create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
+async function showBlueprint(name,items){
+ const {w,h}=bounds(items);
+ let code;
+ try{code=await encodeBlueprint(name,items)}
+ catch(err){toast('Blueprint failed. '+err.message);return}
+ openBox('Buildings only','<div class="block"><p>'+items.length+' building'+(items.length===1?'':'s')+' · '+w+' × '+h+' tiles</p>'+
+  '<textarea id="blueprintString" class="field" rows="4" aria-label="Blueprint string" readonly spellcheck="false"></textarea>'+
+  '<p>In game, press F4 and choose <b>Import from string</b>.</p></div>'+
+  '<div class="dialogActions"><button class="neutral" id="saveBlueprint">Save .txt</button>'+
+  '<button class="primary" autofocus id="copyBlueprint">'+ico('copy')+'Copy string</button></div>');
+ const field=$('blueprintString');
+ field.value=code;
+ field.onclick=()=>field.select();
+ $('copyBlueprint').onclick=async()=>{
+  try{await navigator.clipboard.writeText(code);toast('Blueprint copied')}
+  catch{field.focus();field.select();toast('String selected. Press Ctrl+C or ⌘C to copy.')}
+ };
+ $('saveBlueprint').onclick=()=>saveFile(code,(name.replace(/[^\p{L}\p{N} -]/gu,'')||'blueprint')+'.txt','text/plain');
+}
 function action(a,k,button){
  switch(a){
  case 'plans':return plans(button);
@@ -3304,7 +3385,7 @@ document.addEventListener('keydown',e=>{
  if(!layer.hidden){
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
   if(e.key==='Tab'){
-   const list=[...layer.querySelectorAll('button:not(:disabled),input')],first=list[0],last=list.at(-1);
+   const list=[...layer.querySelectorAll('button:not(:disabled),input,textarea')],first=list[0],last=list.at(-1);
    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
    if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
   }
@@ -3627,7 +3708,7 @@ const boardUI=(()=>{
   $('mapStats').innerHTML='<b>'+result.installed+' machine'+(result.installed===1?'':'s')+'</b>'+(items.length?'<span>'+b.w+' × '+b.h+' tiles</span>':'');
   $('mapEmpty').hidden=!!items.length;
   $('emptyText').textContent=result.installed>layoutLimit?'Layout supports up to '+layoutLimit+' machines. Reduce production to continue.':'Add a production target to place machines.';
-  $('arrange').disabled=!items.length;
+  $('arrange').disabled=$('generateBlueprint').disabled=!items.length;
   if(reset||autofit)fit();
  }
  function show(on){
@@ -3764,6 +3845,7 @@ const boardUI=(()=>{
  $('fit').onclick=fit;$('zoomValue').onclick=()=>zoom(20);
  $('zoomIn').onclick=()=>zoom(scale*1.25);$('zoomOut').onclick=()=>zoom(scale/1.25);
  $('rotate').onclick=rotate;
+ $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
  $('selection').onclick=e=>{if(e.target.id==='clearSelection')select(new Set())};
  $('arrange').onclick=()=>{
   select(new Set());change(next=>delete next.layout);fit();
