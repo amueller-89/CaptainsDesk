@@ -503,7 +503,11 @@ function place(){
 }
 function openBox(title,body,button=null,slim=false,headAction=''){
  hideTip();clearTrace();
- if(layer.hidden)focusReturn=button||document.activeElement;
+ if(layer.hidden){
+  focusReturn=button||document.activeElement;
+  // Capture keyboard focus before Escape can switch the browser to keyboard mode.
+  if(focusReturn?.matches('.targetActions button:not(:focus-visible)'))focusReturn=null;
+ }
  if(button&&layer.contains(button))button=anchor;
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
  searchHandler=null;modalSubmit=null;
