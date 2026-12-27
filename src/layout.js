@@ -46,7 +46,7 @@ const boardUI=(()=>{
   const html=networks.map(({e,parts,dots},i)=>{
    const color=flowColors[e.p]||['#527695','#a86d42','#527d70','#8266a9','#a25e79'][Object.keys(products).indexOf(e.p)%5];
    const description=endLabel(e.from)+' → '+endLabel(e.to);
-   const name=products[e.p]+' · '+fmt(e.rate)+' / 60 s · '+description;
+   const name=products[e.p]+' · '+(result.balance[e.p].estimate?'≈':'')+fmt(e.rate)+' / 60 s · '+description;
    // Keep the product icon on the shared line and clear of crossings.
    const candidates=parts.flatMap(t=>t.key?[]:t.shape.badges);
    const mid=candidates.find(([u,v])=>
@@ -106,20 +106,21 @@ const boardUI=(()=>{
   const lines=Object.entries(unit[side]);
   if(!lines.length)return '';
   return '<section class="'+(side==='i'?'incoming':'outgoing')+'"><b>'+(side==='i'?'Inputs':'Outputs')+'</b>'+
-   lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+esc(fmt(q))+'</strong></div>').join('')+'</section>';
+   lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+(side==='o'&&recipes[unit.a.id].variable?.includes(p)?'≈':'')+esc(fmt(q))+'</strong></div>').join('')+'</section>';
  }
  function machineTip(key){
-  const u=graph.rates.get(key);
+  const u=graph.rates.get(key),r=recipes[u.a.id];
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
-   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+variableOutputs(recipes[u.a.id]);
+   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
  function transferTip(link,part){
   const {e,description}=link;
-  const branch=part?.key;
+  const branch=part?.key,estimate=result.balance[e.p].estimate,mark=estimate?'≈':'';
   const sub=branch?(part.arrow?'To ':'From ')+endpoint(branch):description;
-  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+esc(fmt(branch?part.rate:e.rate))+' / 60 s</strong></div>'+
+  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+mark+esc(fmt(branch?part.rate:e.rate))+' / 60 s</strong></div>'+
    '<div class="tipSub">'+esc(sub)+'</div>'+
-   (branch?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+esc(fmt(e.rate))+' / 60 s</div>':'');
+   (branch?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+mark+esc(fmt(e.rate))+' / 60 s</div>':'')+
+   (estimate?'<div class="tipSub">≈ '+estimate+'</div>':'');
  }
  function clearHover(){
   if(!hovered)return;
@@ -227,9 +228,9 @@ const boardUI=(()=>{
   const name=machineName(r,tierFor(plan,a.id),short[machines[a.type].style]);
   const size=Math.min(.86,w*1.65/(name.length+1),h*.14);
   const icon=Math.min(h*.49,w*.58,3.8);
-  const flow=o=>Object.keys(o).map(p=>products[p]).join(', ')||'—';
-  const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(r.o);
-  const badge=Object.keys(r.o)[0];
+  const flow=o=>Object.keys(o).filter(p=>o[p]).map(p=>products[p]).join(', ')||'—';
+  const title=label(a)+' · '+r.name+' · '+w+' × '+h+' tiles\nInputs: '+flow(r.i)+'\nOutputs: '+flow(result.yields[a.id]);
+  const badge=Object.keys(result.yields[a.id]).find(p=>result.yields[a.id][p]);
   return '<g class="unitBlock" data-key="'+a.key+'" transform="translate('+a.x+' '+a.y+')" role="img" aria-label="'+esc(title)+'">'+
    '<rect class="selectionRim" width="'+w+'" height="'+h+'" rx=".34"/>'+
    '<rect class="base" width="'+w+'" height="'+h+'" rx=".34" fill="'+fill+'" stroke="'+stroke+'"/>'+

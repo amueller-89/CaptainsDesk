@@ -10,6 +10,12 @@ module.exports=function regressionPlans(blank){
   scrap:{...blank('Iron from pressed scrap'),
    targets:[{p:'ironScrapPressed',mode:'rate',value:-24}],
    sinks:{ironScrapPressed:'rshreddingironscrap',ironScrap:'wironscrap2',moltenIron:'wiron',exhaust:'rsmokestackexhaust'}},
+  maintenance:{...blank('Maintenance recovery'),
+   targets:[{p:'maint1',mode:'rate',value:480}],sources:{maint1:'rmaintenancet1recycling'},
+   sinks:{recyclables:'sortrecyclables'}},
+  pressed:{...blank('Compressed maintenance recovery'),
+   targets:[{p:'maint1',mode:'rate',value:480}],sources:{maint1:'rmaintenancet1recycling'},
+   sinks:{recyclables:'rpressingofrecyclables',recyclablesPressed:'sortrecyclablespressed'}},
   retired:{...blank('Retired waste recycling'),
    targets:[{p:'retiredWaste',mode:'rate',value:-12}],
    sinks:{retiredWaste:'rshreddingretiredwaste'}}

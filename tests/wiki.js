@@ -7,9 +7,9 @@ const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 assert(!defs.includes('undefined'));
 const wiki=Object.values(recipes);
 assert.equal(Object.keys(products).length,225);
-assert.equal(Object.keys(machines).length,88);
-assert.equal(wiki.length,353);
-assert.equal(new Set(wiki.map(r=>r.proto)).size,353);
+assert.equal(Object.keys(machines).length,96);
+assert.equal(wiki.length,360);
+assert.equal(new Set(wiki.map(r=>r.proto)).size,360);
 for(const key of [...Object.keys(products).map(p=>'mat-'+p),...Object.keys(machines).map(m=>'plant-'+m)]){
  assert.equal(Buffer.from(artwork[key],'base64').toString('ascii',8,12),'WEBP');
  assert(defs.includes('id="'+key+'"'));
@@ -35,11 +35,13 @@ for(const r of wiki){
   for(const [side,key] of [['i','used'],['o','made']])for(const [k,n] of Object.entries(r[side])){
    eq(result.balance[k][key],n*v.scale);
   }
-  for(const k of r.variable||[])assert(!result.balance[k]);
+  for(const k of r.variable||[]){
+   assert(result.balance[k].made>0);assert(result.balance[k].estimate);
+  }
  }
 }
-assert.equal(variants,500);
-assert.equal(wiki.filter(r=>r.variable).length,5);
+assert.equal(variants,509);
+assert.equal(wiki.filter(r=>r.variable).length,12);
 for(const [query,id] of [['CPIII','cp3'],['VP II','vp2'],['lab eq 1','lab1'],['Lab Equipment II','lab2'],['CP IV','constructionparts4'],['LE 3','labequipment3'],['VP III','vehicleparts3']]){
  assert.equal(productQuery(query),id);
 }
@@ -80,7 +82,32 @@ eq(solve(steam).balance.steamHigh.made,3);
 eq(solve(scrap).balance.iron.excess,72);
 eq(solve(scrap).balance.coal.input,13.5);
 eq(solve(retired).count.rshreddingretiredwaste,2);
-assert(!solve(retired).balance.recyclables);
+eq(solve(retired).balance.recyclables.made,6);
+assert(solve(retired).balance.recyclables.estimate.includes('glass'));
+const {maintenance,pressed}=require('./plans')(blank);
+for(const q of [maintenance,pressed]){
+ const r=solve(q);
+ assert.deepEqual(r.issues,[]);
+ eq(r.balance.recyclables.made,9);eq(r.balance.recyclables.used,9);
+ eq(r.balance.ironScrap.excess,12);eq(r.balance.copperScrap.excess,6);
+ eq(r.balance.goldScrap.made,0);eq(r.balance.aluminumScrap.made,0);
+ assert(r.balance.recyclables.estimate.includes('50%'));
+ assert(!r.balance.maint1.estimate);
+ assert.deepEqual(validate(q),q);
+}
+eq(solve(pressed).balance.recyclablesPressed.made,3);
+for(const [p,id,value] of [['recyclables','sortrecyclables',-144],['recyclablesPressed','sortrecyclablespressed',-48]]){
+ const q={...blank(),targets:[{p,mode:'rate',value}],sinks:{[p]:id}};
+ const r=solve(q);
+ eq(r.count[id],1);eq(r.workers,32);eq(r.kw,300);
+ eq(r.outputs.reduce((sum,k)=>sum+r.balance[k].made,0),288);
+ assert(r.outputs.every(k=>r.balance[k].estimate.includes('mixed')));
+}
+const cells={...blank(),targets:[{p:'solarCell',mode:'rate',value:-8}],sinks:{solarCell:'rshreddingpolycells',recyclables:'sortrecyclables'}};
+const sorted=solve(cells);
+eq(sorted.balance.brokenGlass.made,2);eq(sorted.balance.ironScrap.made,1);
+eq(sorted.balance.copperScrap.made,0);
+
 const split=solve(brine);
 eq(split.balance.brine.made,72);eq(split.balance.brine.used,72);
 eq(split.balance.salt.made,6);eq(split.balance.chlorine.made,16);

@@ -1,9 +1,39 @@
-// Build both indexes from the exported batches. Variable byproducts stay
-// visible on the row but have no fixed coefficient for the solver.
+// The export gives recovery modifiers and scrap equivalents but no per-recipe yields.
+const recoveryPercent=recycling.base+recycling.edictIII;
+const totalScrap=mix=>Object.values(mix).reduce((a,b)=>a+b,0);
+const press=recipes.rpressingofrecyclables;
+const compression=press.i.recyclables/press.o.recyclablesPressed;
+// Placeholder shares for external or mixed recyclables. A known single feed
+// uses its own material content instead. Both routes conserve total scrap.
+const mixedScrap={ironScrap:.50,copperScrap:.25,aluminumScrap:.05,goldScrap:.02,brokenGlass:.18};
+function sorterYield(r,mix){
+ const total=recycling.scrapPerUnit*(r.i.recyclablesPressed?compression:1);
+ return Object.fromEntries(r.variable.map(p=>[p,total*(mix[p]||0)/totalScrap(mix)]));
+}
+function sortingMix(r,rows){
+ if(r.i.recyclablesPressed&&!rows.includes(press.id))return mixedScrap;
+ const feeds=rows.filter(id=>recipes[id].scrap);
+ return feeds.length===1?recipes[feeds[0]].scrap:mixedScrap;
+}
+function outputsFor(r,rows){
+ return r.sorter?sorterYield(r,sortingMix(r,rows)):r.o;
+}
+function estimateNote(r,rows){
+ if(r.sorter){
+  const mixed=sortingMix(r,rows)===mixedScrap;
+  return mixed?'Estimated mixed scrap split. Actual mix depends on the feed.':'Estimated split based on the input materials.';
+ }
+ return r.i.retiredWaste?'Assumes two glass per unit and '+recoveryPercent+'% recovery.':
+  'Assumes '+recoveryPercent+'% recovery (base + Edict III).';
+}
 const makers={},users={};
 for(const key of Object.keys(products)){makers[key]=[];users[key]=[]}
 for(const [id,r] of Object.entries(recipes)){
  r.id=id;
+ if(r.scrap)r.o.recyclables=totalScrap(r.scrap)*recoveryPercent/100/recycling.scrapPerUnit;
+ else if(r.variable){
+  r.sorter=true;r.o=sorterYield(r,mixedScrap);
+ }
  r.tiers=Object.keys(r.variants).map(Number);
  for(const p of Object.keys(r.i))users[p].push(id);
  for(const p of Object.keys(r.o))makers[p].push(id);
@@ -57,7 +87,7 @@ const primary={sea:'roceanwaterpumping',diesel:'wstage2',crude:'woil',light:'wst
  cp1:'wcpiron',cp2:'wcp2',cp3:'wcp3',parts:'wpartsiron',steel:'wsteel',moltenIron:'wironbf',moltenSteel:'woxygen',oxygen:'wair',nitrogen:'wair',water:'wground',
  steamHigh:'wsteam',sulfur:'wstrip',sour:'wstage1',hydrogen:'wwatercell',brine:'wbrine',moltenCopper:'wcopperbf',
  glass:'wglass',moltenGlass:'wglassbf',slag:'wironbf',chlorine:'wbrinecell',gas:'wstage3',naphtha:'wstage3'};
-const disposal={gas:'rflarefuelgas',sour:'wstrip',trash:'rincinerationofwaste',exhaust:'rsmokestackexhaust'};
+const disposal={recyclables:'sortrecyclables',recyclablesPressed:'sortrecyclablespressed',gas:'rflarefuelgas',sour:'wstrip',trash:'rincinerationofwaste',exhaust:'rsmokestackexhaust'};
 function dieselPlan(){
  const p=blank('Advanced diesel');
  p.targets=[{p:'diesel',mode:'rate',value:72}];

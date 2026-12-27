@@ -199,18 +199,18 @@ function syncTargets(){
   input.value=t.mode===mode||Math.abs(value)<.001?plain(value):Number(value.toFixed(3));
  }
 }
-function part(p,v,source){
+function part(p,v,source,estimate){
  const side=source?'source':'sink',linked=!!plan[side+'s'][p];
  const info=result.balance[p],issue=source?info.shortage||info.over:info.left;
- const label=products[p]+' · '+fmt(v)+' / 60 s · '+(source?'Choose supply':'Choose use');
- return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+'">'+mat(p,21)+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
-}
-function variableOutputs(r){
- return (r.variable||[]).map(p=>'<span class="variable"'+tip(products[p]+' yield varies and is excluded from the balance')+'>'+mat(p,18)+products[p]+' · varies</span>').join('');
+ const mark=estimate?'≈':'';
+ const label=products[p]+' · '+mark+fmt(v)+' / 60 s · '+(estimate||(source?'Choose supply':'Choose use'));
+ return '<button data-material="'+p+'" class="part '+(issue?'issue':linked?'linked':'')+'"'+act(side,p)+tip(label)+' aria-label="'+esc(label)+'">'+mat(p,21)+mark+esc(fmt(v))+ico(linked?'check':'plus',12)+'</button>';
 }
 function parts(id,source){
  const r=recipes[id],process=result.count[id]*factor(plan,id);
- return '<div class="stack '+(source?'inputs':'outputs')+'">'+(Object.entries(source?r.i:r.o).map(([p,v])=>part(p,v*process,source)).join('')+(source?'':variableOutputs(r))||'<span class="unit">'+(source?'Extraction':'Disposal')+'</span>')+'</div>';
+ const items=Object.entries(source?r.i:result.yields[id]).filter(([,v])=>v).map(([p,v])=>
+  part(p,v*process,source,!source&&r.variable?.includes(p)&&estimateNote(r,result.rows))).join('');
+ return '<div class="stack '+(source?'inputs':'outputs')+'">'+(items||'<span class="unit">'+(source?'Extraction':'Disposal')+'</span>')+'</div>';
 }
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
@@ -244,8 +244,9 @@ function balanceRow(p,input){
   if(b.shortage)badge='Short';
   else if(b.need&&b.excess)badge='+'+fmt(b.excess);
  }
+ if(b.estimate)hint=b.estimate+' · '+hint;
  return '<button data-material="'+p+'" class="balanceRow"'+act(input?'source':'sink',p)+tip(hint)+'>'+mat(p,23)+'<span>'+products[p]+'</span>'+
- (goal?'<small>'+esc(badge)+'</small>':'')+'<span class="num">'+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
+ (goal?'<small>'+esc(badge)+'</small>':'')+'<span class="num">'+(b.estimate?'≈':'')+esc(fmt(total))+'</span>'+ico('plus',15)+'</button>';
 }
 function group(keys,input){
  return '<div class="subhead '+(input?'':'output')+'"><h2>'+ico(input?'ins':'outs',18)+(input?'Inputs':'Outputs')+'</h2><small>'+keys.length+'</small></div><div class="balanceList">'+
@@ -418,7 +419,7 @@ function traceAt(target){
   const p=n.dataset.material;
   if(material===p)n.classList.add('traced');
   else if(r&&own(r.i,p))n.classList.add('trace-in');
-  else if(r&&own(r.o,p))n.classList.add('trace-out');
+  else if(r&&result.yields[r.id]?.[p])n.classList.add('trace-out');
  });
 }
 document.addEventListener('pointerover',e=>{
@@ -511,7 +512,7 @@ function add(){
  function list(q=''){
   const text=productQuery(q);
   const tokens=text.split(/\s+/);
-  const routes=consume?users:makers;
+  const routes=Object.fromEntries(items.map(p=>[p,targetOptions(p,consume)]));
   const hits=items.filter(k=>routes[k].length&&tokens.every(t=>[products[k],k,...routes[k].map(id=>recipes[id].name)].join(' ').toLowerCase().includes(t)));
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
   hits.sort((a,b)=>score(a)-score(b)||(consume?Number(result.outputs.includes(b))-Number(result.outputs.includes(a)):0));
@@ -540,11 +541,12 @@ function add(){
  };
 }
 function targetOptions(p,consume){
- return consume?users[p]:makers[p];
+ return consume?users[p]:makers[p].filter(id=>outputsFor(recipes[id],result.rows)[p]);
 }
 function preferred(p,consume=false){
  if(consume)return plan.sinks[p]||disposal[p]||users[p].find(id=>!Object.keys(recipes[id].o).length)||users[p].find(id=>result.rows.includes(id))||users[p][0];
- return plan.sources[p]||makers[p].find(id=>result.rows.includes(id))||primary[p]||makers[p][0];
+ const options=targetOptions(p,false);
+ return (options.includes(plan.sources[p])&&plan.sources[p])||options.find(id=>result.rows.includes(id))||primary[p]||options[0];
 }
 function alternatives(key,button){
  const consume=key.startsWith('-'),p=consume?key.slice(1):key;
@@ -565,20 +567,25 @@ function addTarget(key){
  change(next=>{
   const id=selected||preferred(p,consume);
   next[consume?'sinks':'sources'][p]=id;
-  const rate=consume?-recipes[id].i[p]:recipes[id].o[p];
+  const rate=consume?-recipes[id].i[p]:outputsFor(recipes[id],result.rows)[p];
+  if(!rate)throw Error('The estimated feed contains no '+products[p].toLowerCase()+'.');
   next.targets.push({p,mode:'rate',value:rate*factor(next,id)});
  });
- const box=$('target-'+p+':rate');box.focus();box.select();
+ const box=$('target-'+p+':rate');box?.focus();box?.select();
 }
 function formula(id,scale,named=false){
  const r=recipes[id];
- const items=obj=>Object.entries(obj).map(([p,q])=>'<span title="'+products[p]+'">'+mat(p,18)+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>').join('');
- if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(items(r.o)+variableOutputs(r)||'Disposal')+'</div></div></div>';
- return '<div class="inout">'+(items(r.i)||'Extract')+ico('next',14)+(items(r.o)+variableOutputs(r)||'Dispose')+'</div>';
+ const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
+  const approx=out&&r.variable?.includes(p);
+  return '<span'+(approx?tip(products[p]+' · '+estimateNote(r,result.rows)):' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+ }).join('');
+ const outputs=items(outputsFor(r,result.rows),true);
+ if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
+ return '<div class="inout">'+(items(r.i)||'Extract')+ico('next',14)+(outputs||'Dispose')+'</div>';
 }
 function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p&&targetSide(t)===side),id=plan[side][p];
- const options=source?makers[p]:users[p];
+ const options=targetOptions(p,!source);
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):''):'';
  let content=explain(signature);
@@ -590,11 +597,11 @@ function routePicker(side,p,button){
    return '<button class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
   }).join(''));
  }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
- const uses=result.rows.filter(id=>recipes[id].i[p]||recipes[id].o[p]);
+ const uses=result.rows.filter(id=>recipes[id].i[p]||result.yields[id][p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
-   const r=recipes[id],q=result.count[id]*factor(plan,id)*((r.o[p]||0)-(r.i[p]||0));
-   return '<div class="tinyrow"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+esc(fmt(q))+'</b></div>';
+   const r=recipes[id],q=result.count[id]*factor(plan,id)*((result.yields[id][p]||0)-(r.i[p]||0));
+   return '<div class="tinyrow"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
   }).join('')+'</div>';
  }
  openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
@@ -665,7 +672,7 @@ function sourceList(){
  }).join('');
  openBox('Recipe data','<div class="block"><p>Captain of Industry '+game.version+' · build '+game.build+' · '+game.difficulty+' difficulty</p>'+
   '<p>'+Object.keys(recipes).length+' recipes and '+Object.keys(machines).length+' machines from the game’s wiki export. Game data and icons © MaFi Games.</p>'+
-  '<p>Power and staffing assume all installed machines run at full load. Variable recycling yields are excluded from totals. Materials without a recipe are external supplies.</p>'+rows+'</div>');
+  '<p>Power and staffing assume all installed machines run at full load. ≈ marks estimated recycling yields at '+recoveryPercent+'% recovery. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
  openBox('How to plan', '<div class="block"><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
@@ -680,7 +687,7 @@ function download(csv){
  let data;
  if(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus or unmet consumption','Overconsumption']];
-  for(const [k,b] of Object.entries(result.balance))grid.push([products[k],...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
+  for(const [k,b] of Object.entries(result.balance))grid.push([products[k]+(b.estimate?' (estimated)':''),...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
   grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
   for(const id of recipeRows(plan,result.rows)){
    const r=recipes[id],t=tierFor(plan,id);

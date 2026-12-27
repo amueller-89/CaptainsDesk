@@ -2,7 +2,7 @@
 
 ## Next up
 
-1. **Recycling yields.** Let players enter the recovery rate or measured yield for variable recyclables. Keep those amounts out of fixed balances until specified.
+1. **Recycling yields.** Validate the 50% assumption in-game. Allow custom efficiency and use measured or flow-weighted scrap composition for mixed sources.
 2. **Operating costs.** Compare peak installed power with expected demand at partial load. Include maintenance and minimum utilization where applicable.
 3. **Verify machine geometry.** Compare exported footprints with in-game clearances and add input and output ports where measured. Test rotation on Steelworks and Assembly hub.
 

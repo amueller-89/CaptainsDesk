@@ -116,7 +116,8 @@ function competingSupplies(plan,rows,links,fixed){
 function solve(plan){
  const {rows,links}=network(plan),fixed={...plan.fixed},target={},locked={},keys=new Set();
  const consumers=new Set(),netConsumption=new Set();
- const item=(id,p)=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(plan,id);
+ const yields=Object.fromEntries(rows.map(id=>[id,outputsFor(recipes[id],rows)]));
+ const item=(id,p)=>((yields[id][p]||0)-(recipes[id].i[p]||0))*factor(plan,id);
  for(const t of plan.targets){
   const id=targetRecipe(plan,t);
   if(consuming(t)){
@@ -154,7 +155,15 @@ function solve(plan){
   cost.push([required(p)&&!bottleneck?1:0,required(p)?1:0,exact,0,0,1,0],
             [0,0,exact,plan.sinks[p]&&!consumers.has(p)?1:0,required(p)&&competing.has(p)?1:0,0,0]);
  }
+ // Measure activity in units of the largest material flow during pivots.
+ // This keeps high-throughput sorters and fractional yields on similar scales.
+ const scales=free.map((_,j)=>Math.max(1,...A.map(row=>Math.abs(row[j]))));
+ scales.forEach((scale,j)=>{
+  for(const row of A)row[j]/=scale;
+  cost[j][cost[j].length-1]/=scale;
+ });
  const x=n?simplex(A,b,basis,cost):[];
+ scales.forEach((scale,j)=>x[j]/=scale);
  const count={},balance={},imports=[],outputs=[],issues=[];
  let equivalents=0,installed=0,kw=0,workers=0;
  for(const id of rows){
@@ -165,10 +174,11 @@ function solve(plan){
   kw+=n*variant.kw;workers+=n*machines[variant.machine].workers;
  }
  for(const p of goods){
-  let made=0,used=0;
+  let made=0,used=0,estimate;
   for(const id of rows){
    const f=count[id]*factor(plan,id);
-   made+=f*(recipes[id].o[p]||0);used+=f*(recipes[id].i[p]||0);
+   if(f>0&&yields[id][p]&&recipes[id].variable?.includes(p))estimate=estimateNote(recipes[id],rows);
+   made+=f*(yields[id][p]||0);used+=f*(recipes[id].i[p]||0);
   }
   const need=target[p]||0,delta=made-used-need;
   // At a negative target the LP slack is a target error, not the physical import.
@@ -178,10 +188,10 @@ function solve(plan){
   const excess=consume?(made-used>EPS?made-used:0):extra;
   const shortage=required(p)?deficit:0,over=exact?deficit:0;
   const left=plan.sinks[p]&&(!consume||exact)?extra:0;
-  balance[p]={made,used,need,input,excess,shortage,left,over,consume,goal:own(target,p)};
+  balance[p]={made,used,estimate,need,input,excess,shortage,left,over,consume,goal:own(target,p)};
   if(exact||input&&!shortage)imports.push(p);
   if((own(target,p)&&!consume)||excess)outputs.push(p);
   if(shortage||left||over)issues.push(p);
  }
- return {rows,count,locked,links,target,machines:equivalents,installed,kw,workers,balance,imports,outputs,issues};
+ return {rows,yields,count,locked,links,target,machines:equivalents,installed,kw,workers,balance,imports,outputs,issues};
 }

@@ -70,7 +70,7 @@ for(let n=0;n<480;n++){
  const competing=competingSupplies(t,rows,res.links,t.fixed);
  const avoidable=p=>competing.has(p)&&!consumes(p);
  cases.push({keys,rows,fixed:t.fixed,
-  A:keys.map(p=>rows.map(id=>((recipes[id].o[p]||0)-(recipes[id].i[p]||0))*factor(t,id))),
+  A:keys.map(p=>rows.map(id=>((res.yields[id][p]||0)-(recipes[id].i[p]||0))*factor(t,id))),
   target:keys.map(p=>res.target[p]||0),
   source:keys.map(p=>Number(!!t.sources[p]&&!consumes(p))),
   unfixed:keys.map(p=>Number(!!t.sources[p]&&!consumes(p)&&!(t.sources[p] in t.fixed))),

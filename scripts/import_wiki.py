@@ -52,6 +52,68 @@ def label(row, materials):
     return words[0] + words[1:].lower()
 
 
+def recycling_recipes(recipes, machines, buildings, keys, icon):
+    # These are building operations in the export, outside RecipeProto.
+    for machine, b in buildings.items():
+        for row in b.get('recipes', []):
+            if not row.get('inputs') or not row.get('outputs'):
+                continue
+            src = keys[row['inputs'][0]['product']]
+            variable = [keys[a['product']] for a in row['outputs'] if a['quantityVaries']]
+            if machine == 'WasteSortingPlant':
+                rid = 'sort' + src.lower()
+                name = 'Sort ' + ('pressed ' if src == 'recyclablesPressed' else '') + 'recyclables'
+            elif variable == ['recyclables'] and machine.startswith('ResearchLab'):
+                rid, name = 'recycle' + src.lower(), 'Lab recycling ' + b['name'].split()[-1]
+            elif variable == ['recyclables'] and machine.startswith('OfficeBuilding'):
+                rid, name = 'recycleoffice', 'Office recycling'
+            else:
+                continue
+            assert len(row['inputs']) == 1 and len(variable) == len(row['outputs'])
+            rate = row['inputs'][0]['perMinute']
+            assert math.isclose(rate, row['inputs'][0]['quantity'] * 60 / row['durationSec'])
+            machines[machine] = dict(name=b['name'], size=[b['footprint'][k] for k in ('x', 'y')],
+                                     workers=b['workers'], style=machine)
+            icon('plant-' + machine, b)
+            proto = 'Office' if rid == 'recycleoffice' else machine
+            if machine == 'WasteSortingPlant':
+                proto += ' / ' + src
+            r = recipes.setdefault(rid, dict(proto=proto,
+                                             name=name, i={src: 1}, o={}, variants={}, variable=variable))
+            tier = b.get('tier', 1)
+            assert tier not in r['variants'] and r['i'] == {src: 1}
+            r['variants'][tier] = dict(machine=machine, kw=b['electricityConsumed']['quantity'], scale=rate)
+
+
+def scrap_content(recipes, materials, keys):
+    # Follow a representative assembly path back to known recyclable inputs.
+    # Per-part steel and iron routes differ slightly. Use the steel route.
+    content = {keys[k]: {keys[v['sourceProduct']['product']]: v['sourceProduct']['quantity']}
+               for k, v in materials.items() if 'sourceProduct' in v
+               and materials[v['sourceProduct']['product']]['isRecyclable']}
+    paths = {p: r for r in recipes.values() for p in r['o']
+             if ('Assembly' in r['proto'] or r['proto'].startswith('MicrochipMachine_'))}
+    paths['parts'] = recipes['wparts']
+    # Assume the glass from the spent-fuel reprocessing route stays with the waste.
+    waste = recipes['rspentfuelreprocessing']
+    content['retiredWaste'] = {'brokenGlass': waste['i']['moltenGlass'] / waste['o']['fissionProduct']}
+
+    def collect(inputs):
+        result = {}
+        for p, n in inputs.items():
+            if p not in content and p in paths:
+                r = paths[p]
+                content[p] = {k: v / r['o'][p] for k, v in collect(r['i']).items()}
+            for scrap, quantity in content.get(p, {}).items():
+                result[scrap] = result.get(scrap, 0) + n * quantity
+        return result
+
+    for r in recipes.values():
+        if r.get('variable') == ['recyclables']:
+            r['scrap'] = collect(r['i'])
+            assert r['scrap'], r['proto']
+
+
 def convert(z):
     manifest = json.loads(z.read('manifest.json'))
     if (manifest['formatVersion'] != 2 or manifest['difficulty'] != 'Normal'
@@ -130,11 +192,19 @@ def convert(z):
         if variable:
             recipes[rid]['variable'] = variable
     assert not pairs
+    recycling_recipes(recipes, machines, buildings, keys, icon)
+    scrap_content(recipes, materials, keys)
+    constants = read('constant')
+    edicts = read('edict')
+    recycling = dict(base=constants['Constant_RecyclingRatioBase']['value'],
+                     scrapPerUnit=constants['Constant_ScrapPerRecyclable']['value'],
+                     edictIII=sum(edicts['Edict_RecyclingIncrease' + suffix]['effects'][0]['percent']
+                                  for suffix in ('', 'T2', 'T3')))
     for value in [*products.values(), *(r['name'] for r in recipes.values()), *(m['name'] for m in machines.values())]:
         assert not re.search(r'[<>&"]', value), value
     meta = dict(version=manifest['game']['version'], difficulty=manifest['difficulty'],
                 build=manifest['game']['build'])
-    data = js('game', meta) + js('products', products) + js('machines', machines) + js('recipes', recipes)
+    data = js('game', meta) + js('recycling', recycling) + js('products', products) + js('machines', machines) + js('recipes', recipes)
     return HEADER + data, images
 
 

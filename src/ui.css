@@ -406,5 +406,4 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 
 .sourceRow{display:flex;align-items:center;justify-content:space-between;font-size:14px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .sourceRow small{color:var(--muted);overflow-wrap:anywhere;text-align:right}
-.variable{font-size:12px;color:#84601f;display:inline-flex;align-items:center;gap:4px}
 .sourceRow:first-of-type{margin-top:12px}

@@ -6,7 +6,8 @@ function materialFlows(plan,result,items){
   const r=recipes[a.id],copies=Math.ceil(result.count[a.id]-EPS),load=result.count[a.id]/copies;
   const unit={load,copies,a,i:{},o:{}};
   for(const [side,pool] of [['i',used],['o',made]]){
-   for(const [p,v] of Object.entries(r[side])){
+   for(const [p,v] of Object.entries(side==='o'?result.yields[a.id]:r.i)){
+    if(!v)continue;
     const rate=v*factor(plan,a.id)*load;
     unit[side][p]=rate;
     (pool[p]??=[]).push({key:a.key,id:a.id,left:rate});

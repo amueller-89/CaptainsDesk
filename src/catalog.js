@@ -4,6 +4,11 @@ const game={
  "difficulty":"Normal",
  "build":640
 };
+const recycling={
+ "base":20,
+ "scrapPerUnit":2,
+ "edictIII":30
+};
 const products={
  "acid":"Acid",
  "alumina":"Alumina",
@@ -319,7 +324,15 @@ const machines={
  "OxygenFurnaceT2":{"name":"Oxygen furnace II","size":[7,5],"workers":6,"style":"oxygenFurnace"},
  "AlloyMixer":{"name":"Alloy mixer","size":[6,9],"workers":12,"style":"AlloyMixer"},
  "WaterTreatmentPlant":{"name":"Wastewater treatment","size":[17,12],"workers":26,"style":"treatment"},
- "WaterChiller":{"name":"Water chiller","size":[4,4],"workers":3,"style":"WaterChiller"}
+ "WaterChiller":{"name":"Water chiller","size":[4,4],"workers":3,"style":"WaterChiller"},
+ "OfficeBuildingT1":{"name":"Office I","size":[39,17],"workers":250,"style":"OfficeBuildingT1"},
+ "OfficeBuildingT2":{"name":"Office II","size":[39,17],"workers":500,"style":"OfficeBuildingT2"},
+ "OfficeBuildingT3":{"name":"Office III","size":[39,17],"workers":1000,"style":"OfficeBuildingT3"},
+ "ResearchLab2":{"name":"Research lab I","size":[15,15],"workers":12,"style":"ResearchLab2"},
+ "ResearchLab3":{"name":"Research lab II","size":[15,15],"workers":20,"style":"ResearchLab3"},
+ "ResearchLab4":{"name":"Research lab III","size":[15,15],"workers":46,"style":"ResearchLab4"},
+ "ResearchLab5":{"name":"Research lab IV","size":[15,15],"workers":80,"style":"ResearchLab5"},
+ "WasteSortingPlant":{"name":"Waste sorting plant","size":[9,25],"workers":32,"style":"WasteSortingPlant"}
 };
 const recipes={
  "wacid":{"proto":"AcidMixMixing","name":"Acid mixing","i":{"sulfur":2,"water":10},"o":{"acid":12},"variants":{"1":{"machine":"IndustrialMixer","scale":3.0,"kw":100},"2":{"machine":"IndustrialMixerT2","scale":6.0,"kw":200}}},
@@ -497,11 +510,11 @@ const recipes={
  "rluxurygoodsassembly":{"proto":"LuxuryGoodsAssembly","name":"Luxury goods","i":{"gold":2,"importedGoods":6},"o":{"luxuryGoods":8},"variants":{"3":{"machine":"AssemblyElectrifiedT2","scale":1.0,"kw":150},"4":{"machine":"AssemblyRoboticT1","scale":2.0,"kw":250},"5":{"machine":"AssemblyRoboticT2","scale":4.0,"kw":400}}},
  "wmaintbasic":{"proto":"MaintenanceT0Recipe","name":"Basic maintenance I","i":{"parts":6,"electronics":3},"o":{"maint1":110},"variants":{"1":{"machine":"MaintenanceDepotT0","scale":2.0,"kw":100}}},
  "wmaint":{"proto":"MaintenanceT1Recipe","name":"Maintenance I","i":{"parts":8,"electronics":4},"o":{"maint1":160},"variants":{"1":{"machine":"MaintenanceDepotT1","scale":3.0,"kw":200}}},
- "rmaintenancet1recycling":{"proto":"MaintenanceT1Recycling","name":"Maintenance I · recycling","i":{"parts":8,"electronics":4},"o":{"maint1":160},"variants":{"1":{"machine":"MaintenanceDepotT1","scale":3.0,"kw":200}},"variable":["recyclables"]},
+ "rmaintenancet1recycling":{"proto":"MaintenanceT1Recycling","name":"Maintenance I · recycling","i":{"parts":8,"electronics":4},"o":{"maint1":160},"variants":{"1":{"machine":"MaintenanceDepotT1","scale":3.0,"kw":200}},"variable":["recyclables"],"scrap":{"ironScrap":8.0,"copperScrap":4.0}},
  "rmaintenancet2recipe":{"proto":"MaintenanceT2Recipe","name":"Maintenance II","i":{"parts":6,"electronics2":4},"o":{"virtualMaintenanceT2":160},"variants":{"1":{"machine":"MaintenanceDepotT2","scale":3.0,"kw":400}}},
- "rmaintenancet2recycling":{"proto":"MaintenanceT2Recycling","name":"Maintenance II · recycling","i":{"parts":6,"electronics2":4},"o":{"virtualMaintenanceT2":160},"variants":{"1":{"machine":"MaintenanceDepotT2","scale":3.0,"kw":400}},"variable":["recyclables"]},
+ "rmaintenancet2recycling":{"proto":"MaintenanceT2Recycling","name":"Maintenance II · recycling","i":{"parts":6,"electronics2":4},"o":{"virtualMaintenanceT2":160},"variants":{"1":{"machine":"MaintenanceDepotT2","scale":3.0,"kw":400}},"variable":["recyclables"],"scrap":{"ironScrap":6.0,"brokenGlass":1.0,"copperScrap":9.0}},
  "rmaintenancet3recipe":{"proto":"MaintenanceT3Recipe","name":"Maintenance III","i":{"parts":3,"electronics3":2},"o":{"virtualMaintenanceT3":80},"variants":{"1":{"machine":"MaintenanceDepotT3","scale":3.0,"kw":600}}},
- "rmaintenancet3recycling":{"proto":"MaintenanceT3Recycling","name":"Maintenance III · recycling","i":{"parts":3,"electronics3":2},"o":{"virtualMaintenanceT3":80},"variants":{"1":{"machine":"MaintenanceDepotT3","scale":3.0,"kw":600}},"variable":["recyclables"]},
+ "rmaintenancet3recycling":{"proto":"MaintenanceT3Recycling","name":"Maintenance III · recycling","i":{"parts":3,"electronics3":2},"o":{"virtualMaintenanceT3":80},"variants":{"1":{"machine":"MaintenanceDepotT3","scale":3.0,"kw":600}},"variable":["recyclables"],"scrap":{"ironScrap":3.0,"copperScrap":10.333333333333334,"goldScrap":1.3333333333333333,"brokenGlass":1.0}},
  "rmeatprocessing":{"proto":"MeatProcessing","name":"Meat processing","i":{"chickenCarcass":10,"water":3,"salt":1},"o":{"meat":5,"meatTrimmings":2},"variants":{"1":{"machine":"FoodProcessor","scale":3.0,"kw":100}}},
  "rmeatprocessingtrimmings":{"proto":"MeatProcessingTrimmings","name":"Meat processing trimmings","i":{"chickenCarcass":10},"o":{"meatTrimmings":9},"variants":{"1":{"machine":"FoodProcessor","scale":3.0,"kw":100}}},
  "rmeattrimmingsburning":{"proto":"MeatTrimmingsBurning","name":"Meat trimmings burning","i":{"meatTrimmings":4},"o":{"virtualPollutedAir":3},"variants":{"1":{"machine":"Burner","scale":3.0,"kw":0}}},
@@ -586,8 +599,8 @@ const recipes={
  "rshreddingcopperscrap":{"proto":"ShreddingCopperScrap","name":"Shredding copper scrap","i":{"copperScrapPressed":4},"o":{"copperScrap":12},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
  "rshreddinggoldscrap":{"proto":"ShreddingGoldScrap","name":"Shredding gold scrap","i":{"goldScrapPressed":4},"o":{"goldScrap":12},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
  "rshreddingironscrap":{"proto":"ShreddingIronScrap","name":"Shredding iron scrap","i":{"ironScrapPressed":4},"o":{"ironScrap":12},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
- "rshreddingpolycells":{"proto":"ShreddingPolyCells","name":"Shredding poly cells","i":{"solarCell":1},"o":{},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}},"variable":["recyclables"]},
- "rshreddingretiredwaste":{"proto":"ShreddingRetiredWaste","name":"Shredding retired waste","i":{"retiredWaste":1},"o":{},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}},"variable":["recyclables"]},
+ "rshreddingpolycells":{"proto":"ShreddingPolyCells","name":"Shredding poly cells","i":{"solarCell":1},"o":{},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}},"variable":["recyclables"],"scrap":{"ironScrap":0.25,"brokenGlass":0.5}},
+ "rshreddingretiredwaste":{"proto":"ShreddingRetiredWaste","name":"Shredding retired waste","i":{"retiredWaste":1},"o":{},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}},"variable":["recyclables"],"scrap":{"brokenGlass":2.0}},
  "rshreddingsaplings":{"proto":"ShreddingSaplings","name":"Shredding saplings","i":{"treeSapling":4},"o":{"biomass":4},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
  "rshreddingwaste":{"proto":"ShreddingWaste","name":"Shredding waste","i":{"wastePressed":4},"o":{"trash":12},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
  "wchips":{"proto":"ShreddingWood","name":"Wood shredding","i":{"wood":4},"o":{"chips":4},"variants":{"1":{"machine":"Shredder","scale":6.0,"kw":100}}},
@@ -674,5 +687,12 @@ const recipes={
  "wtreatsand":{"proto":"WaterTreatment","name":"Wastewater treatment · sand","i":{"waste":80,"sand":4,"chlorine":4},"o":{"water":40,"sludge":12},"variants":{"1":{"machine":"WaterTreatmentPlant","scale":2.0,"kw":600}}},
  "wtreat":{"proto":"WaterTreatmentT2","name":"Wastewater treatment","i":{"waste":80,"filter":4,"chlorine":8},"o":{"water":60,"sludge":18},"variants":{"1":{"machine":"WaterTreatmentPlant","scale":2.0,"kw":600}}},
  "rwheatdigestion":{"proto":"WheatDigestion","name":"Wheat digestion","i":{"wheat":12},"o":{"gas":12,"compost":1},"variants":{"1":{"machine":"AnaerobicDigester","scale":1.0,"kw":50}}},
- "rwheatmilling":{"proto":"WheatMilling","name":"Wheat milling","i":{"wheat":8},"o":{"flour":8,"feed":1},"variants":{"1":{"machine":"FoodMill","scale":2.0,"kw":120}}}
+ "rwheatmilling":{"proto":"WheatMilling","name":"Wheat milling","i":{"wheat":8},"o":{"flour":8,"feed":1},"variants":{"1":{"machine":"FoodMill","scale":2.0,"kw":120}}},
+ "recycleoffice":{"proto":"Office","name":"Office recycling","i":{"officeSupplies":1},"o":{},"variants":{"1":{"machine":"OfficeBuildingT1","kw":250,"scale":2},"2":{"machine":"OfficeBuildingT2","kw":400,"scale":4},"3":{"machine":"OfficeBuildingT3","kw":600,"scale":8}},"variable":["recyclables"],"scrap":{"brokenGlass":0.20833333333333334,"ironScrap":0.16666666666666666,"copperScrap":0.375}},
+ "recyclelab1":{"proto":"ResearchLab2","name":"Lab recycling I","i":{"lab1":1},"o":{},"variants":{"1":{"machine":"ResearchLab2","kw":200,"scale":6}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333}},
+ "recyclelab2":{"proto":"ResearchLab3","name":"Lab recycling II","i":{"lab2":1},"o":{},"variants":{"2":{"machine":"ResearchLab3","kw":400,"scale":12}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.3333333333333333,"brokenGlass":0.3333333333333333}},
+ "recyclelabequipment3":{"proto":"ResearchLab4","name":"Lab recycling III","i":{"labEquipment3":1},"o":{},"variants":{"3":{"machine":"ResearchLab4","kw":600,"scale":24}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":0.7083333333333334,"brokenGlass":0.375}},
+ "recyclelabequipment4":{"proto":"ResearchLab5","name":"Lab recycling IV","i":{"labEquipment4":1},"o":{},"variants":{"4":{"machine":"ResearchLab5","kw":1000,"scale":48}},"variable":["recyclables"],"scrap":{"ironScrap":0.6666666666666666,"copperScrap":1.3541666666666667,"brokenGlass":0.4375,"goldScrap":0.08333333333333333}},
+ "sortrecyclables":{"proto":"WasteSortingPlant / recyclables","name":"Sort recyclables","i":{"recyclables":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":144}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]},
+ "sortrecyclablespressed":{"proto":"WasteSortingPlant / recyclablesPressed","name":"Sort pressed recyclables","i":{"recyclablesPressed":1},"o":{},"variants":{"1":{"machine":"WasteSortingPlant","kw":300,"scale":48}},"variable":["ironScrap","copperScrap","aluminumScrap","goldScrap","brokenGlass"]}
 };

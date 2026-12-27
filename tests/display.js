@@ -152,3 +152,15 @@ Function('assert',actions+targetCode+`
  check('lab1','count',6,1);
 `)(assert);
 console.log('Paired target fields, steppers, tiers, shared recipes, internal use and undo passed.');
+
+const checkRecovery=Function('assert','plans',code+js.slice(js.indexOf('function formula('),js.indexOf('function routePicker('))+`
+ plan=plans(blank).maintenance;result=solve(plan);
+ const row=processRow('rmaintenancet1recycling'),balance=balanceRow('ironScrap',false);
+ assert(row.includes('≈9')&&row.includes('50% recovery')&&!row.includes('≈480'));
+ assert(balance.includes('≈12')&&balance.includes('input materials'));
+ assert(formula('sortrecyclables',144,true).includes('≈192'));
+ assert(!formula('sortrecyclables',144,true).includes('Gold scrap'));
+ assert(processRow('sortrecyclables').includes('≈6'));
+`);
+checkRecovery(assert,require('./plans'));
+console.log('Estimated recycling yields, picker, tooltips and highlights passed.');
