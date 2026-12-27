@@ -49,8 +49,8 @@ Function('assert','document',code+`
  }
  // The search stays open while a technology and its prerequisites unlock.
  const element=dataset=>{
-  const classes=new Set();
-  return {dataset,classes,classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key)},
+  const classes=new Set(),input={};
+  return {dataset,classes,querySelector:()=>input,classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key)},
    setAttribute(key,value){this[key]=value}};
  };
  const cards=researchIds.map(node=>element({node}));
@@ -61,7 +61,8 @@ Function('assert','document',code+`
  assert(branch.has('ResearchResearchLab3')&&!found.has('ResearchResearchLab3'));
  for(const card of cards){
   const id=card.dataset.node;
-  assert.equal(card['aria-pressed'],String(branch.has(id)));
+  assert.equal(card.querySelector('input').checked,branch.has(id));
+  assert.equal(card.classes.has('unlocked'),branch.has(id));
   if(branch.has(id))assert(!card.classes.has('dim'));
  }
  assert(cards.some(card=>card.classes.has('dim')));

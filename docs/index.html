@@ -564,6 +564,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techRow:has(input:checked){color:#145c40;background:#e6f4ec}
 .techRow.active:has(input:checked){box-shadow:inset 3px 0 var(--orange)}
 .techRow button{flex:1;justify-content:space-between;text-align:left;background:none;padding:10px 9px 10px 0;font-weight:500;min-width:0}
+.techRow .locateTech{flex:none;padding:9px}
+.techRow .locateTech:hover{background:#dce7e1}
 .techRow button .hint{display:block;color:#596967}
 .techRow button .ico{color:#859291}
 .techMain{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
@@ -575,20 +577,24 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #techMap>svg{pointer-events:none;fill:none;stroke:#b8c5c4;stroke-width:1.75}
 #techMap .done{stroke:#5f9e83;stroke-width:2}
 #techMap .near{stroke:var(--orange);stroke-width:2.5}
-.techNode{position:absolute;justify-content:flex-start;background:white;text-align:left;font-size:13px;letter-spacing:-.2px;box-shadow:var(--shadow);border:1px solid #c5cecb;padding:6px 10px;gap:7px}
-.techNode[aria-pressed=true]{color:#145c40;background:#e6f4ec;border-color:#76ac91}
-.techNode .ico:last-child{margin-left:auto}
-.techNode[aria-pressed=false] .ico:last-child{display:none}
-.techNode.dim:not(:hover,:focus-visible){color:#84908d;border-color:#dde3e0;background:#f8faf9}
-.techNode.dim:not(:hover,:focus-visible) svg{opacity:.55}
+.techNode{position:absolute;display:flex;align-items:center;background:white;border-radius:7px;box-shadow:var(--shadow);border:1px solid #c5cecb;padding-right:7px}
+.techNode button{flex:1;min-width:0;height:100%;padding:4px 6px;justify-content:flex-start;text-align:left;font-size:13px;letter-spacing:-.2px;gap:6px;background:none}
+.techNode button span{overflow-wrap:anywhere}
+.techNode input:disabled{cursor:default}
+.techNode.unlocked{color:#145c40;background:#e6f4ec;border-color:#76ac91}
+.techNode.dim:not(:hover,:focus-within){color:#84908d;border-color:#dde3e0;background:#f8faf9}
+.techNode.dim:not(:hover,:focus-within) svg{opacity:.55}
 .techNode:is(:hover,.active){border-color:#eb803d;box-shadow:0 0 0 2px #f28a443b}
-.techNode[aria-pressed=false]:is(:hover,.active){background:#fff6ee;color:#903f14}
+.techNode:not(.unlocked):is(:hover,.active){background:#fff6ee;color:#903f14}
 .treeZoom{position:absolute;bottom:12px;right:14px;background:white;border-radius:8px;border:1px solid var(--line);box-shadow:0 2px 6px #17242914}
 #treeScale{width:47px;font-size:13px;padding:6px}
 .unlocks{list-style:none;margin:0;padding:0}
-.unlocks li{display:flex;align-items:center;gap:9px;min-height:26px;line-height:1.28;break-inside:avoid}
+.unlocks li{break-inside:avoid}
+.unlocks button{width:100%;min-height:27px;justify-content:flex-start;text-align:left;gap:9px;font:inherit;line-height:1.28;padding:2px 6px}
+.unlocks button:hover{background:#e8f2ed;color:#175a40}
+#tip[data-book]{pointer-events:auto;cursor:pointer}
 .unlocks li :is(img,svg){flex:none;width:21px;object-fit:contain}
-#tip.unlocks{background:#fff;color:var(--ink);border:1px solid #d5dad9;border-radius:10px;box-shadow:0 6px 24px #152b3326;padding:8px 13px;width:max-content;max-width:min(310px,95vw);font-size:13px}
+#tip.unlocks{max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:1px solid #d5dad9;border-radius:10px;box-shadow:0 6px 24px #152b3326;padding:8px 13px;width:max-content;max-width:min(310px,95vw);font-size:13px}
 #techInfo{display:none}
 @media(hover:none){
  #techInfo:not(:empty){display:block;font-size:13px;padding:8px 12px;max-height:17dvh;border-top:1px solid var(--line)}
@@ -625,7 +631,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookNav{display:flex;flex-direction:column;min-height:0;background:#f7f9f8;border-right:1px solid var(--line)}
 .bookNav .search{margin:14px 12px 10px;padding:9px 10px;background:white;font-size:14px}
 #bookFilters{margin:0 12px 9px;background:#e8edeb}
-#bookFilters button{flex:1}
+#bookFilters button{flex:1;padding-inline:4px}
 #bookList,#bookPage{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #bookList{padding:0 7px 10px}
 #bookList button,.bookRow{width:100%;display:flex;justify-content:flex-start;gap:12px;padding:9px 11px;text-align:left;line-height:1.35}
@@ -659,6 +665,9 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookMachine .seg button{white-space:normal}
 .bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
 .bookResearch .ico{align-self:flex-start;margin-top:2px}
+.bookResearch button{display:inline;padding:2px;color:var(--blue);font-weight:500;text-align:left}
+.bookResearch button:hover{text-decoration:underline}
+#bookPage img{object-fit:contain;flex:none}
 .bookResearch b{margin-right:5px;color:var(--ink)}
 @media(max-width:850px){
  #openBook span{display:none}
@@ -776,8 +785,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  </div>
  <div class="bookBody">
   <div class="bookNav">
-   <label class="search"><i data-icon="search"></i><input id="bookSearch" type="search" placeholder="Item, recipe or machine" aria-label="Search recipe book" autocomplete="off"></label>
-   <div id="bookFilters" class="seg"><button value="all">All</button><button value="item">Items</button><button value="recipe">Recipes</button></div>
+   <label class="search"><i data-icon="search"></i><input id="bookSearch" type="search" placeholder="Item, recipe, machine or tech" aria-label="Search recipe book" autocomplete="off"></label>
+   <div id="bookFilters" class="seg"><button value="all">All</button><button value="item">Items</button><button value="recipe">Recipes</button><button value="tech">Tech</button></div>
    <div id="bookList" aria-label="Catalog"></div>
   </div>
   <section id="bookPage" tabindex="-1" aria-label="Entry details"></section>
@@ -2356,20 +2365,26 @@ function recipeTerms(id){
  }
  return labels.join(' ');
 }
+function buildingIcon(key,size){
+ if(machines[key])return pic('plant-'+key,size);
+ return artwork['building-'+key]?'<img width="'+size+'" height="'+size+'" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',size);
+}
+// A technology can unlock a different machine tier from the current plan.
+function researchRecipeTier(id,key){
+ const r=recipes[key];
+ return r.tiers.find(t=>r.variants[t].requires?.flat().includes(id))??r.tiers[0];
+}
 // Search covers related technologies too. A hover lists only direct unlocks.
 function researchUnlocks(id){
  const node=research[id],items=new Map();
  for(const key of node.buildings||[]){
-  const name=researchBuildings[key];
-  const icon=machines[key]?pic('plant-'+key,21):artwork['building-'+key]?
-   '<img width="21" height="21" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',21);
-  items.set(name,{icon});
+  items.set(researchBuildings[key],{icon:buildingIcon(key,21),ref:'building:'+key});
  }
  for(const key of node.recipes||[]){
   const r=recipes[key],product=Object.keys(r.o)[0]||Object.keys(r.i)[0];
-  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),key});
+  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),ref:'recipe:'+key+':'+researchRecipeTier(id,key)});
  }
- return [...items].map(([name,{icon,key}])=>'<li'+(key?' data-book="recipe:'+key+'"':'')+'>'+icon+esc(name)+'</li>').join('');
+ return [...items].map(([name,{icon,ref}])=>'<li><button data-book="'+ref+'">'+icon+esc(name)+'</button></li>').join('');
 }
 function updateResearchButton(){
  const button=$('researchButton');
@@ -2382,7 +2397,8 @@ function paintResearchTree(cards,paths,selected,found,active){
   const id=card.dataset.node,unlocked=selected.has(id);
   card.classList.toggle('active',id===active);
   card.classList.toggle('dim',!unlocked&&id!==active&&!found.has(id));
-  card.setAttribute('aria-pressed',String(unlocked));
+  card.classList.toggle('unlocked',unlocked);
+  card.querySelector('input').checked=unlocked;
  }
  for(const path of paths){
   const {from,to}=path.dataset,done=selected.has(from)&&selected.has(to);
@@ -2415,10 +2431,11 @@ function researchDialog(){
  map.innerHTML='<svg aria-hidden="true" width="'+width+'" height="'+height+'">'+edges.join('')+'</svg>'+
   researchIds.map(id=>{
    const n=research[id];
-   return '<button class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
-    (n.icon?pic(n.icon,26):ico('flask',19))+'<span>'+esc(n.name)+'</span>'+ico('check',14)+'</button>';
+   return '<div class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
+    '<button aria-haspopup="dialog" data-book="tech:'+id+'">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
+    '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
- const cards=[...map.querySelectorAll('button')],paths=[...map.querySelectorAll('path[data-to]')];
+ const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
  let zoom=1,active=db.research.ids.findLast(k=>!research[k].start)||researchIds[0],matches=[];
  function center(id){
   const n=research[id];
@@ -2440,7 +2457,7 @@ function researchDialog(){
  $('treeScale').onclick=()=>scale(1);
  let drag;
  view.onpointerdown=e=>{
-  if(e.button||e.pointerType==='touch'||e.target.closest('button'))return;
+  if(e.button||e.pointerType==='touch'||e.target.closest('.techNode'))return;
   view.setPointerCapture(e.pointerId);
   drag=[view.scrollLeft+e.clientX,view.scrollTop+e.clientY];
  };
@@ -2449,7 +2466,7 @@ function researchDialog(){
  function paint(){
   const {all,ids}=db.research,selected=new Set(ids),found=new Set(matches.map(item=>item.id));
   $('unlockAll').checked=all;
-  $('techStatus').textContent=all?'All recipes available. Checking a technology enables filtering.':
+  $('techStatus').textContent=all?'Click a technology to browse. Check its box to filter recipes.':
    selected.size+' of '+researchIds.length+' selected · Prerequisites included';
   $('undoTech').disabled=!history.length;
   for(const label of list.children){
@@ -2469,7 +2486,7 @@ function researchDialog(){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
+    '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   if(search.value&&matches.length){active=matches[0].id;center(active)}
@@ -2487,18 +2504,22 @@ function researchDialog(){
  $('undoTech').onclick=()=>{if(history.length){db.research=history.pop();persist();paint()}};
  search.oninput=filter;
  search.onkeydown=e=>{
-  if(e.key==='Enter'&&matches.length){e.preventDefault();toggle(matches[0].id);center(active)}
+  if(e.key==='Enter'&&matches.length){e.preventDefault();recipeBook.open('tech:'+matches[0].id)}
  };
  list.onclick=e=>{
   const row=e.target.closest('[data-node]');if(!row)return;
+  const link=e.target.closest('[data-book]');
+  if(link){recipeBook.open(link.dataset.book);return}
   active=row.dataset.node;
   if(e.target.matches('input'))toggle(active);else paint();
   center(active);
  };
  map.onclick=e=>{
-  const card=e.target.closest('button');if(!card)return;
-  toggle(card.dataset.node);
-  list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
+  const card=e.target.closest('.techNode');if(!card)return;
+  if(e.target.matches('input')){
+   toggle(card.dataset.node);
+   list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
+  }else recipeBook.open('tech:'+card.dataset.node);
  };
  scale(.85);filter();center(active);
  if(active===researchIds[0])view.scrollTop=Math.max(0,y(research[active])*zoom-24);
@@ -4086,6 +4107,7 @@ function stopReorder(drop=false){
 }
 window.addEventListener('blur',()=>stopReorder());
 window.addEventListener('resize',()=>stopReorder());
+let tipTimer;
 function showTip(el){
  hideTip();
  const node=el.dataset.node;
@@ -4096,6 +4118,15 @@ function showTip(el){
   if(!items)return;
   div.className='unlocks';div.innerHTML=items;
  }else div.textContent=el.dataset.tip;
+ const ref=node?'tech:'+node:bookTarget(el);
+ if(ref){
+  div.dataset.book=ref;
+  div.setAttribute('role',node?'group':'button');
+  div.onpointerenter=()=>clearTimeout(tipTimer);
+  div.onpointerleave=hideTip;
+  // Keep the owning control focused until the click has reached this popup.
+  div.onmousedown=e=>e.preventDefault();
+ }
  document.body.append(div);const b=el.getBoundingClientRect();
  if(node){
   const w=div.offsetWidth,h=div.offsetHeight;
@@ -4108,7 +4139,7 @@ function showTip(el){
  div.style.left=Math.max(6,Math.min(innerWidth-div.offsetWidth-6,b.left+b.width/2-div.offsetWidth/2))+'px';
  div.style.top=(b.top>div.offsetHeight+12?b.top-div.offsetHeight-7:b.bottom+7)+'px';
 }
-function hideTip(){$('tip')?.remove()}
+function hideTip(){clearTimeout(tipTimer);$('tip')?.remove()}
 // Trace the recipe across the whole plan. An individual material takes
 // precedence so that its own supply chain can still be isolated.
 let traceKey='';
@@ -4138,11 +4169,21 @@ document.addEventListener('pointerover',e=>{
  if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
  const el=e.target.closest('[data-tip]');
- if(el&&!el.contains(e.relatedTarget))showTip(el);
+ if(!el||el.contains(e.relatedTarget))return;
+ // Crossing an adjacent row on the way to an unlock must not replace the list.
+ if(el.dataset.node&&$('tip')?.classList.contains('unlocks')){
+  clearTimeout(tipTimer);
+  tipTimer=setTimeout(()=>showTip(el),260);
+ }else showTip(el);
 });
 document.addEventListener('pointerout',e=>{
  if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
- const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))hideTip();
+ const el=e.target.closest('[data-tip]');
+ if(el&&!el.contains(e.relatedTarget)){
+  clearTimeout(tipTimer);
+  if($('tip')?.dataset.book)tipTimer=setTimeout(hideTip,300);
+  else hideTip();
+ }
 });
 document.addEventListener('focusin',e=>{
  if(!e.target.matches(':focus-visible'))return;
@@ -4150,9 +4191,9 @@ document.addEventListener('focusin',e=>{
  const node=e.target.closest('[data-node][data-tip]');
  if(node)showTip(node);
 });
-document.addEventListener('focusout',()=>{clearTrace();hideTip()});
+document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
-window.addEventListener('scroll',hideTip,true);
+window.addEventListener('scroll',e=>{if(e.target!==$('tip'))hideTip()},true);
 const layer=$('layer');
 let focusReturn;
 function dismiss(restore=true){
@@ -4431,7 +4472,7 @@ function sourceList(){
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe book.</b> Right-click any item or recipe to look it up. Follow ingredients and outputs, or use the book in the header to search the full catalog. Changing tiers in the book leaves the plan untouched.</p><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
- '<p><b>Research.</b> Search for a technology, building, product or recipe. Check a technology to include its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
+ '<p><b>Research.</b> Search for a technology, building, product or recipe. Click a technology or an unlock to open the recipe book. Use the checkbox to include a technology and its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
@@ -4551,6 +4592,8 @@ function action(a,k,button){
 }
 document.addEventListener('click',e=>{
  if(e.target===layer){dismiss();return}
+ const lookup=e.target.closest('#tip[data-book],#techInfo button[data-book]');
+ if(lookup){recipeBook.open(bookTarget(e.target));return}
  const btn=e.target.closest('button[data-act]');if(!btn)return;
  if(btn.dataset.act==='dismiss'){dismiss();return}
  action(btn.dataset.act,btn.dataset.key||'',btn);
@@ -5146,6 +5189,7 @@ function bookIndex(){
   list.push({kind,id,name,key:kind+':'+id,title:researchTerms(name),terms:researchTerms(name+' '+id+' '+extra)});
  }
  for(const [p,name] of Object.entries(products))add('item',p,name);
+ for(const id of researchIds)add('tech',id,research[id].name);
  for(const [id,r] of Object.entries(recipes)){
   const machinesUsed=r.tiers.map(t=>machineName(r,t));
   const materials=[...Object.keys(r.i),...Object.keys(r.o)].map(p=>products[p]);
@@ -5211,7 +5255,7 @@ function bookRecipe(id,t){
  }
  const variants=r.tiers.map(k=>'<button data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
   esc(machineName(r,k))+'</button>').join('');
- const unlocks=(v.requires||[]).map(group=>group.map(key=>esc(research[key].name)).join(' or ')).join(' · ');
+ const unlocks=(v.requires||[]).map(group=>group.map(techLink).join(' or ')).join(' · ');
  return bookHeading(plant(id,53,t),'Recipe',r.name)+
   '<div class="bookMachine">'+(r.tiers.length>1?'<div class="seg">'+variants+'</div>':'<b>'+esc(machineName(r,t))+'</b>')+bookLock(id,t)+'</div>'+
   '<div class="bookStats"><span>'+ico('power',16)+fmt(v.kw)+' kW</span><span>'+ico('workers',16)+machine.workers+
@@ -5219,6 +5263,40 @@ function bookRecipe(id,t){
   '<p>One machine at full load · Per 60 s</p>'+materials(false)+materials(true)+
   (r.variable?'<p>≈ '+esc(estimateNote(r,result.rows))+'</p>':'')+
   (unlocks?'<div class="bookResearch">'+ico('flask',17)+'<span><b>Research</b> '+unlocks+'</span></div>':'');
+}
+function techLink(id){
+ return '<button data-book="tech:'+id+'">'+esc(research[id].name)+'</button>';
+}
+function techIcon(id,size){
+ const icon=research[id].icon;
+ return icon?pic(icon,size):ico('flask',size);
+}
+function bookRecipeLink(id,t){
+ const r=recipes[id];
+ return '<button class="bookRow" data-book="recipe:'+id+':'+t+'">'+plant(id,34,t)+
+  '<span>'+esc(r.name)+'<small>'+esc(machineName(r,t))+'</small></span>'+bookLock(id,t)+ico('right',15)+'</button>';
+}
+function bookTech(id){
+ const n=research[id],buildings=n.buildings||[],direct=n.recipes||[];
+ const prerequisites=n.parents.map(techLink).join(n.any?' or ':' · ');
+ const children=researchIds.filter(key=>research[key].parents.includes(id)).map(techLink).join(' · ');
+ const assets=buildings.map(key=>'<button class="bookRow" data-book="building:'+key+'">'+buildingIcon(key,30)+
+  '<span>'+esc(researchBuildings[key])+'</span>'+ico('right',15)+'</button>').join('');
+ const rows=direct.map(key=>bookRecipeLink(key,researchRecipeTier(id,key))).join('');
+ return bookHeading(techIcon(id,50),'Technology',n.name)+
+  (prerequisites?'<div class="bookResearch"><span><b>Requires</b> '+prerequisites+'</span></div>':'')+
+  (n.conditions?.length?'<p>'+n.conditions.map(esc).join(' · ')+'</p>':'')+
+  (rows?'<h3>Recipes</h3>'+rows:'')+(assets?'<h3>Buildings</h3>'+assets:'')+
+  (!rows&&!assets?'<p>This technology unlocks no buildings or recipes in the catalog.</p>':'')+
+  (children?'<div class="bookResearch"><span><b>Leads to</b> '+children+'</span></div>':'');
+}
+function bookBuilding(key){
+ const tech=researchIds.filter(id=>research[id].buildings?.includes(key));
+ const rows=Object.values(recipes).flatMap(r=>r.tiers.filter(t=>r.variants[t].machine===key)
+  .map(t=>bookRecipeLink(r.id,t))).join('');
+ return bookHeading(buildingIcon(key,50),'Building',researchBuildings[key])+
+  '<div class="bookResearch"><span><b>Research</b> '+tech.map(techLink).join(' · ')+'</span></div>'+
+  (rows?'<h3>Recipes</h3>'+rows:'<p>No recipes for this building in the catalog.</p>');
 }
 // The native dialog sits above pickers so their state and scroll survive a lookup.
 const recipeBook=(()=>{
@@ -5228,9 +5306,10 @@ const recipeBook=(()=>{
  function results(){
   const hits=bookMatches(index,search.value,filter);
   list.innerHTML=hits.map(({kind,id,key,name})=>{
-   const item=kind==='item',t=item?null:bookTier(id);
-   return '<button tabindex="-1" data-book="'+key+'">'+(item?mat(id,25):plant(id,27,t))+
-    '<span>'+esc(name)+'<small>'+(item?'Item':esc(recipes[id].tiers.length>1?buildingName(recipes[id],t):machineName(recipes[id],t)))+'</small></span></button>';
+   const t=kind==='recipe'?bookTier(id):null;
+   const icon=kind==='item'?mat(id,25):kind==='tech'?techIcon(id,24):plant(id,27,t);
+   const detail=kind==='item'?'Item':kind==='tech'?'Technology':recipes[id].tiers.length>1?buildingName(recipes[id],t):machineName(recipes[id],t);
+   return '<button tabindex="-1" data-book="'+key+'">'+icon+'<span>'+esc(name)+'<small>'+esc(detail)+'</small></span></button>';
   }).join('')||'<p>No matching entries</p>';
   list.scrollTop=0;highlight(false);
  }
@@ -5248,7 +5327,8 @@ const recipeBook=(()=>{
  }
  function paint(scroll=0){
   const {kind,id,t}=current;
-  page.innerHTML=kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
+  page.innerHTML=kind==='tech'?bookTech(id):kind==='building'?bookBuilding(id):
+   kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
   page.scrollTop=scroll;
   back.disabled=!history.length;
   highlight(true);
@@ -5321,7 +5401,7 @@ const recipeBook=(()=>{
  return {open};
 })();
 function bookTarget(target){
- const el=target.closest('[data-book],[data-material],[data-recipe]');
+ const el=target.closest('.unlocks button[data-book],.techNode button[data-book]')||target.closest('[data-book],[data-material],[data-recipe]');
  if(!el)return;
  const {book,material,recipe}=el.dataset;
  return book||(material?'item:'+material:'recipe:'+recipe);

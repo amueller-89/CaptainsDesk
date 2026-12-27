@@ -413,6 +413,7 @@ function stopReorder(drop=false){
 }
 window.addEventListener('blur',()=>stopReorder());
 window.addEventListener('resize',()=>stopReorder());
+let tipTimer;
 function showTip(el){
  hideTip();
  const node=el.dataset.node;
@@ -423,6 +424,15 @@ function showTip(el){
   if(!items)return;
   div.className='unlocks';div.innerHTML=items;
  }else div.textContent=el.dataset.tip;
+ const ref=node?'tech:'+node:bookTarget(el);
+ if(ref){
+  div.dataset.book=ref;
+  div.setAttribute('role',node?'group':'button');
+  div.onpointerenter=()=>clearTimeout(tipTimer);
+  div.onpointerleave=hideTip;
+  // Keep the owning control focused until the click has reached this popup.
+  div.onmousedown=e=>e.preventDefault();
+ }
  document.body.append(div);const b=el.getBoundingClientRect();
  if(node){
   const w=div.offsetWidth,h=div.offsetHeight;
@@ -435,7 +445,7 @@ function showTip(el){
  div.style.left=Math.max(6,Math.min(innerWidth-div.offsetWidth-6,b.left+b.width/2-div.offsetWidth/2))+'px';
  div.style.top=(b.top>div.offsetHeight+12?b.top-div.offsetHeight-7:b.bottom+7)+'px';
 }
-function hideTip(){$('tip')?.remove()}
+function hideTip(){clearTimeout(tipTimer);$('tip')?.remove()}
 // Trace the recipe across the whole plan. An individual material takes
 // precedence so that its own supply chain can still be isolated.
 let traceKey='';
@@ -465,11 +475,21 @@ document.addEventListener('pointerover',e=>{
  if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
  const el=e.target.closest('[data-tip]');
- if(el&&!el.contains(e.relatedTarget))showTip(el);
+ if(!el||el.contains(e.relatedTarget))return;
+ // Crossing an adjacent row on the way to an unlock must not replace the list.
+ if(el.dataset.node&&$('tip')?.classList.contains('unlocks')){
+  clearTimeout(tipTimer);
+  tipTimer=setTimeout(()=>showTip(el),260);
+ }else showTip(el);
 });
 document.addEventListener('pointerout',e=>{
  if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
- const el=e.target.closest('[data-tip]');if(el&&!el.contains(e.relatedTarget))hideTip();
+ const el=e.target.closest('[data-tip]');
+ if(el&&!el.contains(e.relatedTarget)){
+  clearTimeout(tipTimer);
+  if($('tip')?.dataset.book)tipTimer=setTimeout(hideTip,300);
+  else hideTip();
+ }
 });
 document.addEventListener('focusin',e=>{
  if(!e.target.matches(':focus-visible'))return;
@@ -477,9 +497,9 @@ document.addEventListener('focusin',e=>{
  const node=e.target.closest('[data-node][data-tip]');
  if(node)showTip(node);
 });
-document.addEventListener('focusout',()=>{clearTrace();hideTip()});
+document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
-window.addEventListener('scroll',hideTip,true);
+window.addEventListener('scroll',e=>{if(e.target!==$('tip'))hideTip()},true);
 const layer=$('layer');
 let focusReturn;
 function dismiss(restore=true){
@@ -758,7 +778,7 @@ function sourceList(){
 function help(){
  openBox('How to plan', '<div class="block"><p><b>Recipe book.</b> Right-click any item or recipe to look it up. Follow ingredients and outputs, or use the book in the header to search the full catalog. Changing tiers in the book leaves the plan untouched.</p><p>Open the version badge for recipe IDs, power and staffing per machine.</p>'+
  '<p><b>Start with a product.</b> Edit either field. Rate is production minus consumption. Choose Consume or enter a negative rate. At −12, a plan making 12 must use 24. Machines sets how many run at full load. Press / to find another product.</p>'+
- '<p><b>Research.</b> Search for a technology, building, product or recipe. Check a technology to include its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
+ '<p><b>Research.</b> Search for a technology, building, product or recipe. Click a technology or an unlock to open the recipe book. Use the checkbox to include a technology and its prerequisites. Unchecking one removes any dependent technologies that lose their last prerequisite path. Unlock all keeps your selection for later. The filter applies to new choices across plans in this browser.</p>'+
  '<p><b>Build the chain.</b> Click an ingredient to choose its producer, or click an output to use its surplus. A check mark means a recipe has been assigned. Choose Import or Keep as output to disconnect it.</p>'+
  '<p><b>Share materials.</b> All rows draw from the same pool. The solver reserves target quantities, offsets inputs with available byproducts and balances loops. It prioritizes avoiding shortages, meeting consumption targets and handling assigned surpluses. A dedicated supplier takes what it needs first. A single-input recipe can then use the surplus directly. The solver minimizes imports and machine use last.</p>'+
  '<p><b>Size machines.</b> Decimal counts are full-load equivalents. Each recipe rounds up separately for the build total. Drag the icons to reorder recipes or targets. The first target sets the plan icon. Use the up and down arrow keys on a focused handle for finer moves. Click a count to fix it or return to automatic sizing. Click the machine name under a recipe to pick a compatible machine or tier for that row. Check the ingredients when changing machines.</p>'+
@@ -878,6 +898,8 @@ function action(a,k,button){
 }
 document.addEventListener('click',e=>{
  if(e.target===layer){dismiss();return}
+ const lookup=e.target.closest('#tip[data-book],#techInfo button[data-book]');
+ if(lookup){recipeBook.open(bookTarget(e.target));return}
  const btn=e.target.closest('button[data-act]');if(!btn)return;
  if(btn.dataset.act==='dismiss'){dismiss();return}
  action(btn.dataset.act,btn.dataset.key||'',btn);

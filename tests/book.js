@@ -10,7 +10,22 @@ Function('assert',code+`
  const saved=structuredClone({plan,db,result});
  const index=bookIndex();
  const search=(q,kind='all')=>bookMatches(index,q,kind);
- assert.equal(index.length,Object.keys(products).length+Object.keys(recipes).length);
+ assert.equal(index.length,Object.keys(products).length+Object.keys(recipes).length+researchIds.length);
+ assert.equal(search('','tech').length,209);
+ assert.equal(search('steel smelting','tech')[0].key,'tech:ResearchSteelSmelting');
+ for(const id of researchIds){
+  const n=research[id],page=bookTech(id);
+  assert(page.includes(esc(n.name))&&!page.includes('undefined'));
+  for(const key of n.buildings||[])assert(page.includes('data-book="building:'+key+'"'));
+  for(const key of n.recipes||[])assert(page.includes('data-book="recipe:'+key+':'));
+ }
+ for(const key of Object.keys(researchBuildings)){
+  const page=bookBuilding(key);
+  assert(page.includes(esc(researchBuildings[key]))&&!page.includes('undefined'));
+ }
+ assert(researchUnlocks('ResearchSteelSmelting').includes('recipe:wsteel:1'));
+ assert(bookBuilding('CasterCooledT2').includes('recipe:wsteel:2'));
+ assert(bookRecipe('wsteel',1).includes('data-book="tech:ResearchSteelSmelting"'));
  assert.equal(search('','item').length,225);
  assert.equal(search('','recipe').length,360);
  assert.equal(search('CP III')[0].key,'item:cp3');

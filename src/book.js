@@ -9,6 +9,7 @@ function bookIndex(){
   list.push({kind,id,name,key:kind+':'+id,title:researchTerms(name),terms:researchTerms(name+' '+id+' '+extra)});
  }
  for(const [p,name] of Object.entries(products))add('item',p,name);
+ for(const id of researchIds)add('tech',id,research[id].name);
  for(const [id,r] of Object.entries(recipes)){
   const machinesUsed=r.tiers.map(t=>machineName(r,t));
   const materials=[...Object.keys(r.i),...Object.keys(r.o)].map(p=>products[p]);
@@ -74,7 +75,7 @@ function bookRecipe(id,t){
  }
  const variants=r.tiers.map(k=>'<button data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
   esc(machineName(r,k))+'</button>').join('');
- const unlocks=(v.requires||[]).map(group=>group.map(key=>esc(research[key].name)).join(' or ')).join(' · ');
+ const unlocks=(v.requires||[]).map(group=>group.map(techLink).join(' or ')).join(' · ');
  return bookHeading(plant(id,53,t),'Recipe',r.name)+
   '<div class="bookMachine">'+(r.tiers.length>1?'<div class="seg">'+variants+'</div>':'<b>'+esc(machineName(r,t))+'</b>')+bookLock(id,t)+'</div>'+
   '<div class="bookStats"><span>'+ico('power',16)+fmt(v.kw)+' kW</span><span>'+ico('workers',16)+machine.workers+
@@ -82,6 +83,40 @@ function bookRecipe(id,t){
   '<p>One machine at full load · Per 60 s</p>'+materials(false)+materials(true)+
   (r.variable?'<p>≈ '+esc(estimateNote(r,result.rows))+'</p>':'')+
   (unlocks?'<div class="bookResearch">'+ico('flask',17)+'<span><b>Research</b> '+unlocks+'</span></div>':'');
+}
+function techLink(id){
+ return '<button data-book="tech:'+id+'">'+esc(research[id].name)+'</button>';
+}
+function techIcon(id,size){
+ const icon=research[id].icon;
+ return icon?pic(icon,size):ico('flask',size);
+}
+function bookRecipeLink(id,t){
+ const r=recipes[id];
+ return '<button class="bookRow" data-book="recipe:'+id+':'+t+'">'+plant(id,34,t)+
+  '<span>'+esc(r.name)+'<small>'+esc(machineName(r,t))+'</small></span>'+bookLock(id,t)+ico('right',15)+'</button>';
+}
+function bookTech(id){
+ const n=research[id],buildings=n.buildings||[],direct=n.recipes||[];
+ const prerequisites=n.parents.map(techLink).join(n.any?' or ':' · ');
+ const children=researchIds.filter(key=>research[key].parents.includes(id)).map(techLink).join(' · ');
+ const assets=buildings.map(key=>'<button class="bookRow" data-book="building:'+key+'">'+buildingIcon(key,30)+
+  '<span>'+esc(researchBuildings[key])+'</span>'+ico('right',15)+'</button>').join('');
+ const rows=direct.map(key=>bookRecipeLink(key,researchRecipeTier(id,key))).join('');
+ return bookHeading(techIcon(id,50),'Technology',n.name)+
+  (prerequisites?'<div class="bookResearch"><span><b>Requires</b> '+prerequisites+'</span></div>':'')+
+  (n.conditions?.length?'<p>'+n.conditions.map(esc).join(' · ')+'</p>':'')+
+  (rows?'<h3>Recipes</h3>'+rows:'')+(assets?'<h3>Buildings</h3>'+assets:'')+
+  (!rows&&!assets?'<p>This technology unlocks no buildings or recipes in the catalog.</p>':'')+
+  (children?'<div class="bookResearch"><span><b>Leads to</b> '+children+'</span></div>':'');
+}
+function bookBuilding(key){
+ const tech=researchIds.filter(id=>research[id].buildings?.includes(key));
+ const rows=Object.values(recipes).flatMap(r=>r.tiers.filter(t=>r.variants[t].machine===key)
+  .map(t=>bookRecipeLink(r.id,t))).join('');
+ return bookHeading(buildingIcon(key,50),'Building',researchBuildings[key])+
+  '<div class="bookResearch"><span><b>Research</b> '+tech.map(techLink).join(' · ')+'</span></div>'+
+  (rows?'<h3>Recipes</h3>'+rows:'<p>No recipes for this building in the catalog.</p>');
 }
 // The native dialog sits above pickers so their state and scroll survive a lookup.
 const recipeBook=(()=>{
@@ -91,9 +126,10 @@ const recipeBook=(()=>{
  function results(){
   const hits=bookMatches(index,search.value,filter);
   list.innerHTML=hits.map(({kind,id,key,name})=>{
-   const item=kind==='item',t=item?null:bookTier(id);
-   return '<button tabindex="-1" data-book="'+key+'">'+(item?mat(id,25):plant(id,27,t))+
-    '<span>'+esc(name)+'<small>'+(item?'Item':esc(recipes[id].tiers.length>1?buildingName(recipes[id],t):machineName(recipes[id],t)))+'</small></span></button>';
+   const t=kind==='recipe'?bookTier(id):null;
+   const icon=kind==='item'?mat(id,25):kind==='tech'?techIcon(id,24):plant(id,27,t);
+   const detail=kind==='item'?'Item':kind==='tech'?'Technology':recipes[id].tiers.length>1?buildingName(recipes[id],t):machineName(recipes[id],t);
+   return '<button tabindex="-1" data-book="'+key+'">'+icon+'<span>'+esc(name)+'<small>'+esc(detail)+'</small></span></button>';
   }).join('')||'<p>No matching entries</p>';
   list.scrollTop=0;highlight(false);
  }
@@ -111,7 +147,8 @@ const recipeBook=(()=>{
  }
  function paint(scroll=0){
   const {kind,id,t}=current;
-  page.innerHTML=kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
+  page.innerHTML=kind==='tech'?bookTech(id):kind==='building'?bookBuilding(id):
+   kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
   page.scrollTop=scroll;
   back.disabled=!history.length;
   highlight(true);
@@ -184,7 +221,7 @@ const recipeBook=(()=>{
  return {open};
 })();
 function bookTarget(target){
- const el=target.closest('[data-book],[data-material],[data-recipe]');
+ const el=target.closest('.unlocks button[data-book],.techNode button[data-book]')||target.closest('[data-book],[data-material],[data-recipe]');
  if(!el)return;
  const {book,material,recipe}=el.dataset;
  return book||(material?'item:'+material:'recipe:'+recipe);

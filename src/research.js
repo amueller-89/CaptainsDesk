@@ -99,20 +99,26 @@ function recipeTerms(id){
  }
  return labels.join(' ');
 }
+function buildingIcon(key,size){
+ if(machines[key])return pic('plant-'+key,size);
+ return artwork['building-'+key]?'<img width="'+size+'" height="'+size+'" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',size);
+}
+// A technology can unlock a different machine tier from the current plan.
+function researchRecipeTier(id,key){
+ const r=recipes[key];
+ return r.tiers.find(t=>r.variants[t].requires?.flat().includes(id))??r.tiers[0];
+}
 // Search covers related technologies too. A hover lists only direct unlocks.
 function researchUnlocks(id){
  const node=research[id],items=new Map();
  for(const key of node.buildings||[]){
-  const name=researchBuildings[key];
-  const icon=machines[key]?pic('plant-'+key,21):artwork['building-'+key]?
-   '<img width="21" height="21" alt="" src="data:image/webp;base64,'+artwork['building-'+key]+'">':ico('factory',21);
-  items.set(name,{icon});
+  items.set(researchBuildings[key],{icon:buildingIcon(key,21),ref:'building:'+key});
  }
  for(const key of node.recipes||[]){
   const r=recipes[key],product=Object.keys(r.o)[0]||Object.keys(r.i)[0];
-  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),key});
+  if(!items.has(r.name))items.set(r.name,{icon:product?mat(product,19):ico('factory',19),ref:'recipe:'+key+':'+researchRecipeTier(id,key)});
  }
- return [...items].map(([name,{icon,key}])=>'<li'+(key?' data-book="recipe:'+key+'"':'')+'>'+icon+esc(name)+'</li>').join('');
+ return [...items].map(([name,{icon,ref}])=>'<li><button data-book="'+ref+'">'+icon+esc(name)+'</button></li>').join('');
 }
 function updateResearchButton(){
  const button=$('researchButton');
@@ -125,7 +131,8 @@ function paintResearchTree(cards,paths,selected,found,active){
   const id=card.dataset.node,unlocked=selected.has(id);
   card.classList.toggle('active',id===active);
   card.classList.toggle('dim',!unlocked&&id!==active&&!found.has(id));
-  card.setAttribute('aria-pressed',String(unlocked));
+  card.classList.toggle('unlocked',unlocked);
+  card.querySelector('input').checked=unlocked;
  }
  for(const path of paths){
   const {from,to}=path.dataset,done=selected.has(from)&&selected.has(to);
@@ -158,10 +165,11 @@ function researchDialog(){
  map.innerHTML='<svg aria-hidden="true" width="'+width+'" height="'+height+'">'+edges.join('')+'</svg>'+
   researchIds.map(id=>{
    const n=research[id];
-   return '<button class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
-    (n.icon?pic(n.icon,26):ico('flask',19))+'<span>'+esc(n.name)+'</span>'+ico('check',14)+'</button>';
+   return '<div class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
+    '<button aria-haspopup="dialog" data-book="tech:'+id+'">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
+    '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
- const cards=[...map.querySelectorAll('button')],paths=[...map.querySelectorAll('path[data-to]')];
+ const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
  let zoom=1,active=db.research.ids.findLast(k=>!research[k].start)||researchIds[0],matches=[];
  function center(id){
   const n=research[id];
@@ -183,7 +191,7 @@ function researchDialog(){
  $('treeScale').onclick=()=>scale(1);
  let drag;
  view.onpointerdown=e=>{
-  if(e.button||e.pointerType==='touch'||e.target.closest('button'))return;
+  if(e.button||e.pointerType==='touch'||e.target.closest('.techNode'))return;
   view.setPointerCapture(e.pointerId);
   drag=[view.scrollLeft+e.clientX,view.scrollTop+e.clientY];
  };
@@ -192,7 +200,7 @@ function researchDialog(){
  function paint(){
   const {all,ids}=db.research,selected=new Set(ids),found=new Set(matches.map(item=>item.id));
   $('unlockAll').checked=all;
-  $('techStatus').textContent=all?'All recipes available. Checking a technology enables filtering.':
+  $('techStatus').textContent=all?'Click a technology to browse. Check its box to filter recipes.':
    selected.size+' of '+researchIds.length+' selected · Prerequisites included';
   $('undoTech').disabled=!history.length;
   for(const label of list.children){
@@ -212,7 +220,7 @@ function researchDialog(){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span>'+ico('right',13)+'</button></div>';
+    '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   if(search.value&&matches.length){active=matches[0].id;center(active)}
@@ -230,18 +238,22 @@ function researchDialog(){
  $('undoTech').onclick=()=>{if(history.length){db.research=history.pop();persist();paint()}};
  search.oninput=filter;
  search.onkeydown=e=>{
-  if(e.key==='Enter'&&matches.length){e.preventDefault();toggle(matches[0].id);center(active)}
+  if(e.key==='Enter'&&matches.length){e.preventDefault();recipeBook.open('tech:'+matches[0].id)}
  };
  list.onclick=e=>{
   const row=e.target.closest('[data-node]');if(!row)return;
+  const link=e.target.closest('[data-book]');
+  if(link){recipeBook.open(link.dataset.book);return}
   active=row.dataset.node;
   if(e.target.matches('input'))toggle(active);else paint();
   center(active);
  };
  map.onclick=e=>{
-  const card=e.target.closest('button');if(!card)return;
-  toggle(card.dataset.node);
-  list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
+  const card=e.target.closest('.techNode');if(!card)return;
+  if(e.target.matches('input')){
+   toggle(card.dataset.node);
+   list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
+  }else recipeBook.open('tech:'+card.dataset.node);
  };
  scale(.85);filter();center(active);
  if(active===researchIds[0])view.scrollTop=Math.max(0,y(research[active])*zoom-24);
