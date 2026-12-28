@@ -759,6 +759,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .beltLevels button{color:var(--level);border:1px solid currentColor;padding:5px 9px;font-size:13px}
 .beltLevels button[aria-pressed=true]{color:white;background:var(--level);border-color:var(--level)}
 .beltMap{width:100%;height:clamp(110px,88dvh - 460px,255px);background:#f1f5f4;border-radius:8px;margin-bottom:10px}
+.beltSizes{font-size:13px;font-weight:700;margin-bottom:5px}
 .dialog #bpInfo p.beltWarning{color:#9e4214;margin-top:5px}
 #bpActions{position:sticky;bottom:0;background:white}
 @media(max-height:760px){
@@ -2349,7 +2350,8 @@ function productQuery(q){
 }
 
 // Research is a browser-wide preference for new choices. Never consult it
-// inside the solver, file validation, placement or blueprint generation.
+// inside the solver, file validation or placement. The dev build uses it
+// when choosing new transport tiers for the layout and belt export.
 const researchIds=Object.keys(research); // Parents precede children.
 function researchState(saved){
  const ids=new Set(Array.isArray(saved?.ids)?saved.ids:[]);
@@ -3242,8 +3244,10 @@ function flowRouter(items,routes){
    }
    if(pins.length===1){
     const stack=stackAt(routePins(routes),pins[0]);
-    for(const t of terminals)if(t.input){
-     const path=beltTapPath(t.a,pins[0],stack.length);
+    const inputs=terminals.filter(t=>t.input),sources=terminals.filter(t=>!t.input);
+    for(const t of terminals){
+     const path=t.input?beltTapPath(t.a,pins[0],stack.length):
+      sources.length===1&&beltFeedPath(t.a,pins[0],inputs.map(a=>a.a),stack.length);
      if(path&&!path.slice(1).some(([x,y])=>occupied.has(point(x-.5,y-.5))))attach(t,path);
     }
    }
@@ -3616,6 +3620,410 @@ const beltProducts={
  "wastePressed": "Product_WastePressed",
  "wood": "Product_Wood"
 };
+const transportKinds={
+ "aluminum": "Unit",
+ "aluminumScrapPressed": "Unit",
+ "anesthetics": "Unit",
+ "antibiotics": "Unit",
+ "asteroidBoosterParts": "Unit",
+ "bread": "Unit",
+ "cake": "Unit",
+ "cement": "Unit",
+ "chemicalFuel": "Unit",
+ "chickenCarcass": "Unit",
+ "compactReactor": "Unit",
+ "compositeBodyBasic": "Unit",
+ "compositeCore": "Unit",
+ "compositePanel": "Unit",
+ "slab": "Unit",
+ "cp1": "Unit",
+ "cp2": "Unit",
+ "cp3": "Unit",
+ "constructionParts4": "Unit",
+ "consumerElectronics": "Unit",
+ "copper": "Unit",
+ "copperScrapPressed": "Unit",
+ "crewSupplies": "Unit",
+ "diamond": "Unit",
+ "diamondPaste": "Unit",
+ "disinfectant": "Unit",
+ "eggs": "Unit",
+ "electronics": "Unit",
+ "electronics2": "Unit",
+ "electronics3": "Unit",
+ "electronics4": "Unit",
+ "fissionProduct": "Unit",
+ "flour": "Unit",
+ "foodPack": "Unit",
+ "fruit": "Unit",
+ "glass": "Unit",
+ "gold": "Unit",
+ "goldScrapPressed": "Unit",
+ "graphite": "Unit",
+ "householdAppliances": "Unit",
+ "householdGoods": "Unit",
+ "importedGoods": "Unit",
+ "impure": "Unit",
+ "iron": "Unit",
+ "ironScrapPressed": "Unit",
+ "lab1": "Unit",
+ "lab2": "Unit",
+ "labEquipment3": "Unit",
+ "labEquipment4": "Unit",
+ "lens": "Unit",
+ "luxuryGoods": "Unit",
+ "meat": "Unit",
+ "parts": "Unit",
+ "medicalEquipment": "Unit",
+ "medicalSupplies": "Unit",
+ "medicalSupplies2": "Unit",
+ "medicalSupplies3": "Unit",
+ "microchips": "Unit",
+ "microchipsStage1A": "Unit",
+ "microchipsStage1B": "Unit",
+ "microchipsStage1C": "Unit",
+ "microchipsStage2A": "Unit",
+ "microchipsStage2B": "Unit",
+ "microchipsStage2C": "Unit",
+ "microchipsStage3A": "Unit",
+ "microchipsStage3B": "Unit",
+ "microchipsStage3C": "Unit",
+ "microchipsStage4A": "Unit",
+ "microchipsStage4B": "Unit",
+ "morphine": "Unit",
+ "moxRod": "Unit",
+ "officeSupplies": "Unit",
+ "pCB": "Unit",
+ "paper": "Unit",
+ "plastic": "Unit",
+ "plutonium": "Unit",
+ "polySilicon": "Unit",
+ "railParts": "Unit",
+ "recyclablesPressed": "Unit",
+ "retiredWaste": "Unit",
+ "rubber": "Unit",
+ "sapphireWafer": "Unit",
+ "sausage": "Unit",
+ "server": "Unit",
+ "siliconWafer": "Unit",
+ "snack": "Unit",
+ "solarCell": "Unit",
+ "solarCellMono": "Unit",
+ "spaceProbeParts": "Unit",
+ "spaceStationParts1": "Unit",
+ "spaceStationParts2": "Unit",
+ "spentFuel": "Unit",
+ "spentMox": "Unit",
+ "steel": "Unit",
+ "titaniumAlloy": "Unit",
+ "tofu": "Unit",
+ "treeSapling": "Unit",
+ "uraniumEnriched": "Unit",
+ "uraniumEnriched20": "Unit",
+ "uraniumReprocessed": "Unit",
+ "uraniumRod": "Unit",
+ "vegetables": "Unit",
+ "vp1": "Unit",
+ "vp2": "Unit",
+ "vehicleParts3": "Unit",
+ "wastePressed": "Unit",
+ "wood": "Unit",
+ "alumina": "Loose",
+ "aluminumScrap": "Loose",
+ "feed": "Loose",
+ "bauxite": "Loose",
+ "bauxitePowder": "Loose",
+ "biomass": "Loose",
+ "brokenGlass": "Loose",
+ "canola": "Loose",
+ "coal": "Loose",
+ "compost": "Loose",
+ "copperOre": "Loose",
+ "copperCrushed": "Loose",
+ "copperScrap": "Loose",
+ "corn": "Loose",
+ "dirt": "Loose",
+ "filter": "Loose",
+ "glassMix": "Loose",
+ "goldOre": "Loose",
+ "goldOreConcentrate": "Loose",
+ "goldOreCrushed": "Loose",
+ "goldOrePowder": "Loose",
+ "goldScrap": "Loose",
+ "gravel": "Loose",
+ "hydratedAlumina": "Loose",
+ "ironOre": "Loose",
+ "ironCrushed": "Loose",
+ "ironScrap": "Loose",
+ "limestone": "Loose",
+ "manufactured": "Loose",
+ "meatTrimmings": "Loose",
+ "mixedMinedMaterial": "Loose",
+ "poppy": "Loose",
+ "potato": "Loose",
+ "quartz": "Loose",
+ "quartzCrushed": "Loose",
+ "recyclables": "Loose",
+ "stone": "Loose",
+ "salt": "Loose",
+ "sand": "Loose",
+ "slag": "Loose",
+ "slagCrushed": "Loose",
+ "sludge": "Loose",
+ "soybean": "Loose",
+ "sugar": "Loose",
+ "cane": "Loose",
+ "sulfur": "Loose",
+ "titaniumOre": "Loose",
+ "titaniumCrushed": "Loose",
+ "titaniumSlag": "Loose",
+ "titaniumSponge": "Loose",
+ "uraniumDepleted": "Loose",
+ "uraniumOre": "Loose",
+ "uraniumOreCrushed": "Loose",
+ "trash": "Loose",
+ "wheat": "Loose",
+ "chips": "Loose",
+ "yellowcake": "Loose",
+ "moltenAluminum": "Molten",
+ "moltenCopper": "Molten",
+ "moltenGlass": "Molten",
+ "moltenIron": "Molten",
+ "moltenSilicon": "Molten",
+ "moltenSteel": "Molten",
+ "moltenTitanium": "Molten",
+ "moltenTitaniumAlloy": "Molten",
+ "acid": "Fluid",
+ "ammonia": "Fluid",
+ "blanketFuel": "Fluid",
+ "blanketFuelEnriched": "Fluid",
+ "brine": "Fluid",
+ "co2": "Fluid",
+ "chilledWater": "Fluid",
+ "chlorine": "Fluid",
+ "cookingOil": "Fluid",
+ "coreFuel": "Fluid",
+ "coreFuelDirty": "Fluid",
+ "cornMash": "Fluid",
+ "crude": "Fluid",
+ "diesel": "Fluid",
+ "ethanol": "Fluid",
+ "exhaust": "Fluid",
+ "fert": "Fluid",
+ "fertilizer2": "Fluid",
+ "fertilizerOrganic": "Fluid",
+ "gas": "Fluid",
+ "heavy": "Fluid",
+ "hydrogen": "Fluid",
+ "hydrogenFluoride": "Fluid",
+ "light": "Fluid",
+ "medium": "Fluid",
+ "naphtha": "Fluid",
+ "nitrogen": "Fluid",
+ "oxygen": "Fluid",
+ "redMud": "Fluid",
+ "sea": "Fluid",
+ "sour": "Fluid",
+ "steamSpent": "Fluid",
+ "steamHigh": "Fluid",
+ "steamLow": "Fluid",
+ "steamSp": "Fluid",
+ "titaniumChloride": "Fluid",
+ "titaniumChloridePure": "Fluid",
+ "toxicSlurry": "Fluid",
+ "waste": "Fluid",
+ "water": "Fluid"
+};
+const transportOptions={
+ "Unit": [
+  {
+   "id": "FlatConveyorT1",
+   "name": "Flat conveyor I",
+   "capacity": 60,
+   "tier": 1,
+   "cost": 0.56,
+   "unlock": [
+    "ResearchConveyorBelts"
+   ]
+  },
+  {
+   "id": "FlatConveyorT2",
+   "name": "Flat conveyor II",
+   "capacity": 200,
+   "tier": 2,
+   "cost": 0.84,
+   "unlock": [
+    "ResearchConveyorBeltsT2"
+   ]
+  },
+  {
+   "id": "FlatConveyorT3",
+   "name": "Flat conveyor III",
+   "capacity": 450,
+   "tier": 3,
+   "cost": 1.4,
+   "unlock": [
+    "ResearchConveyorBeltsT3"
+   ]
+  }
+ ],
+ "Loose": [
+  {
+   "id": "LooseMaterialConveyor",
+   "name": "U-shape conveyor I",
+   "capacity": 60,
+   "tier": 1,
+   "cost": 0.56,
+   "unlock": [
+    "ResearchConveyorBelts"
+   ]
+  },
+  {
+   "id": "LooseMaterialConveyorT2",
+   "name": "U-shape conveyor II",
+   "capacity": 200,
+   "tier": 2,
+   "cost": 0.84,
+   "unlock": [
+    "ResearchConveyorBeltsT2"
+   ]
+  },
+  {
+   "id": "LooseMaterialConveyorT3",
+   "name": "U-shape conveyor III",
+   "capacity": 450,
+   "tier": 3,
+   "cost": 1.4,
+   "unlock": [
+    "ResearchConveyorBeltsT3"
+   ]
+  }
+ ],
+ "Molten": [
+  {
+   "id": "MoltenMetalChannel",
+   "name": "Molten channel",
+   "capacity": 120,
+   "tier": 1,
+   "cost": 0.28,
+   "unlock": []
+  }
+ ],
+ "Fluid": [
+  {
+   "id": "PipeT1",
+   "name": "Pipe I",
+   "capacity": 60,
+   "tier": 1,
+   "cost": 0.28,
+   "unlock": []
+  },
+  {
+   "id": "PipeT2",
+   "name": "Pipe II",
+   "capacity": 200,
+   "tier": 2,
+   "cost": 0.28,
+   "unlock": [
+    "ResearchPipeTransportsT2"
+   ]
+  },
+  {
+   "id": "PipeT3",
+   "name": "Pipe III",
+   "capacity": 450,
+   "tier": 3,
+   "cost": 0.28,
+   "unlock": [
+    "ResearchPipeTransportsT3"
+   ]
+  },
+  {
+   "id": "PipeT4",
+   "name": "Pipe IV",
+   "capacity": 900,
+   "tier": 4,
+   "cost": 1.12,
+   "unlock": [
+    "ResearchConveyorBeltsT3"
+   ]
+  }
+ ]
+};
+
+// The wiki importer orders compatible transports by construction units per
+// tile, breaking ties by tier. Compare unrounded rates per 60 seconds.
+function pickTransport(product,rate,state=db?.research){
+ const options=transportOptions[transportKinds[product]];
+ if(!options)return {problem:'No compatible transport'};
+ if(!Number.isFinite(rate)||rate<0)return {problem:'Ambiguous flow'};
+ if(rate<=EPS)return {problem:'No flow on this section'};
+ const unlocked=options.filter(t=>state?.all!==false||!t.unlock.length||t.unlock.some(id=>state.ids.includes(id)));
+ const choice=unlocked.find(t=>t.capacity+EPS>=rate);
+ if(choice)return choice;
+ const locked=options.find(t=>t.capacity+EPS>=rate);
+ if(locked)return {problem:'Research '+locked.unlock.map(id=>research[id].name).join(' or ')+' for '+locked.name};
+ const max=Math.max(...options.map(t=>t.capacity));
+ return {problem:'Exceeds '+max+' / 60 s per line. Split the flow.'};
+}
+function transportLabel(p,rate){
+ const t=pickTransport(p,rate);
+ return t.problem||t.name+' · '+fmt(rate)+' of '+t.capacity+' per 60 s';
+}
+
+// Resolve a schematic one product at a time. At each leaf the only edge
+// carries its net imbalance. Remove it and pass that balance to the next
+// junction. A cycle has no unique distribution, so leave it unresolved.
+function segmentLoads(group,parts){
+ if(parts.length===1&&!parts[0].key){
+  parts[0].loads=parts[0].path.slice(1).map(()=>group.rate);
+  return;
+ }
+ const nodes=new Map();
+ function node(pt){
+  const id=String(pt);
+  if(!nodes.has(id))nodes.set(id,{balance:0,adj:new Map()});
+  return nodes.get(id);
+ }
+ for(const part of parts){
+  const path=part.path.map(node);
+  part.loads=Array(path.length-1).fill(null);
+  if(part.key){
+   if(part.arrow)path.at(-1).balance-=part.rate;
+   else path[0].balance+=part.rate;
+  }
+  for(let i=0;i<path.length-1;i++){
+   const a=path[i],b=path[i+1];
+   if(a===b)continue;
+   if(!a.adj.has(b)){
+    const refs=[];
+    a.adj.set(b,refs);b.adj.set(a,refs);
+   }
+   a.adj.get(b).push([part,i]);
+  }
+ }
+ const leaves=[...nodes.values()].filter(n=>n.adj.size===1);
+ for(const a of leaves){
+  if(!a.adj.size)continue;
+  const [b,refs]=a.adj.entries().next().value;
+  for(const [part,i] of refs)part.loads[i]=Math.abs(a.balance);
+  b.balance+=a.balance;
+  a.adj.clear();b.adj.delete(a);
+  if(b.adj.size===1)leaves.push(b);
+ }
+}
+
+// A single drawn run can cross multiple taps. Keep the editor's original
+// path and pick the section under the pointer without splitting its pins.
+function loadAt(parts,x,y){
+ let best=Infinity,rate=null;
+ for(const part of parts)for(let i=0;i<part.loads.length;i++){
+  const [u,v]=part.path[i],[a,b]=part.path[i+1];
+  const d=Math.hypot(Math.max(0,Math.min(u,a)-x,x-Math.max(u,a)),Math.max(0,Math.min(v,b)-y,y-Math.max(v,b)));
+  if(d<best||(d===best&&part.loads[i]>rate)){best=d;rate=part.loads[i]}
+ }
+ return rate;
+}
 
 // Dev only. Local coordinates (u,v) follow the row and its inward normal.
 // All emitted entities and the port audit use north-positive game coordinates.
@@ -3641,6 +4049,39 @@ function beltTapPath(a,run,count){
  for(let i=1;i<=gap;i++)path.push([cx+dx*(i+2.5),cy+dy*(i+2.5)]);
  return path;
 }
+// Use the same offset outlet and inlet junction in the schematic and wire
+// model. Otherwise the displayed split can change sides by one tile.
+function beltFeed(su,taps){
+ const distance=f=>Math.min(...taps.map(t=>Math.abs(f-t)));
+ const outlet=[su-1,su+1].sort((a,b)=>distance(b)-distance(a))[0];
+ // Move one tile sideways before the junction if a centered store would
+ // otherwise put two splitters directly against one another.
+ const feed=distance(outlet)<2?outlet+Math.sign(outlet-su):outlet;
+ return {outlet,feed,clear:distance(feed)>=2};
+}
+function beltFeedPath(source,run,receivers,count){
+ if(source.kind!=='source'||!receivers.length||!beltProducts[source.p])return;
+ const r=receivers[0].r;
+ if(receivers.some(a=>a.r!==r||!beltTapPath(a,run,count)))return;
+ const [x,y,u,v,z]=run;
+ const [dx,dy]=[[0,1],[-1,0],[0,-1],[1,0]][r];
+ const along=([a,b])=>a*dy-b*dx,depth=([a,b])=>a*dx+b*dy;
+ const center=a=>[a.x+(a.w-1)/2,a.y+(a.h-1)/2];
+ const taps=receivers.map(a=>along(center(a))+beltOffsets[count][z]);
+ const {outlet,feed,clear}=beltFeed(along(center(source)),taps);
+ const face=depth(center(source))+2,spine=depth([x,y]);
+ if(!clear||spine-face>4096||spine-face<(z?4:2))return;
+ const point=(i,j)=>[i*dy+j*dx+.5,j*dy-i*dx+.5];
+ const path=[point(outlet,face+.5)];
+ for(let j=face+1;j<spine;j++)path.push(point(outlet,j));
+ if(feed!==outlet)path.push(point(feed,spine-1));
+ path.push(point(feed,spine));
+ const ends=[along([x,y]),along([u,v])];
+ const end=Math.min(Math.max(...ends),Math.max(Math.min(...ends),feed));
+ if(Math.abs(end-feed)>4096)return;
+ for(let i=1;i<=Math.abs(end-feed);i++)path.push(point(feed+i*Math.sign(end-feed),spine));
+ return path;
+}
 function beltExample(){
  const p=blank('Belt workshop',3);
  p.targets=[{p:'cp1',mode:'rate',value:72}];
@@ -3655,7 +4096,7 @@ function beltExample(){
  return p;
 }
 
-function beltBlueprint(p,items){
+function beltBlueprint(p,items,state=db?.research){
  const row=items.filter(a=>!a.kind),first=row[0];
  if(!first||row.some(a=>machines[a.type].style!=='assembly'))
   throw Error('Use a single row of assemblers. Other machine ports are unknown.');
@@ -3678,7 +4119,8 @@ function beltBlueprint(p,items){
   if(sources.length!==1)fail('Use one source marker per input.');
   const source=sources[0];
   if(solved.balance[product]?.shortage>EPS)fail('Resolve the ingredient shortage first.');
-  if(source.rate>200+EPS)fail('Exceeds 200 / 60 s on Flat conveyor II.');
+  const supply=pickTransport(product,source.rate,state);
+  if(supply.problem)fail(supply.problem);
   const consumers=row.filter(a=>recipes[a.id].i[product]);
   const centers=consumers.map(a=>along(center(a),across));
   const lo=Math.min(...centers),hi=Math.max(...centers);
@@ -3705,12 +4147,8 @@ function beltBlueprint(p,items){
   // A unit store has two outlets, one tile either side of center. Leave
   // room for the ascending lift and a level tile before a possible fork.
   if(sv+2+(z?4:2)>v)fail('Move the source behind the stack. Leave at least three empty tiles for raised feeds.');
-  const distance=f=>Math.min(...taps.map(t=>Math.abs(f-t)));
-  const outlet=[su-1,su+1].sort((a,b)=>distance(b)-distance(a))[0];
-  // Move one tile sideways before the junction if a centered store would
-  // otherwise put two splitters directly against one another.
-  const feed=distance(outlet)<2?outlet+Math.sign(outlet-su):outlet;
-  if(distance(feed)<2)fail('Shift the source sideways to clear the nearest split.');
+  const {outlet,feed,clear}=beltFeed(su,taps);
+  if(!clear)fail('Shift the source sideways to clear the nearest split.');
   if(Math.max(taps.at(-1),feed)-Math.min(taps[0],feed)>4096||v-sv>4096)fail('Shorten the feed or row to 4,096 tiles.');
   stores.push({type:'StorageUnitT2',product,transform:[...point(su,sv),rot,0]});
   function lift(u,y,down){
@@ -3728,7 +4166,7 @@ function beltBlueprint(p,items){
    const a=beltStep(points[0],back,-1),b=beltStep(points.at(-1),out,-1);
    const path=[a];
    for(const q of [...points.slice(1,-1),b])if(String(q)!==String(path.at(-1)))path.push(q);
-   parts.push({type:'FlatConveyorT2',back,out,path,pillars:[]});
+   parts.push({back,out,path,pillars:[]});
   }
   if(z)lift(outlet,sv+3,false);
   const inlet=[point(outlet,sv+(z?4:2),z)];
@@ -3761,14 +4199,16 @@ function beltBlueprint(p,items){
   AssemblyElectrified:{wvp1:'VehicleParts1AssemblyT2'}
  };
  for(const a of buildings)a.recipe=tiered[a.type]?.[a.id]||a.recipe;
- const data={buildings,stores,parts,lanes,gap:front-lanes[0].v};
+ const {rates}=materialFlows(p,solved,items);
+ for(const [i,b] of buildings.entries())b.demand=rates.get(row[i].key).i;
+ const data={buildings,stores,parts,lanes,gap:front-lanes[0].v,state};
  auditBelts(data,true);
  return data;
 }
 
 // Reconstruct physical ports from the fields going to the writer. No routing
 // coordinates, intended edges or product labels on transports are trusted.
-function auditBelts({buildings,stores,parts},placeSupports=false){
+function auditBelts({buildings,stores,parts,state},initialize=false){
  const occupied=new Map(),inputs=new Map(),outputs=new Map(),edges=new Map(),parents=new Map();
  const junctions=new Set(),columns=new Map(),lines=new Map();
  function reserve(a,q,axis=null){
@@ -3785,7 +4225,7 @@ function auditBelts({buildings,stores,parts},placeSupports=false){
  }
  for(const a of [...buildings,...stores,...parts]){
   edges.set(a,[]);parents.set(a,[]);
-  if(a.type==='FlatConveyorT2'){
+  if(a.path){
    let q=a.path[0];
    const cells=[q];
    for(const end of a.path.slice(1)){
@@ -3853,11 +4293,24 @@ function auditBelts({buildings,stores,parts},placeSupports=false){
   if(String(got)!==String(Object.keys(recipes[a.id].i).sort()))
    throw Error('Missing or incorrect ingredient at '+a.x+','+a.y+'.');
  }
+ // Sum only the consumers downstream of this exact connector. A branch
+ // heading the other way at the inlet has a separate capacity requirement.
+ const demand=new Map();
+ for(const a of queue.reverse()){
+  const product=flow.get(a);
+  const rate=edges.get(a).reduce((sum,b)=>sum+(b.demand?.[product]??demand.get(b)),0);
+  demand.set(a,rate);
+  if(!a.path)continue;
+  const choice=pickTransport(product,rate,state);
+  if(choice.problem)throw Error(products[product]+' · '+choice.problem);
+  if(initialize){a.type=choice.id;a.rate=rate}
+  if(a.type!==choice.id||Math.abs(a.rate-rate)>EPS)throw Error('Incorrect belt tier or flow at '+a.path[0]);
+ }
  // Only share pillars on straight parallel tracks. Aim for four tiles
  // between supports, allowing up to seven near a turn or connector.
  const supported=new Set(),key=q=>q.slice(0,2).join();
  function clear(c){return c.every(e=>e.axis&&e.axis===c[0].axis)}
- if(placeSupports){
+ if(initialize){
   for(const cells of lines.values()){
    if(!cells[0][2])continue;
    let last=-1;
@@ -3918,11 +4371,16 @@ function beltPreview(info,data,items){
   count(parts.filter(a=>a.type.startsWith(flatLift)).length,'lift'),count(parts.filter(a=>a.type===flatZip).length,'split')].join(' · ')+'</p>'+
   '<div class="beltLevels">'+lanes.map(({z,product})=>'<button style="--level:'+colors[z]+'">'+z+' · '+esc(products[product])+'</button>').join('')+'</div>'+
   '<svg class="beltMap" viewBox="'+[x-1,y-1,w+2,h+2].join(' ')+'" role="img" aria-label="Generated feed paths by level"></svg>'+
+  '<div class="beltSizes"></div>'+
   '<p>Fill Unit storage II and collect outputs separately.</p>'+
   '<p class="beltWarning">Offline checks only · Test '+(direct?'splitter-to-lift connections, ':'')+'final taps and recipes in Sandbox.</p>';
  const buttons=info.querySelectorAll('button'),svg=info.querySelector('svg');
  function draw(active){
   const {product,z}=lanes[active],color=colors[z];
+  const sizes=new Map();
+  for(const a of parts)if(a.path&&flow.get(a)===product)sizes.set(a.type,(sizes.get(a.type)||0)+1);
+  info.querySelector('.beltSizes').textContent=transportOptions.Unit.filter(t=>sizes.has(t.id))
+   .map(t=>sizes.get(t.id)+' × '+t.name+' ('+t.capacity+' / 60 s)').join(' · ');
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
   const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".32" fill="'+c+'"/>';
   let html=items.filter(a=>a.kind!=='sink').map(a=>rect(a.x,a.y,a.w,a.h,a.p===product?color:'#d2dcde')+
@@ -3931,9 +4389,9 @@ function beltPreview(info,data,items){
    if(flow.get(a)!==product)continue;
    if(a.path){
     const points=[beltStep(a.path[0],a.back,.5),...a.path,beltStep(a.path.at(-1),a.out,.5)];
-    html+='<polyline points="'+points.map(([u,v])=>(u+.5)+','+(.5-v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width=".58" stroke-linejoin="round"/>';
+    html+='<g><title>'+esc(transportLabel(product,a.rate))+'</title><polyline points="'+points.map(([u,v])=>(u+.5)+','+(.5-v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width=".58" stroke-linejoin="round"/>';
     const [u,v]=points.at(-1);
-    html+='<path d="M.36 0L-.22 .47V-.47Z" fill="'+color+'" transform="translate('+(u+.5)+' '+(.5-v)+') rotate('+(-90*beltDirections.findIndex(d=>String(d)===String(a.out)))+')"/>';
+    html+='<path d="M.36 0L-.22 .47V-.47Z" fill="'+color+'" transform="translate('+(u+.5)+' '+(.5-v)+') rotate('+(-90*beltDirections.findIndex(d=>String(d)===String(a.out)))+')"/></g>';
    }else{
     const [u,v,,r]=a.transform;
     if(a.type===flatZip)html+=rect(u,-v,1,1,'#243137');
@@ -5584,7 +6042,7 @@ const boardUI=(()=>{
   return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
- let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
+ let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null,hoverRate;
  try{enabled=(localStorage.getItem(storeKey+'.flowlines'))!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
  function endpoint(key){
@@ -5607,6 +6065,7 @@ const boardUI=(()=>{
   pins=routePins(plan.flowRoutes).filter(t=>graph.edges.some(e=>e.p===t.p));
   const networks=productFlows(graph).map(e=>{
    const {parts,dots}=route.network(e,graph.rates);
+   segmentLoads(e,parts);
    for(const part of parts)part.shape=flowShape(part.path);
    return {e,parts,dots};
   });
@@ -5668,8 +6127,9 @@ const boardUI=(()=>{
   const p=link.e.p,idx=el.dataset.pin;
   const run=idx!==undefined?pins.find(t=>t.p===p&&t.i===+idx):
    nearestRun(runs.filter(t=>t.p===p),(x-tx)/scale-.5,(y-ty)/scale-.5);
-  if(run&&line&&line.i!==undefined&&sameRun(line.s,run.s))return line;
-  return run;
+  if(!run)return;
+  const active=line?.i!==undefined&&sameRun(line.s,run.s)?line:run;
+  return {...active,probe:[(x-tx)/scale,(y-ty)/scale]};
  }
  function markRun(s,blocked=false){
   if(!s){routeMark.replaceChildren();return}
@@ -5679,9 +6139,13 @@ const boardUI=(()=>{
  }
  function lineDetails(){
   const stack=stackAt(pins,line.s);
+  const link=links.find(l=>l.e.p===line.p);
+  const mid=runPoints(line.s),probe=line.probe||mid[0].map((n,i)=>(n+mid[1][i])/2);
+  const rate=sectionRate(link,line.i,...probe);
   const chip=({p,s})=>'<button data-level="'+s[4]+'" aria-pressed="'+(p===line.p)+'" style="--wire:'+wires.get(p)[0]+'">'+
    mat(p,16)+esc(products[p])+' <span>↑'+s[4]+'</span></button>';
   $('selection').innerHTML=(stack.length>1?stack.map(chip).join(''):'<b>'+esc(products[line.p])+'</b>')+
+   '<span class="pos">'+esc(transportLabel(line.p,rate))+'</span>'+
    (line.i===undefined?'<button id="pinRun">Pin segment</button><span>Drag onto a parallel line to stack</span>':'<button id="resetRun">Reset segment</button>')+
    (stack.length>1?'<span>Drag badge to move stack</span>':'')+'<button id="clearSelection">Deselect</button>';
   markRun(line.s);
@@ -5769,13 +6233,19 @@ const boardUI=(()=>{
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
    '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
- function transferTip(link,part){
+ function sectionRate(link,pin,x,y,part){
+  if(pin!==undefined)part=link.parts.find(t=>t.pin===Number(pin));
+  return loadAt(part?[part]:link.parts,x,y);
+ }
+ function transferTip(link,part,rate){
   const {e,description}=link;
   const branch=part?.key,estimate=result.balance[e.p].estimate,mark=estimate?'≈':'';
   const sub=branch?(part.arrow?'To ':'From ')+endpoint(branch):description;
-  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+mark+esc(fmt(branch?part.rate:e.rate))+' / 60 s</strong></div>'+
+  const choice=pickTransport(e.p,rate);
+  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+mark+esc(fmt(rate??e.rate))+' / 60 s</strong></div>'+
+   '<div class="tipSub"><b>'+esc(choice.problem||choice.name+' · Capacity '+choice.capacity+' / 60 s')+'</b></div>'+
    '<div class="tipSub">'+esc(sub)+'</div>'+
-   (branch?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+mark+esc(fmt(e.rate))+' / 60 s</div>':'')+
+   (rate===null||Math.abs(rate-e.rate)>EPS?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+mark+esc(fmt(e.rate))+' / 60 s</div>':'')+
    (estimate?'<div class="tipSub">≈ '+estimate+'</div>':'');
  }
  function clearHover(){
@@ -5827,8 +6297,12 @@ const boardUI=(()=>{
   if(!el){clearHover();return}
   const key=el.dataset.key,branch=e.target.closest('[data-branch]');
   const target=branch||el;
-  if(hovered!==target){
-   clearHover();hovered=target;
+  const link=!key&&links[Number(el.dataset.edge)];
+  const part=branch&&link.parts[Number(branch.dataset.branch)];
+  const {x:px,y:py}=locate(e);
+  const rate=link&&sectionRate(link,el.dataset.pin,(px-tx)/scale,(py-ty)/scale,part);
+  if(hovered!==target||rate!==hoverRate){
+   clearHover();hovered=target;hoverRate=rate;
    if(key){
     tip.innerHTML=machineTip(key);
     el.classList.add('inspected');
@@ -5842,11 +6316,10 @@ const boardUI=(()=>{
      }
     }
    }else{
-    const link=links[Number(el.dataset.edge)],edge=link.e;
-    const part=branch&&link.parts[Number(branch.dataset.branch)];
+    const edge=link.e;
     const run=part?.run||plan.flowRoutes?.[edge.p]?.[el.dataset.pin];
     const stack=run?stackAt(pins,run):[];
-    tip.innerHTML=transferTip(link,part)+(stack.length>1?
+    tip.innerHTML=transferTip(link,part,rate)+(stack.length>1?
      '<div class="tipSub">'+stack.map(t=>'↑'+t.s[4]+' '+esc(products[t.p])).join(' · ')+'</div>':'');
     board.classList.add('tracing');el.classList.add('activeLink');
     for(const k of [...edge.from.keys(),...edge.to.keys()])nodes.get(k).classList.add('related');
@@ -6190,7 +6663,7 @@ const boardUI=(()=>{
  $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
  $('selection').onclick=e=>{
   const button=e.target.closest('button'),id=button?.id;
-  if(line&&button?.dataset.level!==undefined)chooseRun(stackAt(pins,line.s)[+button.dataset.level]);
+  if(line&&button?.dataset.level!==undefined)chooseRun({...stackAt(pins,line.s)[+button.dataset.level],probe:line.probe});
   if(id==='pinRun'&&line)dropRun(line,{s:line.s});
   if(id==='resetRun'&&line)dropRun(line);
   if(id==='clearSelection')select(new Set());
@@ -6206,7 +6679,7 @@ const boardUI=(()=>{
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange puts each production step in a column, with at least five tiles between recipe groups and at least one between copies. You can move them closer by hand.</p>'+
-  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Delete resets the selected segment. For input belts, stack one run per ingredient three or four tiles from the input face. The export extends each run to the stores and taps.</p>'+
+  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Hover or select a section to see the cheapest researched transport for its flow. Delete resets the selected segment. For input belts, stack one run per ingredient three or four tiles from the input face. The export extends each run to the stores and taps.</p>'+
   '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. Input belts replace each source with Unit storage II. Sinks stay out of blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');
