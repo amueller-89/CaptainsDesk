@@ -3,6 +3,22 @@ function bookTier(id){
  if(result.rows.includes(id))return tierFor(plan,id);
  return availableDefault(plan,id)??tierFor(plan,id);
 }
+// Shared by layout machines (actual load) and recipe previews (one full machine).
+function rateRows(r,output,amounts,scale=1,empty=''){
+ const lines=Object.entries(amounts).filter(([,n])=>n);
+ if(!lines.length&&!empty)return '';
+ const rows=lines.map(([p,n])=>'<div>'+mat(p,18)+'<span>'+esc(products[p])+'</span><strong>'+
+  (output&&r.variable?.includes(p)?'≈':'')+esc(fmt(n*scale))+'</strong></div>').join('');
+ return '<section class="'+(output?'outgoing':'incoming')+'"><b>'+(output?'Outputs':'Inputs')+'</b>'+
+  (rows||'<div class="tipSub">'+empty+'</div>')+'</section>';
+}
+function recipePreview(ref){
+ const [,id,variant]=ref.split(':'),r=recipes[id],t=Number(variant)||bookTier(id);
+ const scale=multiplier(id,t);
+ return '<div class="previewHead"><b>'+esc(machineName(r,t))+'</b><span>Per 60 s</span></div>'+
+  bookLock(id,t)+rateRows(r,false,r.i,scale,'Extraction')+rateRows(r,true,outputsFor(r,result.rows),scale,'Disposal')+
+  (r.variable?'<div class="tipSub">≈ '+esc(estimateNote(r,result.rows))+'</div>':'');
+}
 function bookIndex(){
  const list=[];
  function add(kind,id,name,extra=''){
@@ -40,7 +56,7 @@ function bookRate(quantity,approx){
  return '<b>'+text+'</b><span class="bookUnit"> per 60 seconds</span>';
 }
 function bookLock(id,t){
- return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Not researched">'+ico('lock',14)+'Not researched</span>';
+ return availableTiers(id).includes(t)?'':'<span class="bookLocked">'+ico('lock',14)+'Not researched</span>';
 }
 function bookItem(p,uses=!makers[p].length){
  function routes(output,ids){
@@ -72,7 +88,7 @@ function bookRecipe(id,t){
   return '<h3>'+ico(output?'outs':'ins',17)+(output?'Outputs':'Inputs')+'</h3>'+
    (rows||'<p>'+(output?'Disposal · No material output':'Extraction · No material input')+'</p>');
  }
- const variants=r.tiers.map(k=>'<button data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
+ const variants=r.tiers.map(k=>'<button data-preview="recipe:'+id+':'+k+'" data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
   esc(machineName(r,k))+'</button>').join('');
  const unlocks=(v.requires||[]).map(group=>group.map(techLink).join(' or ')).join(' · ');
  return bookHeading(plant(id,53,t),'Recipe',r.name)+
@@ -125,6 +141,7 @@ const recipeBook=(()=>{
  const filters=[...$('bookFilters').children],index=bookIndex();
  let current,history=[],filter,initialResearch;
  function results(){
+  hideTip();
   const hits=bookMatches(index,search.value,filter);
   list.innerHTML=hits.map(({kind,id,key,name})=>{
    const t=kind==='recipe'?bookTier(id):null;
@@ -147,6 +164,7 @@ const recipeBook=(()=>{
   }
  }
  function paint(scroll=0){
+  hideTip();
   const {kind,id,t}=current;
   page.innerHTML=kind==='tech'?bookTech(id):kind==='building'?bookBuilding(id):
    kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
@@ -168,7 +186,9 @@ const recipeBook=(()=>{
   const first=targetRows(plan)[0];
   initialResearch=db.research;
   current=null;history=[];filter='all';search.value='';list.replaceChildren();
-  if(layer.hidden)dialogOpener();
+  // Nested lookups also need to release a clicked opener before showModal
+  // remembers it. Keep keyboard focus inside the underlying picker.
+  if(!dialogOpener()&&!layer.hidden)layer.firstElementChild.focus({preventScroll:true});
   dialog.showModal();
   visit(ref||'item:'+(first?.p||index.find(a=>a.kind==='item').id));
   updateFilter();highlight(true);
@@ -226,6 +246,7 @@ const recipeBook=(()=>{
   }
  };
  dialog.onclose=()=>{
+  hideTip();
   list.replaceChildren();page.replaceChildren();history=[];
   if(db.research!==initialResearch&&refreshResearch){
    const scroll=layer.firstElementChild.scrollTop;

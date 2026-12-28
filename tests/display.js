@@ -164,7 +164,7 @@ const checkRecovery=Function('assert','plans',code+js.slice(js.indexOf('function
  plan=dieselPlan();result=solve(plan);
  assert(!balanceRow('crude',true).includes('data-tip'));
  assert(!formula('wstage2',1,true).includes('title='));
- assert(formula('wstage2',1).includes('title='));
+ assert(!formula('wstage2',1).includes('title='));
  plan=plans(blank).steam;result=solve(plan);
  assert(balanceRow('water',true).includes('Made 21 · Used 21'));
  plan=plans(blank).maintenance;result=solve(plan);

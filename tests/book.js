@@ -48,6 +48,12 @@ Function('assert',code+`
  }
  for(const [id,r] of Object.entries(recipes))for(const t of r.tiers){
   const page=bookRecipe(id,t),v=r.variants[t];
+  const preview=recipePreview('recipe:'+id+':'+t);
+  assert(preview.includes(esc(machineName(r,t)))&&preview.includes('Per 60 s'));
+  assert(preview.includes('Inputs</b>')&&preview.includes('Outputs</b>'));
+  assert(!/undefined|NaN|Not researched/.test(preview),id);
+  if(!Object.keys(r.i).length)assert(preview.includes('Extraction'));
+  if(!Object.keys(r.o).length)assert(preview.includes('Disposal'));
   assert(page.includes(esc(machineName(r,t))));
   assert(!/One machine at full load|data-unlock|bookUnlock|Add to research/.test(page));
   assert(page.indexOf('class="bookStats"')>page.indexOf('Outputs</h3>'));
@@ -57,6 +63,9 @@ Function('assert',code+`
    if(!n)continue;
    assert(page.includes('data-book="item:'+p+'"'));
    assert(page.includes(esc(fmt(n*v.scale))+'</b>'));
+   const mark=side!==r.i&&r.variable?.includes(p)?'≈':'';
+   assert(preview.includes(esc(products[p])+'</span><strong>'+mark+esc(fmt(n*v.scale))+'</strong>'),id);
+
   }
   for(const key of (v.requires||[]).flat())assert(page.includes(esc(research[key].name)));
  }
@@ -73,6 +82,12 @@ Function('assert',code+`
  db.research.all=false;
  const before=clone(db);
  assert(bookRecipe('wsteel',2).includes('Not researched</span>'));
+ const locked=recipePreview('recipe:wsteel');
+ assert(locked.includes('Not researched')&&locked.includes('Molten steel')&&locked.includes('Steel</span>'));
+ assert(locked===recipePreview('recipe:wsteel:'+tierFor(plan,'wsteel')));
+ assert(recipePreview('recipe:wsteel:1').includes('<strong>12</strong>'));
+ assert(recipePreview('recipe:wsteel:2').includes('<strong>24</strong>'));
+ assert(recipePreview('recipe:sortrecyclables').includes('≈'));
  assert(bookItem('steel').includes('data-book="recipe:wsteel"'));
  assert.equal(search('','recipe').length,360);
  assert.deepEqual(db,before);

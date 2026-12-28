@@ -179,12 +179,6 @@ const boardUI=(()=>{
    for(const path of el.querySelectorAll('.halo,.wire'))path.setAttribute('d',d);
   }
  }
- function rateRows(unit,side){
-  const lines=Object.entries(unit[side]);
-  if(!lines.length)return '';
-  return '<section class="'+(side==='i'?'incoming':'outgoing')+'"><b>'+(side==='i'?'Inputs':'Outputs')+'</b>'+
-   lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+(side==='o'&&recipes[unit.a.id].variable?.includes(p)?'≈':'')+esc(fmt(q))+'</strong></div>').join('')+'</section>';
- }
  function markerRate(a,total=false){
   return (result.balance[a.p].estimate?'≈':'')+fmt(a.rate*(total?a.copies:1))+' / 60 s';
  }
@@ -198,7 +192,7 @@ const boardUI=(()=>{
     '<div class="tipSub">Select to copy · Drag to move</div>';
   }
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
-   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
+   '<div class="tipUnit">Per 60 s</div>'+rateRows(r,false,u.i)+rateRows(r,true,u.o)+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
  function transferTip(link,part){
   const {e,description}=link;
