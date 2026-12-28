@@ -182,6 +182,9 @@ function researchDialog(){
     '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
  const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
+ // Keep the last location for centering and touch details. Only a search
+ // or an explicit Locate action should draw a highlight around a technology.
+ let highlight=null;
  let zoom=1,active=db.research.ids.findLast(k=>!research[k].start)||researchIds[0],matches=[];
  function center(id){
   const n=research[id];
@@ -217,10 +220,10 @@ function researchDialog(){
   $('undoTech').disabled=!researchHistory.length;
   for(const label of list.children){
    if(!label.dataset.node)continue;
-   label.classList.toggle('active',label.dataset.node===active);
+   label.classList.toggle('active',label.dataset.node===highlight);
    label.querySelector('input').checked=selected.has(label.dataset.node);
   }
-  paintResearchTree(cards,paths,selected,found,active);
+  paintResearchTree(cards,paths,selected,found,highlight);
   // The selected list stays accessible on touch screens without hover.
   $('techInfo').innerHTML=researchUnlocks(active);
   $('techInfo').scrollTop=0;
@@ -235,9 +238,18 @@ function researchDialog(){
     '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
-  if(search.value&&matches.length){active=matches[0].id;center(active)}
+  highlight=search.value.trim()&&matches.length?matches[0].id:null;
+  if(highlight){active=highlight;center(active)}
   paint();
  }
+ function clearHighlight(){
+  if(!highlight)return;
+  highlight=null;
+  // Do not replace touch targets between pointerdown and click.
+  box.querySelectorAll('.techRow.active,.techNode.active,.near').forEach(el=>el.classList.remove('active','near'));
+ }
+ box.addEventListener('pointerdown',clearHighlight,true);
+ box.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')clearHighlight()});
  refreshResearch=paint;
  function save(next){saveResearch(next);paint()}
  function toggle(id){
@@ -256,7 +268,7 @@ function researchDialog(){
   const link=e.target.closest('[data-book]');
   if(link){recipeBook.open(link.dataset.book);return}
   active=row.dataset.node;
-  if(e.target.matches('input'))toggle(active);else paint();
+  if(e.target.matches('input'))toggle(active);else{highlight=active;paint()}
   center(active);
  };
  map.onclick=e=>{
@@ -268,5 +280,5 @@ function researchDialog(){
  };
  scale(.85);filter();center(active);
  if(active===researchIds[0])view.scrollTop=Math.max(0,y(research[active])*zoom-24);
- list.querySelector('.active')?.scrollIntoView({block:'nearest'});
+ list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
 }

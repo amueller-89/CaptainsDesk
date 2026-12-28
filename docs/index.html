@@ -229,6 +229,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 #problem button{text-decoration:underline}
 #layer{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:12px}
 #layer.modal{background:#12212459;backdrop-filter:blur(2px)}
+.dialog:focus{outline:none}
 .dialog{background:white;border:1px solid #d5dad9;border-radius:14px;box-shadow:0 12px 45px #14232926,0 3px 8px #1326260d;width:min(510px,100%);overflow:auto;max-height:88dvh;overscroll-behavior:contain}
 .dialog:has(.planGuide){width:min(780px,100%);padding-bottom:8px}
 .feedback{display:inline-flex;align-items:center;gap:4px;padding:6px 9px;margin-left:auto;border:1px solid #d3d8d6;border-radius:7px;letter-spacing:normal;font-size:13px;font-weight:700;color:var(--ink);text-decoration:none}
@@ -558,15 +559,20 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .flowLink.activeLink .wire{stroke-width:3.6px}
 .flowLink.activeLink .halo{stroke-width:6px}
 .unitBlock.inspected:not(.selected,.invalid) .base{stroke-width:2.3px;stroke:#334847}
-#flowTip{position:fixed;z-index:16;pointer-events:none;background:#fff;border:1px solid #d5ddda;border-radius:11px;box-shadow:0 5px 20px #18282720,0 1px 3px #20343212;padding:13px 15px;min-width:212px;max-width:min(360px,96vw);font-size:13px;line-height:1.38}
+:is(#flowTip,#tip.recipePreview){position:fixed;z-index:16;pointer-events:none;background:#fff;border:1px solid #d5ddda;border-radius:11px;box-shadow:0 5px 20px #18282720,0 1px 3px #20343212;padding:13px 15px;min-width:212px;max-width:min(360px,96vw);font-size:13px;line-height:1.38}
+#tip.recipePreview{color:var(--ink);z-index:25;width:max-content;max-width:min(310px,96vw)}
+.previewHead{display:flex;align-items:baseline;gap:14px;font-size:14px}
+.previewHead span{margin-left:auto;white-space:nowrap;color:var(--muted);font-size:12px}
+.recipePreview .bookLocked{display:flex;margin-top:3px}
+.recipePreview .tipSub{font-size:12px;max-width:245px}
 .tipTitle{font-size:15px;font-weight:700;letter-spacing:-.3px}
 .tipSub{color:#586769;margin-top:3px}
 .tipUnit{position:absolute;right:15px;margin-top:14px;color:#627072;font-size:12px}
-#flowTip section{border-top:1px solid var(--line);margin-top:9px;padding-top:5px}
-#flowTip section>b{font-size:12px;color:#196ab0}
-#flowTip .outgoing>b{color:#c45312}
-#flowTip section div,.transfer{display:flex;gap:7px;align-items:center;margin-top:4px}
-#flowTip strong{margin-left:auto;padding-left:9px}
+:is(#flowTip,#tip.recipePreview) section{border-top:1px solid var(--line);margin-top:9px;padding-top:5px}
+:is(#flowTip,#tip.recipePreview) section>b{font-size:12px;color:#196ab0}
+:is(#flowTip,#tip.recipePreview) .outgoing>b{color:#c45312}
+:is(#flowTip,#tip.recipePreview) section div,.transfer{display:flex;gap:7px;align-items:center;margin-top:4px}
+:is(#flowTip,#tip.recipePreview) strong{margin-left:auto;padding-left:9px}
 .transfer{margin-top:0;font-size:14px}
 @media(max-width:720px){
  #flowToggle{order:7;margin:0 0 0 auto;padding:4px}
@@ -2519,6 +2525,9 @@ function researchDialog(){
     '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
  const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
+ // Keep the last location for centering and touch details. Only a search
+ // or an explicit Locate action should draw a highlight around a technology.
+ let highlight=null;
  let zoom=1,active=db.research.ids.findLast(k=>!research[k].start)||researchIds[0],matches=[];
  function center(id){
   const n=research[id];
@@ -2554,10 +2563,10 @@ function researchDialog(){
   $('undoTech').disabled=!researchHistory.length;
   for(const label of list.children){
    if(!label.dataset.node)continue;
-   label.classList.toggle('active',label.dataset.node===active);
+   label.classList.toggle('active',label.dataset.node===highlight);
    label.querySelector('input').checked=selected.has(label.dataset.node);
   }
-  paintResearchTree(cards,paths,selected,found,active);
+  paintResearchTree(cards,paths,selected,found,highlight);
   // The selected list stays accessible on touch screens without hover.
   $('techInfo').innerHTML=researchUnlocks(active);
   $('techInfo').scrollTop=0;
@@ -2572,9 +2581,18 @@ function researchDialog(){
     '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
-  if(search.value&&matches.length){active=matches[0].id;center(active)}
+  highlight=search.value.trim()&&matches.length?matches[0].id:null;
+  if(highlight){active=highlight;center(active)}
   paint();
  }
+ function clearHighlight(){
+  if(!highlight)return;
+  highlight=null;
+  // Do not replace touch targets between pointerdown and click.
+  box.querySelectorAll('.techRow.active,.techNode.active,.near').forEach(el=>el.classList.remove('active','near'));
+ }
+ box.addEventListener('pointerdown',clearHighlight,true);
+ box.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')clearHighlight()});
  refreshResearch=paint;
  function save(next){saveResearch(next);paint()}
  function toggle(id){
@@ -2593,7 +2611,7 @@ function researchDialog(){
   const link=e.target.closest('[data-book]');
   if(link){recipeBook.open(link.dataset.book);return}
   active=row.dataset.node;
-  if(e.target.matches('input'))toggle(active);else paint();
+  if(e.target.matches('input'))toggle(active);else{highlight=active;paint()}
   center(active);
  };
  map.onclick=e=>{
@@ -2605,7 +2623,7 @@ function researchDialog(){
  };
  scale(.85);filter();center(active);
  if(active===researchIds[0])view.scrollTop=Math.max(0,y(research[active])*zoom-24);
- list.querySelector('.active')?.scrollIntoView({block:'nearest'});
+ list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
 }
 
 // Tile coordinates grow right and down. Sizes depend on the exact machine.
@@ -4452,18 +4470,27 @@ function stopReorder(drop=false){
 }
 window.addEventListener('blur',()=>stopReorder());
 window.addEventListener('resize',()=>stopReorder());
+// Keep the preview on the owning row when crossing its ingredient icons.
+const previewSelector='#recipeBook button[data-book^="recipe:"],#layer .option[data-book^="recipe:"],#layer .tinyrow[data-book^="recipe:"],[data-preview]';
+function tipOwner(target){
+ return target.closest(previewSelector)||target.closest('[data-tip]');
+}
 let tipTimer;
 function showTip(el){
  hideTip();
  const node=el.dataset.node;
+ const preview=el.matches(previewSelector);
  const div=document.createElement(node?'ul':'div');div.id='tip';
  div.setAttribute('role','tooltip');
  if(node){
   const items=researchUnlocks(node);
   if(!items)return;
   div.className='unlocks';div.innerHTML=items;
+ }else if(preview){
+  div.className='recipePreview';
+  div.innerHTML=recipePreview(el.dataset.preview||el.dataset.book);
  }else div.textContent=el.dataset.tip;
- const ref=node?'tech:'+node:bookTarget(el);
+ const ref=node?'tech:'+node:!preview&&bookTarget(el);
  if(ref){
   div.dataset.book=ref;
   div.setAttribute('role',node?'group':'button');
@@ -4472,8 +4499,10 @@ function showTip(el){
   // Keep the owning control focused until the click has reached this popup.
   div.onmousedown=e=>e.preventDefault();
  }
- document.body.append(div);const b=el.getBoundingClientRect();
- if(node){
+ // A modal book is in the browser's top layer, above body-level popups.
+ (el.closest('dialog')||document.body).append(div);
+ const b=el.getBoundingClientRect();
+ if(node||preview){
   const w=div.offsetWidth,h=div.offsetHeight;
   const left=b.right+w+14<=innerWidth?b.right+8:b.left>=w+14?b.left-w-8:b.left+(b.width-w)/2;
   const top=left>=b.right||left+w<=b.left?b.top+(b.height-h)/2:b.top>=h+14?b.top-h-8:b.bottom+8;
@@ -4513,7 +4542,7 @@ function traceAt(target){
 document.addEventListener('pointerover',e=>{
  if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
- const el=e.target.closest('[data-tip]');
+ const el=tipOwner(e.target);
  if(!el||el.contains(e.relatedTarget))return;
  // Crossing an adjacent row on the way to an unlock must not replace the list.
  if(el.dataset.node&&$('tip')?.classList.contains('unlocks')){
@@ -4523,7 +4552,7 @@ document.addEventListener('pointerover',e=>{
 });
 document.addEventListener('pointerout',e=>{
  if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
- const el=e.target.closest('[data-tip]');
+ const el=tipOwner(e.target);
  if(el&&!el.contains(e.relatedTarget)){
   clearTimeout(tipTimer);
   if($('tip')?.dataset.book)tipTimer=setTimeout(hideTip,300);
@@ -4533,8 +4562,8 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusin',e=>{
  if(!e.target.matches(':focus-visible'))return;
  traceAt(e.target);
- const node=e.target.closest('[data-node][data-tip]');
- if(node)showTip(node);
+ const el=e.target.closest(previewSelector)||e.target.closest('[data-node][data-tip]');
+ if(el)showTip(el);
 });
 document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
@@ -4575,7 +4604,7 @@ function openBox(title,body,button=null,slim=false,headAction=''){
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
  searchHandler=null;modalSubmit=null;refreshResearch=null;
  layer.className=anchor?'':'modal';layer.hidden=false;
- layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
+ layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" tabindex="-1" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
  place();
  const initial=layer.querySelector('[autofocus]')||layer.querySelector('.checked')||layer.querySelector('.option,.dialogHead button');
  initial?.focus({preventScroll:true});if(initial?.tagName==='INPUT')initial.select();
@@ -4662,7 +4691,7 @@ function add(){
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume,true).length;
    const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
-   const quick='<button class="option" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
+   const quick='<button class="option" data-preview="recipe:'+id+':'+choiceTier(id)+'" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
     '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
@@ -4714,7 +4743,7 @@ function recipeChoices(ids,renderChoice,query=''){
    if(!words.every(word=>text.includes(word)))continue;
   }
   if(t===null){
-   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
+   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" aria-description="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
   }else available+=renderChoice(id,t);
  }
  return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Recipes not researched">'+locked+'</div>':'');
@@ -4749,7 +4778,7 @@ function formula(id,scale,named=false){
  const r=recipes[id];
  const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
   const approx=out&&r.variable?.includes(p);
-  return '<span data-book="item:'+p+'"'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+  return '<span data-book="item:'+p+'">'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
  }).join('');
  const outputs=items(outputsFor(r,result.rows),true);
  if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
@@ -5226,12 +5255,6 @@ const boardUI=(()=>{
    for(const path of el.querySelectorAll('.halo,.wire'))path.setAttribute('d',d);
   }
  }
- function rateRows(unit,side){
-  const lines=Object.entries(unit[side]);
-  if(!lines.length)return '';
-  return '<section class="'+(side==='i'?'incoming':'outgoing')+'"><b>'+(side==='i'?'Inputs':'Outputs')+'</b>'+
-   lines.map(([p,q])=>'<div>'+mat(p,18)+'<span>'+products[p]+'</span><strong>'+(side==='o'&&recipes[unit.a.id].variable?.includes(p)?'≈':'')+esc(fmt(q))+'</strong></div>').join('')+'</section>';
- }
  function markerRate(a,total=false){
   return (result.balance[a.p].estimate?'≈':'')+fmt(a.rate*(total?a.copies:1))+' / 60 s';
  }
@@ -5245,7 +5268,7 @@ const boardUI=(()=>{
     '<div class="tipSub">Select to copy · Drag to move</div>';
   }
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
-   '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
+   '<div class="tipUnit">Per 60 s</div>'+rateRows(r,false,u.i)+rateRows(r,true,u.o)+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
  function transferTip(link,part){
   const {e,description}=link;
@@ -5723,6 +5746,22 @@ function bookTier(id){
  if(result.rows.includes(id))return tierFor(plan,id);
  return availableDefault(plan,id)??tierFor(plan,id);
 }
+// Shared by layout machines (actual load) and recipe previews (one full machine).
+function rateRows(r,output,amounts,scale=1,empty=''){
+ const lines=Object.entries(amounts).filter(([,n])=>n);
+ if(!lines.length&&!empty)return '';
+ const rows=lines.map(([p,n])=>'<div>'+mat(p,18)+'<span>'+esc(products[p])+'</span><strong>'+
+  (output&&r.variable?.includes(p)?'≈':'')+esc(fmt(n*scale))+'</strong></div>').join('');
+ return '<section class="'+(output?'outgoing':'incoming')+'"><b>'+(output?'Outputs':'Inputs')+'</b>'+
+  (rows||'<div class="tipSub">'+empty+'</div>')+'</section>';
+}
+function recipePreview(ref){
+ const [,id,variant]=ref.split(':'),r=recipes[id],t=Number(variant)||bookTier(id);
+ const scale=multiplier(id,t);
+ return '<div class="previewHead"><b>'+esc(machineName(r,t))+'</b><span>Per 60 s</span></div>'+
+  bookLock(id,t)+rateRows(r,false,r.i,scale,'Extraction')+rateRows(r,true,outputsFor(r,result.rows),scale,'Disposal')+
+  (r.variable?'<div class="tipSub">≈ '+esc(estimateNote(r,result.rows))+'</div>':'');
+}
 function bookIndex(){
  const list=[];
  function add(kind,id,name,extra=''){
@@ -5760,7 +5799,7 @@ function bookRate(quantity,approx){
  return '<b>'+text+'</b><span class="bookUnit"> per 60 seconds</span>';
 }
 function bookLock(id,t){
- return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Not researched">'+ico('lock',14)+'Not researched</span>';
+ return availableTiers(id).includes(t)?'':'<span class="bookLocked">'+ico('lock',14)+'Not researched</span>';
 }
 function bookItem(p,uses=!makers[p].length){
  function routes(output,ids){
@@ -5792,7 +5831,7 @@ function bookRecipe(id,t){
   return '<h3>'+ico(output?'outs':'ins',17)+(output?'Outputs':'Inputs')+'</h3>'+
    (rows||'<p>'+(output?'Disposal · No material output':'Extraction · No material input')+'</p>');
  }
- const variants=r.tiers.map(k=>'<button data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
+ const variants=r.tiers.map(k=>'<button data-preview="recipe:'+id+':'+k+'" data-variant="'+k+'" aria-pressed="'+(k===t)+'" class="'+(k===t?'on':'')+'">'+
   esc(machineName(r,k))+'</button>').join('');
  const unlocks=(v.requires||[]).map(group=>group.map(techLink).join(' or ')).join(' · ');
  return bookHeading(plant(id,53,t),'Recipe',r.name)+
@@ -5845,6 +5884,7 @@ const recipeBook=(()=>{
  const filters=[...$('bookFilters').children],index=bookIndex();
  let current,history=[],filter,initialResearch;
  function results(){
+  hideTip();
   const hits=bookMatches(index,search.value,filter);
   list.innerHTML=hits.map(({kind,id,key,name})=>{
    const t=kind==='recipe'?bookTier(id):null;
@@ -5867,6 +5907,7 @@ const recipeBook=(()=>{
   }
  }
  function paint(scroll=0){
+  hideTip();
   const {kind,id,t}=current;
   page.innerHTML=kind==='tech'?bookTech(id):kind==='building'?bookBuilding(id):
    kind==='item'?bookItem(id,current.uses):bookRecipe(id,t);
@@ -5888,7 +5929,9 @@ const recipeBook=(()=>{
   const first=targetRows(plan)[0];
   initialResearch=db.research;
   current=null;history=[];filter='all';search.value='';list.replaceChildren();
-  if(layer.hidden)dialogOpener();
+  // Nested lookups also need to release a clicked opener before showModal
+  // remembers it. Keep keyboard focus inside the underlying picker.
+  if(!dialogOpener()&&!layer.hidden)layer.firstElementChild.focus({preventScroll:true});
   dialog.showModal();
   visit(ref||'item:'+(first?.p||index.find(a=>a.kind==='item').id));
   updateFilter();highlight(true);
@@ -5946,6 +5989,7 @@ const recipeBook=(()=>{
   }
  };
  dialog.onclose=()=>{
+  hideTip();
   list.replaceChildren();page.replaceChildren();history=[];
   if(db.research!==initialResearch&&refreshResearch){
    const scroll=layer.firstElementChild.scrollTop;

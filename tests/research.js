@@ -76,6 +76,10 @@ Function('assert','document',code+`
  db.research.all=false;
  assert.equal(targetOptions('steel',false).length,0);
  assert.deepEqual(targetOptions('moltenIron',false),['wironscrap']);
+ paintResearchTree(cards,treeEdges,branch,new Set(researchIds),null);
+ assert(!cards.some(card=>card.classes.has('active')));
+ assert(!treeEdges.some(path=>path.classes.has('near')));
+ assert(cards.filter(card=>card.classes.has('unlocked')).length===branch.size);
  // Both supply and use pickers show locked recipes last, as plain book links.
  const savedPlan=clone(plan);
  const row=(id,t)=>'<button data-choice="'+id+'">'+t+'</button>';
@@ -88,7 +92,7 @@ Function('assert','document',code+`
   const tail=html.slice(selectable.length);
   assert(!tail.includes('data-act')&&!tail.includes('data-choice'));
   assert.equal(!!tail,links.length>0);
-  assert.equal(tail.includes('title="Not researched · Open in recipe book"'),links.length>0);
+  assert.equal(tail.includes('aria-description="Not researched · Open in recipe book"'),links.length>0);
   assert.deepEqual([...tail.matchAll(/data-book="recipe:([^"]+)">([^<]+)<\\/button>/g)].map(m=>[m[1],m[2]]),
    links.map(id=>[id,esc(recipes[id].name)]));
  }

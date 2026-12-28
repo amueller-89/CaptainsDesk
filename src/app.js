@@ -427,18 +427,27 @@ function stopReorder(drop=false){
 }
 window.addEventListener('blur',()=>stopReorder());
 window.addEventListener('resize',()=>stopReorder());
+// Keep the preview on the owning row when crossing its ingredient icons.
+const previewSelector='#recipeBook button[data-book^="recipe:"],#layer .option[data-book^="recipe:"],#layer .tinyrow[data-book^="recipe:"],[data-preview]';
+function tipOwner(target){
+ return target.closest(previewSelector)||target.closest('[data-tip]');
+}
 let tipTimer;
 function showTip(el){
  hideTip();
  const node=el.dataset.node;
+ const preview=el.matches(previewSelector);
  const div=document.createElement(node?'ul':'div');div.id='tip';
  div.setAttribute('role','tooltip');
  if(node){
   const items=researchUnlocks(node);
   if(!items)return;
   div.className='unlocks';div.innerHTML=items;
+ }else if(preview){
+  div.className='recipePreview';
+  div.innerHTML=recipePreview(el.dataset.preview||el.dataset.book);
  }else div.textContent=el.dataset.tip;
- const ref=node?'tech:'+node:bookTarget(el);
+ const ref=node?'tech:'+node:!preview&&bookTarget(el);
  if(ref){
   div.dataset.book=ref;
   div.setAttribute('role',node?'group':'button');
@@ -447,8 +456,10 @@ function showTip(el){
   // Keep the owning control focused until the click has reached this popup.
   div.onmousedown=e=>e.preventDefault();
  }
- document.body.append(div);const b=el.getBoundingClientRect();
- if(node){
+ // A modal book is in the browser's top layer, above body-level popups.
+ (el.closest('dialog')||document.body).append(div);
+ const b=el.getBoundingClientRect();
+ if(node||preview){
   const w=div.offsetWidth,h=div.offsetHeight;
   const left=b.right+w+14<=innerWidth?b.right+8:b.left>=w+14?b.left-w-8:b.left+(b.width-w)/2;
   const top=left>=b.right||left+w<=b.left?b.top+(b.height-h)/2:b.top>=h+14?b.top-h-8:b.bottom+8;
@@ -488,7 +499,7 @@ function traceAt(target){
 document.addEventListener('pointerover',e=>{
  if(e.pointerType!=='mouse'||dragRow)return;
  traceAt(e.target);
- const el=e.target.closest('[data-tip]');
+ const el=tipOwner(e.target);
  if(!el||el.contains(e.relatedTarget))return;
  // Crossing an adjacent row on the way to an unlock must not replace the list.
  if(el.dataset.node&&$('tip')?.classList.contains('unlocks')){
@@ -498,7 +509,7 @@ document.addEventListener('pointerover',e=>{
 });
 document.addEventListener('pointerout',e=>{
  if(e.pointerType==='mouse'&&!dragRow)traceAt(e.relatedTarget);
- const el=e.target.closest('[data-tip]');
+ const el=tipOwner(e.target);
  if(el&&!el.contains(e.relatedTarget)){
   clearTimeout(tipTimer);
   if($('tip')?.dataset.book)tipTimer=setTimeout(hideTip,300);
@@ -508,8 +519,8 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusin',e=>{
  if(!e.target.matches(':focus-visible'))return;
  traceAt(e.target);
- const node=e.target.closest('[data-node][data-tip]');
- if(node)showTip(node);
+ const el=e.target.closest(previewSelector)||e.target.closest('[data-node][data-tip]');
+ if(el)showTip(el);
 });
 document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
@@ -550,7 +561,7 @@ function openBox(title,body,button=null,slim=false,headAction=''){
  anchor=innerWidth>=650&&innerHeight>=490&&button?.isConnected?button:null;
  searchHandler=null;modalSubmit=null;refreshResearch=null;
  layer.className=anchor?'':'modal';layer.hidden=false;
- layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
+ layer.innerHTML='<div class="dialog '+(anchor?'pop ':'')+(slim?'slim':'')+'" role="dialog" tabindex="-1" aria-modal="true" aria-label="'+esc(title)+'"><div class="dialogHead"><strong>'+esc(title)+'</strong>'+headAction+iconButton('dismiss','','close','Close','dialogClose')+'</div>'+body+'</div>';
  place();
  const initial=layer.querySelector('[autofocus]')||layer.querySelector('.checked')||layer.querySelector('.option,.dialogHead button');
  initial?.focus({preventScroll:true});if(initial?.tagName==='INPUT')initial.select();
@@ -637,7 +648,7 @@ function add(){
   $('results').innerHTML=hits.map(p=>{
    const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume,true).length;
    const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
-   const quick='<button class="option" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
+   const quick='<button class="option" data-preview="recipe:'+id+':'+choiceTier(id)+'" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
     '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
@@ -689,7 +700,7 @@ function recipeChoices(ids,renderChoice,query=''){
    if(!words.every(word=>text.includes(word)))continue;
   }
   if(t===null){
-   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
+   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" aria-description="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
   }else available+=renderChoice(id,t);
  }
  return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Recipes not researched">'+locked+'</div>':'');
@@ -724,7 +735,7 @@ function formula(id,scale,named=false){
  const r=recipes[id];
  const items=(obj,out=false)=>Object.entries(obj).filter(([,q])=>q).map(([p,q])=>{
   const approx=out&&r.variable?.includes(p);
-  return '<span data-book="item:'+p+'"'+(approx?tip((named?'':products[p]+' · ')+estimateNote(r,result.rows)):named?'':' title="'+products[p]+'"')+'>'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
+  return '<span data-book="item:'+p+'">'+mat(p,18)+(approx?'≈':'')+esc(fmt(q*scale))+(named?' '+products[p]:'')+'</span>';
  }).join('');
  const outputs=items(outputsFor(r,result.rows),true);
  if(named)return '<div class="flows"><div><b>In</b><div class="inout">'+(items(r.i)||'Extraction')+'</div></div><div><b>Out</b><div class="inout">'+(outputs||'Disposal')+'</div></div></div>';
