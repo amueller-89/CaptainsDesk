@@ -435,7 +435,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .switchTrack{width:28px;height:16px;border-radius:12px;background:#a2afb0;display:flex;align-items:center;padding:2px}
 .switchTrack:after{content:"";width:12px;height:12px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002}
 #flowToggle[aria-pressed=true] .switchTrack{justify-content:flex-end;background:#287357}
-.flowLink{color:var(--wire);cursor:default;pointer-events:none}
+.flowLink{color:var(--wire);cursor:grab;pointer-events:none}
 .flowLink .joint{fill:currentColor;stroke:white;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:all}
 .flowLink .flowHead{pointer-events:all}
 .flowLink path:not(.flowHead){fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -633,3 +633,18 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .syncPanel{overflow-wrap:anywhere}
 .syncPanel .menu{padding:5px 7px 9px;border-top:1px solid var(--line)}
 .syncPanel .option>svg{color:var(--blue)}
+
+/* Draggable flowline runs and stacked levels */
+#routeMark{pointer-events:none}
+.routeMark{stroke:#1671be;fill:white;stroke-width:.16}
+.routeMark path{stroke-width:.72;stroke-linecap:round;opacity:.34}
+.routeMark circle{pointer-events:all}
+.routeMark.blocked{stroke:#c34330}
+.stackLine .wire{pointer-events:stroke;stroke-width:2px}
+.stackCount{pointer-events:all;cursor:grab}
+.stackCount>g{transform:scale(var(--countScale))}
+.stackCount rect{fill:#283e45;stroke:white;stroke-width:1}
+.stackCount text{font-size:11px;font-weight:700;fill:white;text-anchor:middle}
+#selection button[data-level]{border:1px solid var(--line);border-bottom:3px solid var(--wire);color:var(--ink);gap:4px}
+#selection button[data-level][aria-pressed=true]{background:#e6f3ff;box-shadow:0 0 0 1px #1671be}
+#selection button[data-level] span{font-size:11px;color:var(--muted)}

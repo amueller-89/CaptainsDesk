@@ -79,8 +79,8 @@ function productFlows(graph){
 
 // Schematic paths use the open tile centers. These are visual guides only.
 // Prefer short paths with few corners and discourage sharing a lane.
-function flowRouter(items){
- const box=bounds(items),width=box.w+6,height=box.h+6,x0=box.x-3,y0=box.y-3;
+function flowRouter(items,routes){
+ const box=bounds([...items,...routePins(routes).map(t=>runBox(t.s))]),width=box.w+6,height=box.h+6,x0=box.x-3,y0=box.y-3;
  const point=(x,y)=>(y-y0)*width+x-x0;
  const xy=k=>[k%width+x0+.5,Math.floor(k/width)+y0+.5];
  const steps=[1,width,-1,-width],occupied=new Set(),taken=new Map();
@@ -103,7 +103,7 @@ function flowRouter(items){
   const [x,y]=xy(slot.k);
   return [x-[.5,0,-.5,0][slot.d],y-[0,.5,0,-.5][slot.d]];
  }
- function route(a,b,tree){
+ function route(a,b,tree,starts){
   const goals=tree||new Map(exits(b).map(end=>[end.k,end]));
   if(!goals.size)return directFlow(a,b);
   const heap=[],cost=new Map();
@@ -135,7 +135,7 @@ function flowRouter(items){
    }
    return top;
   }
-  for(const start of exits(a))push(start.k,start.d,start.off+(taken.has(start.k)&&!tree?.has(start.k)?6:0),null,start);
+  for(const start of starts||exits(a))push(start.k,start.d,start.off+(taken.has(start.k)&&!tree?.has(start.k)?6:0),null,start);
   let winner,endCost=Infinity;
   // Bound work for very large maps or completely enclosed machines.
   const budget=items.length>300?450:items.length<=100?18000:tree?9000:2600;
@@ -172,7 +172,7 @@ function flowRouter(items){
    taken.set(n.k,n.d);
    path.push(xy(n.k));
   }
-  path.push(anchor(winner.origin));
+  if(!starts)path.push(anchor(winner.origin));
   return path.reverse();
  }
  // Find an open aisle parallel to a row. Favor lanes with short straight
@@ -237,7 +237,8 @@ function flowRouter(items){
   for(const side of ['from','to'])for(const [key,rate] of group[side]){
    terminals.push({key,rate,input:side==='to',a:rates.get(key).a});
   }
-  if(terminals.length===2){
+  const pins=routes?.[group.p];
+  if(!pins&&terminals.length===2){
    const [src,dest]=terminals;
    return {parts:[{path:route(src.a,dest.a),arrow:true}],dots:[]};
   }
@@ -258,8 +259,35 @@ function flowRouter(items){
    joined.add(t.key);remember(path);
    parts.push({key:t.key,rate:t.rate,arrow:t.input,path});
   }
-  const spine=aisle(terminals);
-  if(spine){
+  const spine=!pins&&aisle(terminals);
+  if(pins){
+   // Grow a connected tree from the pinned runs before attaching machines.
+   // Only the pinned sections share a height. The taps remain schematic.
+   for(const [pin,run] of pins.entries()){
+    const [x,y,u,v]=run,vertical=x===u,path=[],starts=[];
+    for(let i=0;i<=u-x+v-y;i++){
+     const k=point(vertical?x:x+i,vertical?y+i:y);
+     path.push(xy(k));starts.push({k,d:vertical?1:0,off:0});
+    }
+    if(tree.size&&!starts.some(s=>tree.has(s.k))){
+     const join=route(runBox(run),null,tree,starts);
+     parts.push({path:join});remember(join);
+     for(const pt of [join[0],join.at(-1)])dots.set(String(pt),pt);
+    }
+    parts.push({path,pin,run});remember(path);
+   }
+   if(pins.length===1&&terminals.length===2){
+    // Feed opposite ends of a moved two-terminal section, including when
+    // both machines are on the same side of the line.
+    const [a,b]=terminals,ends=runPoints(pins[0]);
+    const dist=(t,[x,y])=>Math.abs(x-t.a.x-t.a.w/2)+Math.abs(y-t.a.y-t.a.h/2);
+    if(dist(a,ends[1])+dist(b,ends[0])<dist(a,ends[0])+dist(b,ends[1]))ends.reverse();
+    for(const [i,t] of terminals.entries()){
+     const [x,y]=ends[i];
+     attach(t,route(t.a,null,new Map([[point(x-.5,y-.5),true]])));
+    }
+   }
+  }else if(spine){
    const {line,run,cell,u,vertical}=spine;
    parts.push({path:line});remember(line);
    for(const t of run){
