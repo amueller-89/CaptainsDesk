@@ -72,7 +72,7 @@ Function('assert',code+`
  assert.deepEqual({plan,db,result},saved);
  db.research.all=false;
  const before=clone(db);
- assert(bookRecipe('wsteel',2).includes('Locked'));
+ assert(bookRecipe('wsteel',2).includes('Not researched</span>'));
  assert(bookItem('steel').includes('data-book="recipe:wsteel"'));
  assert.equal(search('','recipe').length,360);
  assert.deepEqual(db,before);
@@ -86,7 +86,7 @@ Function('assert',code+`
    if(!group.some(k=>db.research.ids.includes(k)))db.research=toggleResearch(db.research,group[0]);
   }
   assert(availableTiers(id).includes(t),id+':'+t);
-  assert(!bookRecipe(id,t).includes('Locked by research'));
+  assert(!bookRecipe(id,t).includes('Not researched'));
   assert.deepEqual(researchState(db.research),db.research);
  }
  let writes=0;

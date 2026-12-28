@@ -88,6 +88,7 @@ Function('assert','document',code+`
   const tail=html.slice(selectable.length);
   assert(!tail.includes('data-act')&&!tail.includes('data-choice'));
   assert.equal(!!tail,links.length>0);
+  assert.equal(tail.includes('title="Not researched · Open in recipe book"'),links.length>0);
   assert.deepEqual([...tail.matchAll(/data-book="recipe:([^"]+)">([^<]+)<\\/button>/g)].map(m=>[m[1],m[2]]),
    links.map(id=>[id,esc(recipes[id].name)]));
  }

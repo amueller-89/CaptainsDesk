@@ -40,7 +40,7 @@ function bookRate(quantity,approx){
  return '<b>'+text+'</b><span class="bookUnit"> per 60 seconds</span>';
 }
 function bookLock(id,t){
- return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Locked by research">'+ico('lock',14)+'Locked</span>';
+ return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Not researched">'+ico('lock',14)+'Not researched</span>';
 }
 function bookItem(p,uses=!makers[p].length){
  function routes(output,ids){

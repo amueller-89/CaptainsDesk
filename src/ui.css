@@ -577,7 +577,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #bookPage{padding:24px 28px 30px;outline:none}
 .bookHeading,.bookTitleRow,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
 .bookHeading{gap:15px;margin-bottom:18px}
-.bookTitleRow{margin-top:4px}
+.bookHeading>div{flex:1;min-width:0}
+.bookTitleRow{margin-top:4px;justify-content:space-between}
 .bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;overflow-wrap:anywhere}
 #recipeBook p{font-size:14px;color:#58676b;line-height:1.45;margin:10px 0}
 #bookList p{padding:0 10px}
@@ -593,7 +594,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookUnit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bookRow>.ico{color:#7b898a}
 .bookRow small{font-size:13px}
-.bookLocked{color:#915623;gap:4px;font-size:12px;font-weight:500}
+.bookLocked{white-space:nowrap;color:#915623;gap:4px;font-size:12px;font-weight:500}
 .bookStats,.bookMachine,.bookMachine .seg{flex-wrap:wrap}
 .bookStats{gap:8px 20px;font-size:14px;margin-top:18px;color:#536064}
 .bookStats span{gap:6px}
@@ -624,7 +625,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #bookPage{padding:15px}
  .bookHeading h2{font-size:21px}
  .bookRow{gap:7px}
- .bookLocked{font-size:0;gap:0}
+ .bookRow .bookLocked{font-size:0;gap:0}
 }
 
 #syncStatus{color:var(--green);font-size:13px;white-space:nowrap;padding:6px}

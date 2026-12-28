@@ -140,7 +140,7 @@ function setTarget(next,p,mode,value){
  const consume=mode==='rate'&&value!==0?value<0:consuming(t);
  if(consume!==consuming(t)){
   const recipe=preferred(p,consume);
-  if(!recipe)throw Error((filtering()?'No unlocked recipe ':'No recipe in the catalog ')+(consume?'consumes ':'produces ')+products[p]+'.');
+  if(!recipe)throw Error((filtering()?'No researched recipe ':'No recipe in the catalog ')+(consume?'consumes ':'produces ')+products[p]+'.');
   attachChoice(next,recipe);
   delete next[targetSide(t)][p];
   next[consume?'sinks':'sources'][p]=recipe;
@@ -636,7 +636,7 @@ function add(){
     '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
-  }).join('')||'<div class="empty">'+(filtering()?'No matching unlocked recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
+  }).join('')||'<div class="empty">'+(filtering()?'No matching researched recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
@@ -684,10 +684,10 @@ function recipeChoices(ids,renderChoice,query=''){
    if(!words.every(word=>text.includes(word)))continue;
   }
   if(t===null){
-   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Locked · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
+   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
   }else available+=renderChoice(id,t);
  }
- return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Locked recipes">'+locked+'</div>':'');
+ return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Recipes not researched">'+locked+'</div>':'');
 }
 function alternatives(key,button){
  const consume=key.startsWith('-'),p=consume?key.slice(1):key;
@@ -807,7 +807,7 @@ function tierPicker(id,button){
  const suggested=availableDefault(plan,id);
  let choices=r.tiers.length>1&&suggested!==null?option('tier',id+':0',ico('reset'),'Use default',machineName(r,suggested),!plan.tiers[id]&&tierFor(plan,id)===suggested):'';
  choices+=[id,...alternatives].map(rid=>availableTiers(rid).map(t=>choice(rid,t)).join('')).join('');
- openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines unlocked')),button);
+ openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines researched')),button);
  refreshResearch=()=>tierPicker(id,button);
 }
 function replaceMachine(key){

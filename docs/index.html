@@ -682,7 +682,8 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #bookPage{padding:24px 28px 30px;outline:none}
 .bookHeading,.bookTitleRow,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
 .bookHeading{gap:15px;margin-bottom:18px}
-.bookTitleRow{margin-top:4px}
+.bookHeading>div{flex:1;min-width:0}
+.bookTitleRow{margin-top:4px;justify-content:space-between}
 .bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;overflow-wrap:anywhere}
 #recipeBook p{font-size:14px;color:#58676b;line-height:1.45;margin:10px 0}
 #bookList p{padding:0 10px}
@@ -698,7 +699,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookUnit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bookRow>.ico{color:#7b898a}
 .bookRow small{font-size:13px}
-.bookLocked{color:#915623;gap:4px;font-size:12px;font-weight:500}
+.bookLocked{white-space:nowrap;color:#915623;gap:4px;font-size:12px;font-weight:500}
 .bookStats,.bookMachine,.bookMachine .seg{flex-wrap:wrap}
 .bookStats{gap:8px 20px;font-size:14px;margin-top:18px;color:#536064}
 .bookStats span{gap:6px}
@@ -729,7 +730,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #bookPage{padding:15px}
  .bookHeading h2{font-size:21px}
  .bookRow{gap:7px}
- .bookLocked{font-size:0;gap:0}
+ .bookRow .bookLocked{font-size:0;gap:0}
 }
 
 #syncStatus{color:var(--green);font-size:13px;white-space:nowrap;padding:6px}
@@ -4002,7 +4003,7 @@ function setTarget(next,p,mode,value){
  const consume=mode==='rate'&&value!==0?value<0:consuming(t);
  if(consume!==consuming(t)){
   const recipe=preferred(p,consume);
-  if(!recipe)throw Error((filtering()?'No unlocked recipe ':'No recipe in the catalog ')+(consume?'consumes ':'produces ')+products[p]+'.');
+  if(!recipe)throw Error((filtering()?'No researched recipe ':'No recipe in the catalog ')+(consume?'consumes ':'produces ')+products[p]+'.');
   attachChoice(next,recipe);
   delete next[targetSide(t)][p];
   next[consume?'sinks':'sources'][p]=recipe;
@@ -4498,7 +4499,7 @@ function add(){
     '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
    if(choices===1)return quick;
    return '<div class="addRow">'+quick+'<button class="alternatives" data-book="item:'+p+'"'+act('alternatives',key)+' aria-label="Choose recipe for '+products[p]+'" aria-expanded="false">'+choices+' recipes '+down+'</button></div><div class="variants" hidden></div>';
-  }).join('')||'<div class="empty">'+(filtering()?'No matching unlocked recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
+  }).join('')||'<div class="empty">'+(filtering()?'No matching researched recipes. <button data-act="research">Check research</button>':'No more matching products in the catalog.')+'</div>';
   $('results').scrollTop=0;
  }
  list();const input=layer.querySelector('input');input.oninput=()=>list(input.value);
@@ -4546,10 +4547,10 @@ function recipeChoices(ids,renderChoice,query=''){
    if(!words.every(word=>text.includes(word)))continue;
   }
   if(t===null){
-   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Locked · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
+   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Not researched · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
   }else available+=renderChoice(id,t);
  }
- return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Locked recipes">'+locked+'</div>':'');
+ return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Recipes not researched">'+locked+'</div>':'');
 }
 function alternatives(key,button){
  const consume=key.startsWith('-'),p=consume?key.slice(1):key;
@@ -4669,7 +4670,7 @@ function tierPicker(id,button){
  const suggested=availableDefault(plan,id);
  let choices=r.tiers.length>1&&suggested!==null?option('tier',id+':0',ico('reset'),'Use default',machineName(r,suggested),!plan.tiers[id]&&tierFor(plan,id)===suggested):'';
  choices+=[id,...alternatives].map(rid=>availableTiers(rid).map(t=>choice(rid,t)).join('')).join('');
- openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines unlocked')),button);
+ openBox('Change machine',menu(choices||option('research','',ico('flask'),'Check research','No compatible machines researched')),button);
  refreshResearch=()=>tierPicker(id,button);
 }
 function replaceMachine(key){
@@ -5486,7 +5487,7 @@ function bookRate(quantity,approx){
  return '<b>'+text+'</b><span class="bookUnit"> per 60 seconds</span>';
 }
 function bookLock(id,t){
- return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Locked by research">'+ico('lock',14)+'Locked</span>';
+ return availableTiers(id).includes(t)?'':'<span class="bookLocked" title="Not researched">'+ico('lock',14)+'Not researched</span>';
 }
 function bookItem(p,uses=!makers[p].length){
  function routes(output,ids){
