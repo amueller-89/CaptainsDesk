@@ -163,7 +163,7 @@ function paintResearchTree(cards,paths,selected,found,active){
   path.classList.toggle('near',!done&&(from===active||to===active));
  }
 }
-function researchDialog(){
+function researchDialog(focusId){
  openBox('Research',
   '<div class="researchBar"><label class="search">'+ico('search',18)+'<input autofocus type="search" autocomplete="off" placeholder="Technology, building or recipe" aria-label="Search research"></label>'+
   '<label class="allTech"><input type="checkbox" id="unlockAll">Unlock all</label>'+
@@ -201,20 +201,29 @@ function researchDialog(){
  // or an explicit Locate action should draw a highlight around a technology.
  let highlight=null;
  let zoom=1,active=db.research.ids.findLast(k=>!research[k].start)||researchIds[0],matches=[];
- function center(id){
+ // Leave enough panning room to center even the first and last nodes.
+ // Keep the usual opening view tight to the tree until an explicit lookup.
+ let padX=0,padY=0;
+ function sizeTree(){
+  $('treeSize').style.cssText='width:'+(width*zoom+2*padX)+'px;height:'+(height*zoom+2*padY)+'px';
+  map.style.transform='translate('+padX+'px,'+padY+'px) scale('+zoom+')';
+ }
+ function center(id,exact=false){
+  if(exact){
+   padX=view.clientWidth/2;padY=view.clientHeight/2;sizeTree();
+  }
   const n=research[id];
-  view.scrollLeft=(x(n)+w/2)*zoom-view.clientWidth/2;
-  view.scrollTop=(y(n)+h/2)*zoom-view.clientHeight/2;
+  view.scrollLeft=padX+(x(n)+w/2)*zoom-view.clientWidth/2;
+  view.scrollTop=padY+(y(n)+h/2)*zoom-view.clientHeight/2;
  }
  function scale(value){
   hideTip();
-  const cx=(view.scrollLeft+view.clientWidth/2)/zoom,cy=(view.scrollTop+view.clientHeight/2)/zoom;
+  const cx=(view.scrollLeft+view.clientWidth/2-padX)/zoom,cy=(view.scrollTop+view.clientHeight/2-padY)/zoom;
   zoom=Math.min(1.4,Math.max(.35,value));
-  $('treeSize').style.cssText='width:'+width*zoom+'px;height:'+height*zoom+'px';
-  map.style.transform='scale('+zoom+')';
+  sizeTree();
   $('treeIn').disabled=zoom>=1.4;$('treeOut').disabled=zoom<=.35;
   $('treeScale').textContent=Math.round(zoom*100)+'%';
-  view.scrollLeft=cx*zoom-view.clientWidth/2;view.scrollTop=cy*zoom-view.clientHeight/2;
+  view.scrollLeft=padX+cx*zoom-view.clientWidth/2;view.scrollTop=padY+cy*zoom-view.clientHeight/2;
  }
  $('treeIn').onclick=()=>scale(zoom+.15);
  $('treeOut').onclick=()=>scale(zoom-.15);
@@ -292,7 +301,7 @@ function researchDialog(){
   if(link){recipeBook.open(link.dataset.book);return}
   active=row.dataset.node;
   if(e.target.matches('input'))toggle(active);else{highlight=active;paint()}
-  center(active);
+  center(active,!!highlight);
  };
  map.onclick=e=>{
   const card=e.target.closest('.techNode');if(!card)return;
@@ -301,7 +310,15 @@ function researchDialog(){
    list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
   }else recipeBook.open('tech:'+card.dataset.node);
  };
- scale(.85);filter();center(active);
+ box.locateTechnology=id=>{
+  hideTip();
+  if(!matches.some(m=>m.id===id)){search.value='';filter()}
+  active=highlight=id;paint();center(id,true);
+  list.querySelector('.active')?.scrollIntoView({block:'center'});
+ };
+ scale(.85);filter();
+ if(focusId){box.locateTechnology(focusId);return}
+ center(active);
  if(active===researchIds[0])view.scrollTop=Math.max(0,y(research[active])*zoom-24);
  list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
 }

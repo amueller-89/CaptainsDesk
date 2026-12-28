@@ -245,6 +245,15 @@ const recipeBook=(()=>{
    page.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   }
  };
+ dialog.oncontextmenu=e=>{
+  const heading=current.kind==='tech'&&e.target.closest('.bookHeading');
+  const ref=heading?current.key:bookTarget(e.target);
+  if(!ref?.startsWith('tech:'))return;
+  e.preventDefault();e.stopPropagation();
+  // Finish the normal close and picker refresh before locating the node.
+  dialog.addEventListener('close',()=>locateTechnology(ref.slice(5)),{once:true});
+  dialog.close();
+ };
  dialog.onclose=()=>{
   hideTip();
   list.replaceChildren();page.replaceChildren();history=[];
@@ -259,13 +268,15 @@ const recipeBook=(()=>{
  return {open};
 })();
 function bookTarget(target){
- const el=target.closest('.unlocks button[data-book],.techNode button[data-book]')||target.closest('[data-book],[data-material],[data-recipe]');
+ const el=target.closest('.unlocks button[data-book],.techNode button[data-book]')||target.closest('[data-book],[data-material],[data-recipe],[data-count-target]');
  if(!el)return;
+ // Look up the current choice because a sign change can switch the recipe.
+ if(el.dataset.countTarget!==undefined)return 'recipe:'+el.closest('.target').querySelector('.choose').dataset.recipe;
  const {book,material,recipe}=el.dataset;
  return book||(material?'item:'+material:'recipe:'+recipe);
 }
 document.addEventListener('contextmenu',e=>{
- if(e.defaultPrevented||e.target.closest('input,textarea,#board'))return;
+ if(e.defaultPrevented||e.target.closest('input:not([data-amount]),textarea,#board'))return;
  const ref=bookTarget(e.target);
  if(ref){e.preventDefault();recipeBook.open(ref)}
 });

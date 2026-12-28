@@ -78,6 +78,23 @@ Function('assert',code+`
  assert.equal(bookTarget({closest:()=>({dataset:{recipe:'wsteel'}})}),'recipe:wsteel');
  assert.equal(bookTarget({closest:()=>({dataset:{book:'recipe:wsteel:1'}})}),'recipe:wsteel:1');
  assert.equal(bookTarget({closest:()=>null}),undefined);
+ const countChoice={dataset:{recipe:'wsteel'}};
+ const countField={dataset:{countTarget:''},closest:()=>({querySelector:()=>countChoice})};
+ assert.equal(bookTarget({closest:()=>countField}),'recipe:wsteel');
+ countChoice.dataset.recipe='wstage2';
+ assert.equal(bookTarget({closest:()=>countField}),'recipe:wstage2');
+ for(const id of result.rows){
+  const key=machineId(plan,id),html=processRow(id);
+  assert(own(researchBuildings,key));
+  assert.equal(html.split('data-book="building:'+key+'"').length,3);
+  assert(html.includes('data-recipe="'+id+'"'));
+ }
+ for(const t of plan.targets){
+  const html=targetRow(t);
+  assert(html.includes('data-book="item:'+t.p+'"'));
+  assert(html.includes('data-count-target'));
+ }
+ for(const key of Object.keys(machines))assert(own(researchBuildings,key));
  assert.deepEqual({plan,db,result},saved);
  db.research.all=false;
  const before=clone(db);

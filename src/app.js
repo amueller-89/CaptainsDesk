@@ -191,8 +191,9 @@ function preserveTargetCounts(next,oldId,newId){
 function targetField(t,mode){
  const p=t.p,key=p+':'+mode,rate=mode==='rate',label=products[p]+(rate?' rate per 60 seconds':' machine count');
  const hint=rate?'Made minus used per 60 seconds. Enter a negative rate to consume a product.':'Machines at full load, including internal demand';
- return '<label for="target-'+key+'"'+tip(hint)+'>'+(rate?'Rate':'Machines')+'</label>'+
- '<div class="stepper"><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
+ const lookup=rate?'':' data-count-target';
+ return '<label for="target-'+key+'"'+lookup+tip(hint)+'>'+(rate?'Rate':'Machines')+'</label>'+
+ '<div class="stepper"'+lookup+'><button'+act('less',key)+' aria-label="Decrease '+label+'">'+ico('minus',14)+'</button>'+
  '<input id="target-'+key+'" data-amount="'+p+'" data-mode="'+mode+'" aria-label="'+label+'" type="number" step="any" min="'+(rate?-1e9:0)+'" max="1000000000">'+
  '<button'+act('more',key)+' aria-label="Increase '+label+'">'+ico('plus',14)+'</button></div>';
 }
@@ -208,7 +209,7 @@ function targetRow(t){
  const p=t.p;
  const handle=plan.targets.length<2?mat(p,32):
   '<button class="reorder" aria-label="Reorder '+esc(products[p])+' target" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · First target sets the plan icon')+'>'+mat(p,32)+'</button>';
- return '<div class="target" data-target="'+p+'"><div class="product" data-material="'+p+'">'+handle+'<span>'+products[p]+'</span></div>'+
+ return '<div class="target" data-target="'+p+'" data-book="item:'+p+'"><div class="product" data-material="'+p+'">'+handle+'<span>'+products[p]+'</span></div>'+
  targetChoice(t)+
  '<div class="qty">'+targetField(t,'rate')+targetField(t,'count')+'</div>'+
  iconButton('remove',p,'close','Remove '+products[p]+' target','danger')+'</div>';
@@ -243,12 +244,13 @@ function processRow(id){
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
  const t=tierFor(plan,id),tier=tierText(r,t);
  const adjustable=r.tiers.length>1||machineAlternatives(id,result).length>0;
- const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+act('machine',id)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
-  '<div class="machine"><span>'+machineName(r,t)+'</span></div>';
+ const building=' data-book="building:'+r.variants[t].machine+'"';
+ const machine=adjustable?'<button class="machine'+(tier&&plan.tiers[id]?' override':'')+'"'+building+act('machine',id)+' aria-haspopup="dialog"><span>'+buildingName(r,t)+'</span>'+(tier?'<b>'+tier+'</b>':'')+down+'</button>':
+  '<div class="machine"'+building+'><span>'+machineName(r,t)+'</span></div>';
  const goals=plan.targets.filter(t=>targetRecipe(plan,t)===id).map(t=>products[t.p]);
  const disconnect='Disconnect '+r.name+(goals.length?' and remove '+(goals.length===1?'target ':'targets ')+goals.join(', '):'');
- const handle=result.rows.length<2?plant(id,40):
-  '<button class="reorder" aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
+ const handle=result.rows.length<2?'<span'+building+'>'+plant(id,40)+'</span>':
+  '<button class="reorder"'+building+' aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
  return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+handle+'<div>'+
  chooseButton('recipe',id,r.name)+
  machine+'</div></div>'+
@@ -321,6 +323,10 @@ function finishEdit(){
  }
  edit=null;syncTargets();
 }
+// Looking up a quantity must not start an edit or select its text on return.
+$('targets').addEventListener('mousedown',e=>{
+ if(e.button===2&&e.target.matches('input[data-amount]'))e.preventDefault();
+});
 document.addEventListener('focusin',e=>{
  const input=e.target,p=input.dataset.amount;
  if(!p)return;
@@ -527,7 +533,7 @@ document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.r
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
 window.addEventListener('scroll',e=>{if(e.target!==$('tip'))hideTip()},true);
 const layer=$('layer');
-let focusReturn;
+let focusReturn,resumePicker;
 function dialogOpener(){
  // Escape switches to keyboard mode. Release clicked buttons before a dialog
  // can remember them for focus restoration, including native dialogs.
@@ -538,7 +544,29 @@ function dialogOpener(){
 }
 function dismiss(restore=true){
  layer.hidden=true;layer.innerHTML='';anchor=null;modalSubmit=null;searchHandler=null;refreshResearch=null;hideTip();
+ if(resumePicker){
+  const resume=resumePicker;resumePicker=null;
+  resume();return;
+ }
  if(restore&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});
+}
+// A book lookup can start inside a picker. Keep its DOM, filter and scroll
+// until the user finishes inspecting the technology in Research.
+function locateTechnology(id){
+ const box=layer.firstElementChild;
+ if(box?.locateTechnology){box.locateTechnology(id);return}
+ if(box){
+  const previous={anchor,modalSubmit,searchHandler,refreshResearch};
+  const style=layer.className,scroll=box.scrollTop,state=db.research;
+  resumePicker=()=>{
+   ({anchor,modalSubmit,searchHandler,refreshResearch}=previous);
+   layer.className=style;layer.hidden=false;layer.append(box);
+   if(state!==db.research)refreshResearch?.();
+   place();layer.firstElementChild.scrollTop=scroll;
+   layer.firstElementChild.focus({preventScroll:true});
+  };
+ }
+ researchDialog(id);
 }
 function place(){
  const box=layer.firstElementChild;
@@ -870,7 +898,8 @@ function help(){
   ['Use a surplus','Pick a consumer','Click an output and choose a recipe.'],
   ['Change machines','Switch tiers','Click the machine name below a recipe.'],
   ['Fix machine count','Set a quantity','Click a machine count and choose Fix count.'],
-  ['Find recipes','Open Recipe book','Right-click an item or recipe.'],
+  ['Find recipes','Open Recipe book','Right-click an item, recipe or machine.'],
+  ['Find a technology','Open Research','Right-click a technology in the recipe book.'],
   ['Filter recipes','Select technologies','In Research, check the technologies you have.'],
   ['Unlock a recipe','Open its research','Check the box beside each required technology’s title.'],
   ['Arrange machines','Move or rotate','In Layout, drag a selection or press R to rotate.'],
