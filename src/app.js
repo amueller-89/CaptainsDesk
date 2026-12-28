@@ -4,7 +4,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fmt=x=>x>0&&x<.001?'<0.001':Number(x.toFixed(3)).toLocaleString('en-US',{maximumFractionDigits:3});
 const plain=x=>Number(x.toFixed(8));
 const clone=obj=>JSON.parse(JSON.stringify(obj));
-const previousKey='coi.factory.standalone.v1',storeKey='captains-desk.v2';
+const storeKey='captains-desk.belt-dev.v1';
 const fileFormat='captains-desk-2';
 let storageAvailable=true,planSync,lastStored;
 let db,plan,result,historyBack=[],historyNext=[],anchor,noticeTimer,edit,searchHandler,modalSubmit;
@@ -73,10 +73,13 @@ function loadLibrary(saved,upgrade){
 try{
  const saved=localStorage.getItem(storeKey);
  lastStored=saved;
- db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
- if(saved===null)persist();
+ db=loadLibrary(JSON.parse(saved),false);
+ delete db.link;
+ if(saved===null){
+  db.plans.unshift(beltExample());db.recent=[...db.plans.keys()];persist();
+ }
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
-db??=loadLibrary(null,false);
+db??=loadLibrary({plans:[beltExample(),...defaultPlans()]},false);
 plan=db.plans[db.index];
 function persist(){
  if(!storageAvailable)return false;
@@ -304,7 +307,7 @@ function calculate(){
 }
 function render(){
  hideTip();
- document.title=plan.name+" · Captain's Desk";
+ document.title=plan.name+" · Captain's Desk Dev";
  $('name').innerHTML=planIcon(plan,34)+'<span>'+esc(plan.name)+'</span>';
  $('default').innerHTML='Default <b>Tier '+roman[plan.tier]+'</b>'+down;
  $('targets').innerHTML=targetRows(plan).map(targetRow).join('')||'<div class="empty">Choose a product, then set its net rate or machine count.</div>';
@@ -605,7 +608,7 @@ function managePlan(action,index){
  });
 }
 function files(button){
- openBox('File',menu(option('sync','',ico('sync'),'Sync plan',db.link?'Linked · '+db.plans[db.link.index].name:'Use a file on both computers')+
+ openBox('File',menu(option('beltExample','',ico('layers'),'Belt workshop','Three stacked inputs · Dev example')+
  option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
  option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV')+
  (db.unread.length?option('recover','',ico('save'),'Download older plans',db.unread.length+' with unavailable recipes or invalid data'):''))
@@ -863,9 +866,9 @@ function help(){
   ['Unlock a recipe','Open its research','Check the box beside each required technology’s title.'],
   ['Arrange machines','Move or rotate','In Layout, drag a selection or press R to rotate.'],
   ['Split a flow','Copy a marker','Select a source or sink in Layout and press D.'],
-  ['Export buildings','Generate blueprint','Copy the code in Layout and press F4 in game.'],
+  ['Export a layout','Generate blueprint','Copy the code in Layout and press F4 in game.'],
   ['Save a backup','File → Export plan','Save the current plan as a JSON file.'],
-  ['Sync a plan','File → Sync plan','Open the same sync file on both computers.']
+  ['Try input belts','File → Belt workshop','In Layout, choose Generate blueprint. Dev plans stay in this browser.']
  ];
  openBox('How to plan','<table class="planGuide"><thead><tr><th scope="col">Goal</th><th scope="col">Action</th><th scope="col">How</th></tr></thead><tbody>'+
   steps.map(([goal,action,how])=>'<tr><th scope="row">'+esc(goal)+'</th><td>'+esc(action)+'</td><td>'+esc(how)+'</td></tr>').join('')+
@@ -898,25 +901,56 @@ $('upload').onchange=async e=>{
   create(validate(saved.plan,saved.version!==game.version));toast('Imported as a new plan');
  }catch(err){toast('Import failed. '+err.message)}
 };
-async function showBlueprint(name,layout){
- const items=layout.filter(a=>!a.kind);
- const {w,h}=bounds(items);
- let code;
- try{code=await encodeBlueprint(name,items)}
- catch(err){toast('Blueprint failed. '+err.message);return}
- openBox('Buildings only','<div class="block"><p>'+items.length+' building'+(items.length===1?'':'s')+' · '+w+' × '+h+' tiles</p>'+
-  '<textarea id="blueprintString" class="field" rows="4" aria-label="Blueprint string" readonly spellcheck="false"></textarea>'+
-  '<p>In game, press F4 and choose <b>Import from string</b>.</p></div>'+
-  '<div class="dialogActions"><button class="neutral" id="saveBlueprint">Save .txt</button>'+
-  '<button class="primary" autofocus id="copyBlueprint">'+ico('copy')+'Copy string</button></div>');
- const field=$('blueprintString');
- field.value=code;
+function showBlueprint(name,layout){
+ const items=layout.filter(a=>!a.kind),{w,h}=bounds(items);
+ let belts,problem;
+ try{belts=beltBlueprint(plan,layout)}catch(e){problem=e.message}
+ const canArrange=items.every(a=>machines[a.type].style==='assembly')&&
+  new Set(items.map(a=>a.id)).size===1&&layout.filter(a=>a.kind==='source').every(a=>a.copies===1);
+ const withBelts=!!belts||canArrange||!!plan.flowRoutes;
+ openBox('Generate blueprint','<div class="block">'+
+  '<div class="seg bpMode"><button id="beltMode">Input belts</button><button id="bareMode">Buildings only</button></div>'+
+  '<div id="bpInfo"></div><div id="bpOutput" hidden>'+
+  '<textarea id="blueprintString" class="field" rows="2" aria-label="Blueprint string" readonly spellcheck="false"></textarea>'+
+  '<p>In game, press F4 and choose <b>Import from string</b>.</p></div></div>'+
+  '<div class="dialogActions" id="bpActions" hidden><button class="neutral" id="saveBlueprint">Save .txt</button>'+
+  '<button class="primary" id="copyBlueprint">'+ico('copy')+'Copy string</button></div>');
+ const field=$('blueprintString'),info=$('bpInfo');
+ let version=0;
+ async function selectMode(belted){
+  const current=++version;
+  for(const [id,on] of [['beltMode',belted],['bareMode',!belted]]){
+   $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));
+  }
+  $('bpActions').hidden=$('bpOutput').hidden=true;field.value='';
+  if(belted&&!belts){
+   info.innerHTML='<p class="beltWarning">'+esc(problem)+'</p>'+
+    '<p>Stack one straight run per input along the row. Leave two tiles for lifts, or three for a longer approach. Put sources on the far side.</p>'+
+    (canArrange?'<p><button class="neutral" id="setRow">Arrange belt row</button> Replaces layout and pins. Undo to restore.</p>':
+     '<p>Try <b>File → Belt workshop</b> for a working layout.</p>');
+   if(canArrange)$('setRow').onclick=()=>{
+    dismiss();change(next=>arrangeBeltRow(next,layout));$('fit').click();
+   };
+   return;
+  }
+  if(belted)beltPreview(info,belts,layout);
+  else info.innerHTML='<p>'+items.length+' building'+(items.length===1?'':'s')+' · '+w+' × '+h+' tiles</p>';
+  try{
+   const code=await encodeBlueprint(name,items,belted?belts:null);
+   if(version!==current||!field.isConnected)return;
+   field.value=code;
+   $('bpActions').hidden=$('bpOutput').hidden=false;
+   $('saveBlueprint').onclick=()=>saveFile(code,(name.replace(/[^\p{L}\p{N} -]/gu,'')||'blueprint')+(belted?' - belts':'')+'.txt','text/plain');
+  }catch(e){if(version===current)info.textContent=e.message}
+ }
+ $('beltMode').onclick=()=>selectMode(true);
+ $('bareMode').onclick=()=>selectMode(false);
  field.onclick=()=>field.select();
  $('copyBlueprint').onclick=async()=>{
-  try{await navigator.clipboard.writeText(code);toast('Blueprint copied')}
+  try{await navigator.clipboard.writeText(field.value);toast('Blueprint copied')}
   catch{field.focus();field.select();toast('String selected. Press Ctrl+C or ⌘C to copy.')}
  };
- $('saveBlueprint').onclick=()=>saveFile(code,(name.replace(/[^\p{L}\p{N} -]/gu,'')||'blueprint')+'.txt','text/plain');
+ selectMode(withBelts);
 }
 function action(a,k,button){
  switch(a){
@@ -925,8 +959,7 @@ function action(a,k,button){
  case 'new':return naming('New plan','',name=>{boardUI.show(false);create(blank(name,plan.tier));add()},'Create');
  case 'rename':case 'duplicate':case 'delete':return managePlan(a,Number(k));
  case 'files':return files(button);
- case 'sync':return planSync.dialog();
- case 'syncAction':return planSync.action(k);
+
  case 'help':return help();
  case 'sources':return sourceList();
  case 'add':return add();
@@ -941,6 +974,7 @@ function action(a,k,button){
  dismiss(false);
  switch(a){
  case 'undo':case 'redo':return travel(a==='undo');
+ case 'beltExample':create(beltExample());return boardUI.show(true);
  case 'starter':return create(starters[k]());
  case 'recover':return saveFile(JSON.stringify(db.unread,null,2),'older-plans.json','application/json');
  case 'switch':if(Number(k)!==db.index)switchPlan(Number(k));return;

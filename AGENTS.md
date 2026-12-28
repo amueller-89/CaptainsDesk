@@ -2,6 +2,14 @@
 
 Work in this repository. Keep this guide current when behavior, architecture, checks or publication change. Keep the public README short. Track upcoming work and optional features in `ROADMAP.md`.
 
+## Experimental input belts on dev/belting
+
+This branch builds the dev artifact as `docs/index.html`. Run all checks below including `node tests/belts.js`. For Pages, copy only that generated file into `docs/dev/index.html` in a separate clean checkout of the latest origin/main. Verify the staged path, push without force and compare both live URLs to their committed HTML. Never merge this branch into main or change production storage. The production guidance below describes the base planner. In this build the library and flow visibility use `captains-desk.belt-dev.v1`, legacy migration is off, and sync code is excluded from the build. Its test loads the production sync module separately.
+
+`src/belts.js` converts one parallel pinned run per ingredient to physical input belts. Run ends are extended or trimmed to actual stores and taps. A straight row of 5 × 6 assemblers can use one to three external unit products from one Unit storage II per ingredient. Place each source on the far side of the stack and leave three clear tiles before a raised feed. Shift the stack to the third tile from the input face for direct split-to-lift drops or the fourth for a short approach. Keep the two lift tiles clear. The sketch omits the physical drops. Inspect them by level in Generate blueprint. Rebuild the product table with `python3 scripts/belt_products.py /path/to/COI-0.8.9-wiki.zip`. Only known v4 tier-specific recipe assignments override the wiki IDs, and only in belted mode.
+
+The port audit checks matching faces, occupancy, elevation, support placement, one incoming path per split, reachability and every required recipe input. It cannot certify in-game behavior. Test File → Belt workshop, both pitches, stack changes, undo, reload and Buildings only. In Sandbox verify direct junctions, all end taps, rotations, support placement and recipe selection, then feed the three stores and drain outputs. The original reference worked well in game but a couple of late connections failed despite matching offline. Their cause remains unknown.
+
 ## Build and verify
 
 Run from the repository root with Python 3 and Node.js 22 or later. No runtime packages or game files are needed.
@@ -16,6 +24,7 @@ node tests/display.js
 node tests/machines.js
 node tests/layout.js
 node tests/blueprint.js
+node tests/belts.js
 node tests/panning.js
 node tests/flows.js
 node tests/routes.js

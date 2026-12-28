@@ -16,7 +16,7 @@ const boardUI=(()=>{
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
  let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
- try{enabled=(localStorage.getItem(storeKey+'.flowlines')??localStorage.getItem(previousKey+'.flowlines'))!=='off'}catch{}
+ try{enabled=(localStorage.getItem(storeKey+'.flowlines'))!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
  function endpoint(key){
   const u=graph.rates.get(key);
@@ -637,8 +637,8 @@ const boardUI=(()=>{
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange puts each production step in a column, with at least five tiles between recipe groups and at least one between copies. You can move them closer by hand.</p>'+
-  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Delete resets the selected segment. Flowlines are planning guides. Blueprints include buildings only.</p>'+
-  '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. These markers stay out of game blueprints.</p>'+
+  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Delete resets the selected segment. For input belts, stack one run per ingredient three or four tiles from the input face. The export extends each run to the stores and taps.</p>'+
+  '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. Input belts replace each source with Unit storage II. Sinks stay out of blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');
  document.addEventListener('keydown',e=>{
@@ -670,3 +670,4 @@ const boardUI=(()=>{
  new ResizeObserver(()=>{if(!$('layout').hidden&&autofit&&!gesture)fit()}).observe(board);
  return {refresh,show,busy:()=>!!gesture};
 })();
+if(plan.flowRoutes)boardUI.show(true);

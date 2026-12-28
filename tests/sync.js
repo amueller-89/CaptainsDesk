@@ -1,9 +1,12 @@
 // Two independent browser libraries share only the file. Exercise the built
-// app, using a staged write and separate per-browser permissions and handles.
+// plan model with production sync source (excluded from the dev page).
+// Seed the normal three plans and restore link metadata for this test only.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const js=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
 const section=(a,b)=>js.slice(js.indexOf(a),js.indexOf(b));
-const code=js.slice(0,js.indexOf('function toast('))+
+const sync=fs.readFileSync(__dirname+'/../src/sync.js','utf8');
+const code=js.slice(0,js.indexOf(' delete db.link;'))+
+ ' if(saved===null)persist();'+section('}catch{storageAvailable=false;', 'function toast(')+
  section('function change(','function tip(')+section('function managePlan(','function files(')+
  `
  let dragRow,submit,dialogText;
@@ -16,7 +19,7 @@ const code=js.slice(0,js.indexOf('function toast('))+
  function option(a,k,i,t,d){return t+d}
  const menu=h=>h,explain=h=>h;
  render();
- `+js.slice(js.indexOf('const syncTypes='))+`
+ `+sync.slice(sync.indexOf('const syncTypes='))+`
  return {db,action:planSync.action,switchPlan,change,plan:()=>plan,dialog:()=>dialogText,
   modal:v=>layer.hidden=!v,remove(i){submit=null;managePlan('delete',i);submit?.()},
   marker(){change(p=>{const items=layoutFor(p,solve(p));const extra=copyEndpoint(items,items.find(a=>a.kind==='sink'));

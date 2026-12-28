@@ -648,3 +648,15 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #selection button[data-level]{border:1px solid var(--line);border-bottom:3px solid var(--wire);color:var(--ink);gap:4px}
 #selection button[data-level][aria-pressed=true]{background:#e6f3ff;box-shadow:0 0 0 1px #1671be}
 #selection button[data-level] span{font-size:11px;color:var(--muted)}
+.devTag{color:#ffd6b7;font-size:12px;letter-spacing:.04em}
+.bpMode,.beltLevels{margin:6px 0 12px;width:fit-content}
+.beltLevels{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.beltLevels button{color:var(--level);border:1px solid currentColor;padding:5px 9px;font-size:13px}
+.beltLevels button[aria-pressed=true]{color:white;background:var(--level);border-color:var(--level)}
+.beltMap{width:100%;height:clamp(110px,88dvh - 460px,255px);background:#f1f5f4;border-radius:8px;margin-bottom:10px}
+.dialog #bpInfo p.beltWarning{color:#9e4214;margin-top:5px}
+#bpActions{position:sticky;bottom:0;background:white}
+@media(max-height:760px){
+ .dialog:has(.bpMode) .block{padding-bottom:10px}
+ #blueprintString{margin:7px 0;padding:6px 9px}
+}

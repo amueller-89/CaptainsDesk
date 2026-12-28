@@ -6,7 +6,7 @@ fonts='/*\n'+read('fonts/OFL.txt')+'\n*/\n'
 for weight in (400,700):
  data=b64encode((root/f'fonts/DM{weight}.ttf').read_bytes()).decode()
  fonts+=f"@font-face{{font-family:DM;font-weight:{weight};src:url('data:font/ttf;base64,{data}') format('truetype');}}\n"
-script='\n'.join(read('src/'+f+'.js') for f in ('model','catalog','wiki','research','placement','routes','flows','blueprint','art','icons','app','layout','book','sync'))
+script='\n'.join(read('src/'+f+'.js') for f in ('model','catalog','wiki','research','placement','routes','flows','blueprint','belt-products','belts','art','icons','app','layout','book'))
 assert '</script' not in script
 icon=read('design/icon-options/A-cap.svg').strip()
 favicon='data:image/svg+xml;base64,'+b64encode(icon.encode()).decode()
