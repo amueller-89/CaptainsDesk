@@ -70,6 +70,10 @@ Keep How to plan in `src/app.js` short. Give each row a two- or three-word goal,
 
 In Supply and Use, the magnifying glass filters available recipes and locked names together. Keep the query when returning from the book. List locked recipes last as name-only book links in those pickers and expanded Add product alternatives. Keep them out of automatic choices and plan edits. Check an all-locked list, a mix, no matches and Unlock all.
 
+## Interface wording
+
+Use the shortest label that makes the value or action clear. Before adding text, check what the surrounding heading, icon or control already tells the user. For totals, use the number and unit alone, such as “1 machine” or “3 machines”. Keep essential units and accessible names.
+
 ## Tooltip policy
 
 Keep the footer free of tooltips. Avoid restating visible names, actions or utilization. Use hints for information hidden by the view, such as icon names, shortcuts, estimates, internal flows and consequences of disconnecting a recipe. Preserve accessible labels.

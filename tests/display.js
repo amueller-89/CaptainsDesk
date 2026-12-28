@@ -5,6 +5,7 @@ const js=html.split('<script>')[1].split('</script>')[0];
 const footer=html.slice(html.indexOf('id="total"'),html.indexOf('id="balance"'));
 assert(footer.includes('powerTotal')&&footer.includes('workerTotal'));
 assert(!/data-tip=|title=/.test(footer));
+assert(!footer.includes("to build"));
 const code=js.slice(0,js.indexOf('try{\n const saved='))+
  js.slice(js.indexOf('function tip('),js.indexOf('function calculate('))+
  js.slice(js.indexOf('let traceKey='),js.indexOf("document.addEventListener('pointerover'"));
