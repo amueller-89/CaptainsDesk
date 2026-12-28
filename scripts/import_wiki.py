@@ -123,6 +123,8 @@ def research_tree(z, nodes, processes, buildings, recipes, machines, keys):
     tree = {}
     recipe_keys = {v['proto']: k for k, v in recipes.items()}
     icons = {**{k: 'mat-' + v for k, v in keys.items()}, **{k: 'plant-' + k for k in machines}}
+    # The Basic lab is ResearchLab1 in the game. Its nodes omit labRequired.
+    labs = {'ResearchLab' + str(i + 1): i for i in range(5)}
     for key, node in sorted(nodes.items(), key=lambda pair: pair[1]['order']):
         parents = node.get('parents', []).copy()
         conditions = []
@@ -140,7 +142,9 @@ def research_tree(z, nodes, processes, buildings, recipes, machines, keys):
                 conditions.append('Space station tier ' + str(c['tier']))
         assert all(p in tree for p in parents)
         entities = list(dict.fromkeys(names[u['proto']] for u in node.get('unlocks', []) if 'proto' in u))
-        entry = dict(name=node['name'], **node['grid'], parents=parents, entities=entities)
+        lab = labs[node.get('labRequired', 'ResearchLab1')]
+        assert all(tree[parent]['lab'] <= lab for parent in parents)
+        entry = dict(name=node['name'], **node['grid'], lab=lab, parents=parents, entities=entities)
         # Keep the broad entity names for search. Only actual buildings
         # belong in the tooltip, excluding hidden markers and subcomponents.
         structures = list(dict.fromkeys(u['proto'] for u in node.get('unlocks', [])

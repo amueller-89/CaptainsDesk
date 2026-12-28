@@ -68,7 +68,8 @@ function loadLibrary(saved,upgrade){
  const recent=[...new Set([index??0,...previous.filter(i=>restoredIndices.has(i)).map(i=>restoredIndices.get(i)),...plans.keys()])];
  const link=saved?.link;
  const linked=link&&restoredIndices.has(link.index)&&typeof link.id==='string'&&typeof link.base==='string'&&Number.isSafeInteger(link.revision);
- return {...(linked?{link:{...link,index:restoredIndices.get(link.index)}}:{}),version:game.version,research:researchState(saved?.research),plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
+ const research=saved==null?labCheckpoint(0):researchState(saved.research);
+ return {...(linked?{link:{...link,index:restoredIndices.get(link.index)}}:{}),version:game.version,research,plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
