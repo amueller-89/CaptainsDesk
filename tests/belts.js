@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),read=require('./read-blueprint');
 const js=fs.readFileSync(__dirname+'/../docs/index.html','utf8').split('<script>')[1].split('</script>')[0];
-const names='blank,beltExample,layoutFor,solve,beltBlueprint,encodeBlueprint,auditBelts,arrangeBeltRow,validate,recipes';
-const {blank,beltExample,layoutFor,solve,beltBlueprint,encodeBlueprint,auditBelts,arrangeBeltRow,validate,recipes}=
+const names='blank,beltExample,layoutFor,solve,beltBlueprint,encodeBlueprint,auditBelts,arrangeBeltRow,validate,recipes,flowRouter,materialFlows,productFlows';
+const {blank,beltExample,layoutFor,solve,beltBlueprint,encodeBlueprint,auditBelts,arrangeBeltRow,validate,recipes,flowRouter,materialFlows,productFlows}=
  Function(js.slice(0,js.indexOf('try{\n const saved='))+'return {'+names+'}')();
 const layout=p=>layoutFor(p,solve(p)),route=p=>beltBlueprint(p,layout(p));
 const copy=structuredClone;
@@ -114,6 +114,18 @@ function trace(entities,items,gap){
   for(const [s] of Object.values(p.flowRoutes))s[1]=s[3]=12-gap;
   for(let turn=0;turn<4;turn++){
    const items=layout(p),data=route(p);
+   // Compare the visible input arrows against an independently rotated
+   // slot on every assembler, including each end of the pinned run.
+   const graph=materialFlows(p,solve(p),items),router=flowRouter(items,p.flowRoutes);
+   for(const g of productFlows(graph)){
+    if(!p.flowRoutes[g.p])continue;
+    const k=['wood','slab','steel'].indexOf(g.p)+1.5;
+    for(const part of router.network(g,graph.rates).parts.filter(t=>t.arrow)){
+     const a=items.find(a=>a.key===part.key);
+     const [x,y]=[[k,0],[6,k],[5-k,6],[0,5-k]][turn];
+     assert.deepEqual(part.path.at(-1),[a.x+x,a.y+y]);
+    }
+   }
    const code=await encodeBlueprint(p.name,items,data);
    const {buildings}=read(code,/Experimental input belts/);
    assert.equal(buildings.length,gap===3?33:35);

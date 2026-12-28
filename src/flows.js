@@ -276,7 +276,14 @@ function flowRouter(items,routes){
     }
     parts.push({path,pin,run});remember(path);
    }
-   if(pins.length===1&&terminals.length===2){
+   if(pins.length===1){
+    const stack=stackAt(routePins(routes),pins[0]);
+    for(const t of terminals)if(t.input){
+     const path=beltTapPath(t.a,pins[0],stack.length);
+     if(path&&!path.slice(1).some(([x,y])=>occupied.has(point(x-.5,y-.5))))attach(t,path);
+    }
+   }
+   if(!joined.size&&pins.length===1&&terminals.length===2){
     // Feed opposite ends of a moved two-terminal section, including when
     // both machines are on the same side of the line.
     const [a,b]=terminals,ends=runPoints(pins[0]);

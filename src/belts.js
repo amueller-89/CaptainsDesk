@@ -7,6 +7,21 @@ const beltDelta=([x,y,z],[a,b,c])=>{
  return [Math.sign(a-x),Math.sign(b-y)];
 };
 const flatLift='LiftIoPortShape_FlatConveyor_',flatZip='MiniZip_IoPortShape_FlatConveyor';
+const beltOffsets=[[],[0],[-1,1],[-1,0,1]];
+// Draw straight schematic drops on the same input slots as the blueprint.
+// Return tile centers up to the pinned run, starting at the machine edge.
+function beltTapPath(a,run,count){
+ if(a.kind||machines[a.type].style!=='assembly'||count>3)return;
+ const [x,y,u,v,z]=run,off=beltOffsets[count]?.[z];
+ if(off===undefined)return;
+ const [dx,dy]=[[0,-1],[1,0],[0,1],[-1,0]][a.r];
+ const cx=a.x+a.w/2-dy*off,cy=a.y+a.h/2+dx*off;
+ const gap=dx?(x+.5-cx)*dx-2.5:(y+.5-cy)*dy-2.5;
+ if(![3,4].includes(gap)||(dx?(x!==u||cy<y||cy>v+1):(y!==v||cx<x||cx>u+1)))return;
+ const path=[[cx+dx*3,cy+dy*3]];
+ for(let i=1;i<=gap;i++)path.push([cx+dx*(i+2.5),cy+dy*(i+2.5)]);
+ return path;
+}
 function beltExample(){
  const p=blank('Belt workshop',3);
  p.targets=[{p:'cp1',mode:'rate',value:72}];
@@ -61,7 +76,7 @@ function beltBlueprint(p,items){
  if(new Set(lanes.map(l=>l.z)).size!==lanes.length)throw Error('Assign a different height to each input.');
  if(lanes.some(l=>l.v!==lanes[0].v)||Math.max(...lanes.map(l=>l.start))>=Math.min(...lanes.map(l=>l.end)))
   throw Error('Stack the parallel runs on the same tiles for at least two tiles.');
- const offsets=[[],[0],[-1,1],[-1,0,1]][lanes.length];
+ const offsets=beltOffsets[lanes.length];
  const stores=[],parts=[];
  for(const [index,lane] of lanes.entries()){
   const {product,source,centers,v,z}=lane;
