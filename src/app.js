@@ -37,10 +37,12 @@ function validate(input,refit=false){
  }
  prune(p);
  const solved=solve(p);
+ if(input.flowRoutes!==undefined)p.flowRoutes=checkFlowRoutes(input.flowRoutes);
  if(input.layout!==undefined){
   p.layout=checkPositions(input.layout);
   if(solved.installed<=layoutLimit)p.layout=positions(layoutFor(p,solved,refit));
  }
+ if(p.flowRoutes&&solved.installed<=layoutLimit)tidyRoutes(p,layoutFor(p,solved),solved);
  return p;
 }
 // Upgrade plans independently. Keep the previous library intact, including
@@ -100,6 +102,7 @@ function change(fn){
    const changed=new Set(solved.rows.filter(id=>!result.rows.includes(id)||machineId(next,id)!==machineId(plan,id)));
    next.layout=positions(layoutFor(next,solved,true,changed));
   }
+  if(next.flowRoutes&&solved.installed<=layoutLimit)tidyRoutes(next,layoutFor(next,solved),solved);
  }catch(e){toast(e.message);return}
  if(JSON.stringify(plan)===JSON.stringify(next))return;
  remember(plan);plan=next;db.plans[db.index]=plan;persist();render();
@@ -310,8 +313,10 @@ function render(){
 }
 function finishEdit(){
  if(!edit)return;
- if(edit.recorded&&plan.layout&&result.installed<=layoutLimit){
-  plan.layout=positions(layoutFor(plan,result));persist();
+ if(edit.recorded&&(plan.layout||plan.flowRoutes)&&result.installed<=layoutLimit){
+  const items=layoutFor(plan,result);
+  if(plan.layout)plan.layout=positions(items);
+  tidyRoutes(plan,items,result);persist();
  }
  edit=null;syncTargets();
 }

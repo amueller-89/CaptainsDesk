@@ -5,7 +5,8 @@ const boardUI=(()=>{
  const navigation=mac?'Two fingers to pan · Pinch to zoom':'Right-drag to pan · Scroll to zoom';
  const selectionHint='Drag a box to select · '+navigation;
  board.setAttribute('aria-label','Factory floor. '+selectionHint+'. Shift-click to toggle, arrow keys to move.');
- let colors,wires;
+ let colors,wires,line,runs=[],pins=[];
+ const routeMark=$('routeMark');
  const short={stripper:'Stripper',reactor:'Chemical plant',treatment:'Treatment'};
  let items=[],selected=new Set(),nodes=new Map(),gesture=null,pan=false,space=false;
  let scale=20,tx=0,ty=0,lastPlan=-1,signature='',autofit=true;
@@ -31,9 +32,10 @@ const boardUI=(()=>{
   return [...counts].map(([name,n])=>(n>1?n+' × ':'')+name).join(', ');
  }
  function drawLinks(){
-  links=[];flowLayer.replaceChildren();
+  links=[];runs=[];pins=[];flowLayer.replaceChildren();
   if(!enabled||!graph.edges.length)return;
-  const route=flowRouter(items),spots=[];
+  const route=flowRouter(items,plan.flowRoutes),spots=[];
+  pins=routePins(plan.flowRoutes).filter(t=>graph.edges.some(e=>e.p===t.p));
   const networks=productFlows(graph).map(e=>{
    const {parts,dots}=route.network(e,graph.rates);
    for(const part of parts)part.shape=flowShape(part.path);
@@ -45,7 +47,7 @@ const boardUI=(()=>{
    const description=endLabel(e.from)+' → '+endLabel(e.to);
    const name=products[e.p]+' · '+(result.balance[e.p].estimate?'≈':'')+fmt(e.rate)+' / 60 s · '+description;
    // Keep the product icon on the shared line and clear of crossings.
-   const candidates=parts.flatMap(t=>t.key?[]:t.shape.badges);
+   const candidates=parts.flatMap(t=>t.key||t.run&&stackAt(pins,t.run).length>1?[]:t.shape.badges);
    const mid=candidates.find(([u,v])=>
     !spots.some(([x,y])=>Math.hypot(x-u,y-v)<1.6)&&
     !dots.some(([x,y])=>Math.hypot(x-u,y-v)<1.05)&&
@@ -64,8 +66,86 @@ const boardUI=(()=>{
      (arrow?'<path class="flowHead" transform="'+shape.arrow+'" d="M.03 0L-.62 -.34L-.52 0L-.62 .34Z"/>':'')+'</g>').join('')+
     dots.map(([x,y])=>'<circle class="joint" cx="'+x+'" cy="'+y+'" r=".22"/>').join('')+badge+'</g>';
   });
-  flowLayer.innerHTML=html.join('');
+  runs=flowRuns(links);
+  flowLayer.innerHTML=html.join('')+stackMarks();
   links.forEach((link,i)=>link.el=flowLayer.children[i]);
+ }
+ // A stack stays one tile wide in the plan. Fan the colors out slightly
+ // on screen and let the user pick any level from the selection bar.
+ function stackMarks(){
+  const marks=[];
+  for(const pin of pins){
+   const {p,s,i}=pin,group=stackAt(pins,s);
+   if(group.length<2)continue;
+   const edge=links.findIndex(l=>l.e.p===p);
+   if(edge<0)continue;
+   const [a,b]=runPoints(s),vertical=verticalRun(s),axis=vertical?0:1;
+   const offset=(s[4]-(group.length-1)/2)*Math.min(.33,.9/(group.length-1));
+   a[axis]+=offset;b[axis]+=offset;
+   let badge='';
+   if(s[4]===group.length-1){
+    const x=(s[0]+s[2]+1)/2,y=(s[1]+s[3]+1)/2;
+    badge='<g class="stackCount" transform="translate('+x+' '+y+')"><g><rect x="-12" y="-8" width="24" height="16" rx="6"/><text y="4">×'+group.length+'</text></g></g>';
+   }
+   marks.push('<g class="flowLink stackLine" data-edge="'+edge+'" data-pin="'+i+'" data-book="item:'+p+'" style="--wire:'+wires.get(p)[0]+'"><path class="wire" d="M'+a+'L'+b+'"/>'+badge+'</g>');
+  }
+  return marks.join('');
+ }
+ function runAt(e,x,y){
+  const el=e.target.closest('.flowLink');
+  if(!el)return;
+  const link=links[Number(el.dataset.edge)];
+  if(!link)return;
+  const p=link.e.p,idx=el.dataset.pin;
+  const run=idx!==undefined?pins.find(t=>t.p===p&&t.i===+idx):
+   nearestRun(runs.filter(t=>t.p===p),(x-tx)/scale-.5,(y-ty)/scale-.5);
+  if(run&&line&&line.i!==undefined&&sameRun(line.s,run.s))return line;
+  return run;
+ }
+ function markRun(s,blocked=false){
+  if(!s){routeMark.replaceChildren();return}
+  const [a,b]=runPoints(s);
+  routeMark.innerHTML='<g class="routeMark'+(blocked?' blocked':'')+'"><path d="M'+a+'L'+b+'"/>'+
+   [a,b].map((pt,i)=>'<circle data-end="'+i+'" style="cursor:'+(verticalRun(s)?'ns':'ew')+'-resize" cx="'+pt[0]+'" cy="'+pt[1]+'" r=".36"/>').join('')+'</g>';
+ }
+ function lineDetails(){
+  const stack=stackAt(pins,line.s);
+  const chip=({p,s})=>'<button data-level="'+s[4]+'" aria-pressed="'+(p===line.p)+'" style="--wire:'+wires.get(p)[0]+'">'+
+   mat(p,16)+esc(products[p])+' <span>↑'+s[4]+'</span></button>';
+  $('selection').innerHTML=(stack.length>1?stack.map(chip).join(''):'<b>'+esc(products[line.p])+'</b>')+
+   (line.i===undefined?'<button id="pinRun">Pin segment</button><span>Drag onto a parallel line to stack</span>':'<button id="resetRun">Reset segment</button>')+
+   (stack.length>1?'<span>Drag badge to move stack</span>':'')+'<button id="clearSelection">Deselect</button>';
+  markRun(line.s);
+ }
+ function chooseRun(run){
+  select(new Set());
+  if(run){line=run;lineDetails()}
+ }
+ function dropRun(run,drop){
+  if(drop?.blocked){toast('Choose a clear stretch of tiles.');chooseRun(run);return}
+  autofit=false;
+  change(next=>editRun(next,run,drop,items,result));
+  chooseRun(drop&&pins.find(t=>t.p===run.p&&sameRun(t.s,drop.s)));
+ }
+ function moveRun(g,dx,dy){
+  const run=g.run,vertical=verticalRun(run.s);
+  const delta=Math.round((vertical?dx:dy)/scale);
+  const shift=Math.round((vertical?dy:dx)/scale);
+  if(g.delta===delta&&g.shift===shift)return;
+  g.delta=delta;g.shift=shift;
+  const along=vertical?(g.y-ty)/scale-.5:(g.x-tx)/scale-.5;
+  if(g.end!==undefined)g.drop=shift?resizeRun(run,g.end,shift,items):null;
+  else{
+   const slide=Math.abs(shift)>1?shift:0;
+   g.drop=delta||slide?shiftRun(run,delta,along+slide,g.group?[]:runs,items,slide):null;
+   if(g.drop&&g.group)g.drop.group=true;
+  }
+  const s=g.drop?.s||run.s;
+  markRun(s,g.drop?.blocked);
+  const text=g.drop?.blocked?'<strong>Move blocked</strong>':g.drop?.target?
+   '<b>Stack over '+esc(products[g.drop.target.p])+' · Level '+s[4]+'</b>':
+   '<span class="pos">'+(vertical?'X '+s[0]:'Y '+s[1])+' · '+(s[2]-s[0]+s[3]-s[1]+1)+' tiles</span>';
+  $('selection').innerHTML=mat(run.p,18)+'<b>'+esc(products[run.p])+'</b>'+text;
  }
  function moveLinks(changed){
   if(!links.length)return;
@@ -76,7 +156,7 @@ const boardUI=(()=>{
    if(!moved&&!link.moving)continue;
    link.moving=!!moved;
    el.classList.toggle('preview',!!moved);
-   if(moved&&[...e.from.keys(),...e.to.keys()].every(k=>moved.has(k))){
+   if(moved&&!parts.some(t=>t.run)&&[...e.from.keys(),...e.to.keys()].every(k=>moved.has(k))){
     const key=e.from.keys().next().value,a=graph.rates.get(key).a,b=moved.get(key);
     el.setAttribute('transform','translate('+(b.x-a.x)+' '+(b.y-a.y)+')');continue;
    }
@@ -194,10 +274,15 @@ const boardUI=(()=>{
     }
    }else{
     const link=links[Number(el.dataset.edge)],edge=link.e;
-    tip.innerHTML=transferTip(link,branch&&link.parts[Number(branch.dataset.branch)]);
+    const part=branch&&link.parts[Number(branch.dataset.branch)];
+    const run=part?.run||plan.flowRoutes?.[edge.p]?.[el.dataset.pin];
+    const stack=run?stackAt(pins,run):[];
+    tip.innerHTML=transferTip(link,part)+(stack.length>1?
+     '<div class="tipSub">'+stack.map(t=>'↑'+t.s[4]+' '+esc(products[t.p])).join(' · ')+'</div>':'');
     board.classList.add('tracing');el.classList.add('activeLink');
     for(const k of [...edge.from.keys(),...edge.to.keys()])nodes.get(k).classList.add('related');
    }
+   for(const mark of flowLayer.querySelectorAll('.stackLine'))mark.classList.toggle('activeLink',links[+mark.dataset.edge].el.classList.contains('activeLink'));
    tip.hidden=false;
   }else if(key)return;
   const width=tip.offsetWidth,height=tip.offsetHeight;
@@ -212,7 +297,7 @@ const boardUI=(()=>{
   tip.style.top=Math.max(6,Math.min(innerHeight-height-6,y))+'px';
  }
  toggle.onclick=()=>{
-  clearHover();enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));
+  clearHover();if(line)select(new Set());enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));
   try{localStorage.setItem(storeKey+'.flowlines',enabled?'on':'off')}catch{}
   drawLinks();
  };
@@ -270,9 +355,10 @@ const boardUI=(()=>{
  function camera(){
   clearHover();
   const transform='translate('+tx+' '+ty+') scale('+scale+')';
-  world.setAttribute('transform',transform);flowLayer.setAttribute('transform',transform);
+  world.setAttribute('transform',transform);flowLayer.setAttribute('transform',transform);routeMark.setAttribute('transform',transform);
   board.style.backgroundPosition=tx+'px '+ty+'px';
   const step=scale<1?100:scale<5?10:1;
+  board.style.setProperty('--countScale',1/scale);
   board.style.setProperty('--tile',scale*step+'px');
   board.style.setProperty('--major',scale*step*5+'px');
   board.style.setProperty('--markScale',Math.min(.083,1/scale));
@@ -282,7 +368,7 @@ const boardUI=(()=>{
   $('zoomValue').textContent=Math.round(scale*5)+'%';
  }
  function fit(){
-  const b=bounds(items);
+  const b=bounds([...items,...pins.map(t=>runBox(t.s))]);
   scale=items.length?Math.min(38,(board.clientWidth-48)/b.w,(board.clientHeight-48)/b.h):20;
   tx=(board.clientWidth-b.w*scale)/2-b.x*scale;
   ty=(board.clientHeight-b.h*scale)/2-b.y*scale;
@@ -295,6 +381,7 @@ const boardUI=(()=>{
   scale=next;autofit=false;camera();
  }
  function details(preview){
+  if(line)return lineDetails();
   const list=preview?.changed||items.filter(a=>selected.has(a.key)),b=bounds(list);
   let text='';
   if(list.length===1){
@@ -315,6 +402,7 @@ const boardUI=(()=>{
   $('rotate').disabled=!list.length;
  }
  function select(keys){
+  if(line){line=null;markRun(null)}
   selected=keys;
   for(const [key,n] of nodes)n.classList.toggle('selected',keys.has(key));
   details();
@@ -325,7 +413,7 @@ const boardUI=(()=>{
   const sig=next.filter(a=>!a.kind).map(a=>a.key+':'+a.type).join('|'),reset=lastPlan!==db.index||signature!==sig;
   if(lastPlan!==db.index)selected.clear();
   lastPlan=db.index;signature=sig;items=next;
-  if(reset||!plan.layout)colors=wires=null;
+  if(reset||(!plan.layout&&!plan.flowRoutes))colors=wires=null;
   colors=machineColors(items,result.yields,colors);
   world.innerHTML=items.map(symbol).join('');
   nodes=new Map([...world.children].map(n=>[n.dataset.key,n]));
@@ -396,12 +484,19 @@ const boardUI=(()=>{
   clearHover();e.preventDefault();board.focus({preventScroll:true});
   const {x,y}=locate(e),key=e.target.closest('.unitBlock')?.dataset.key;
   const multi=e.shiftKey||e.ctrlKey||e.metaKey;
-  const kind=pan||space||e.button===1||e.button===2?'pan':key?'move':'box';
-  gesture={kind,x,y,tx,ty,key,multi,before:new Set(selected),pointer:e.pointerId};
+  const panning=pan||space||e.button===1||e.button===2;
+  const end=line&&!panning?e.target.dataset?.end:undefined;
+  const picked=!panning&&!key&&runAt(e,x,y);
+  const group=picked&&picked.i!==undefined&&(e.shiftKey||!!e.target.closest('.stackCount'))&&stackAt(pins,picked.s).length>1;
+  const run=end!==undefined?line:(!multi||group)&&picked;
+  const kind=panning?'pan':key?'move':run?'line':'box';
+  gesture={kind,x,y,tx,ty,key,multi,run,group,end,before:new Set(selected),pointer:e.pointerId};
   // Wait for release so a secondary drag can pan over any machine or line.
   if(e.button===2)gesture.lookup=e.target;
   board.setPointerCapture(e.pointerId);
-  if(kind==='move'){
+  if(kind==='line'){
+   chooseRun(run);
+  }else if(kind==='move'){
    if(!selected.has(key))select(new Set([...(multi?selected:[]),key]));
   }else if(kind==='box'&&!multi)select(new Set());
   if(kind!=='box')board.classList.add('moving');
@@ -415,6 +510,7 @@ const boardUI=(()=>{
   if(g.kind==='pan'){
    tx=g.tx+dx;ty=g.ty+dy;autofit=false;camera();return;
   }
+  if(g.kind==='line'){moveRun(g,dx,dy);return}
   if(g.kind==='box'){
    const left=Math.min(x,g.x),top=Math.min(y,g.y),w=Math.abs(dx),h=Math.abs(dy);
    box(left,top,w,h);
@@ -450,6 +546,7 @@ const boardUI=(()=>{
   if(!gesture||gesture.pointer!==e.pointerId)return;
   preview(e);
   const g=release();
+  if(g.run){if(g.drop)dropRun(g.run,g.drop);else chooseRun(g.run);return}
   if(g.lookup&&!g.dragged){
    const ref=bookTarget(g.lookup);
    if(ref)recipeBook.open(ref);
@@ -523,19 +620,24 @@ const boardUI=(()=>{
  $('rotate').onclick=rotate;
  $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
  $('selection').onclick=e=>{
-  const id=e.target.closest('button')?.id;
+  const button=e.target.closest('button'),id=button?.id;
+  if(line&&button?.dataset.level!==undefined)chooseRun(stackAt(pins,line.s)[+button.dataset.level]);
+  if(id==='pinRun'&&line)dropRun(line,{s:line.s});
+  if(id==='resetRun'&&line)dropRun(line);
   if(id==='clearSelection')select(new Set());
   if(id==='copyMarker'||id==='removeMarker')editMarker(id==='removeMarker');
  };
  $('arrange').onclick=()=>{
   colors=wires=null;
   select(new Set());change(next=>{
+   delete next.flowRoutes;
    if(items.some(a=>a.copies>1))next.layout=positions(autoLayout(plan,result));
    else delete next.layout;
   });fit();
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange puts each production step in a column, with at least five tiles between recipe groups and at least one between copies. You can move them closer by hand.</p>'+
+  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Delete resets the selected segment. Flowlines are planning guides. Blueprints include buildings only.</p>'+
   '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. These markers stay out of game blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');
@@ -550,11 +652,15 @@ const boardUI=(()=>{
   }
   if(key===' '&&!e.repeat&&!e.target.closest('button:focus-visible')){e.preventDefault();space=true;mode(pan)}
   if(key==='d'&&!e.repeat)editMarker(false);
-  if(key==='delete'||key==='backspace'){e.preventDefault();if(!e.repeat)editMarker(true)}
+  if(key==='delete'||key==='backspace'){e.preventDefault();if(!e.repeat){if(line?.i!==undefined)dropRun(line);else editMarker(true)}}
   if(key==='r')rotate();
   if(key==='f')fit();
   const arrow={arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[key];
-  if(arrow&&selected.size){
+  if(arrow&&line){
+   e.preventDefault();
+   const k=verticalRun(line.s)?0:1,delta=arrow[k]*(e.shiftKey?5:1);
+   if(delta)dropRun(line,shiftRun(line,delta,(line.s[1-k]+line.s[3-k])/2,runs,items));
+  }else if(arrow&&selected.size){
    e.preventDefault();const d=e.shiftKey?5:1;commit(moveGroup(items,selected,arrow[0]*d,arrow[1]*d));
   }
  });
