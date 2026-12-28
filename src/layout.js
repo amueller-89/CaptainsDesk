@@ -15,7 +15,7 @@ const boardUI=(()=>{
   return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
- let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
+ let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null,hoverRate;
  try{enabled=(localStorage.getItem(storeKey+'.flowlines'))!=='off'}catch{}
  toggle.setAttribute('aria-pressed',String(enabled));
  function endpoint(key){
@@ -38,6 +38,7 @@ const boardUI=(()=>{
   pins=routePins(plan.flowRoutes).filter(t=>graph.edges.some(e=>e.p===t.p));
   const networks=productFlows(graph).map(e=>{
    const {parts,dots}=route.network(e,graph.rates);
+   segmentLoads(e,parts);
    for(const part of parts)part.shape=flowShape(part.path);
    return {e,parts,dots};
   });
@@ -99,8 +100,9 @@ const boardUI=(()=>{
   const p=link.e.p,idx=el.dataset.pin;
   const run=idx!==undefined?pins.find(t=>t.p===p&&t.i===+idx):
    nearestRun(runs.filter(t=>t.p===p),(x-tx)/scale-.5,(y-ty)/scale-.5);
-  if(run&&line&&line.i!==undefined&&sameRun(line.s,run.s))return line;
-  return run;
+  if(!run)return;
+  const active=line?.i!==undefined&&sameRun(line.s,run.s)?line:run;
+  return {...active,probe:[(x-tx)/scale,(y-ty)/scale]};
  }
  function markRun(s,blocked=false){
   if(!s){routeMark.replaceChildren();return}
@@ -110,9 +112,13 @@ const boardUI=(()=>{
  }
  function lineDetails(){
   const stack=stackAt(pins,line.s);
+  const link=links.find(l=>l.e.p===line.p);
+  const mid=runPoints(line.s),probe=line.probe||mid[0].map((n,i)=>(n+mid[1][i])/2);
+  const rate=sectionRate(link,line.i,...probe);
   const chip=({p,s})=>'<button data-level="'+s[4]+'" aria-pressed="'+(p===line.p)+'" style="--wire:'+wires.get(p)[0]+'">'+
    mat(p,16)+esc(products[p])+' <span>↑'+s[4]+'</span></button>';
   $('selection').innerHTML=(stack.length>1?stack.map(chip).join(''):'<b>'+esc(products[line.p])+'</b>')+
+   '<span class="pos">'+esc(transportLabel(line.p,rate))+'</span>'+
    (line.i===undefined?'<button id="pinRun">Pin segment</button><span>Drag onto a parallel line to stack</span>':'<button id="resetRun">Reset segment</button>')+
    (stack.length>1?'<span>Drag badge to move stack</span>':'')+'<button id="clearSelection">Deselect</button>';
   markRun(line.s);
@@ -200,13 +206,19 @@ const boardUI=(()=>{
   return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
    '<div class="tipUnit">Per 60 s</div>'+rateRows(u,'i')+rateRows(u,'o')+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
- function transferTip(link,part){
+ function sectionRate(link,pin,x,y,part){
+  if(pin!==undefined)part=link.parts.find(t=>t.pin===Number(pin));
+  return loadAt(part?[part]:link.parts,x,y);
+ }
+ function transferTip(link,part,rate){
   const {e,description}=link;
   const branch=part?.key,estimate=result.balance[e.p].estimate,mark=estimate?'≈':'';
   const sub=branch?(part.arrow?'To ':'From ')+endpoint(branch):description;
-  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+mark+esc(fmt(branch?part.rate:e.rate))+' / 60 s</strong></div>'+
+  const choice=pickTransport(e.p,rate);
+  return '<div class="transfer">'+mat(e.p,22)+'<b>'+products[e.p]+'</b><strong>'+mark+esc(fmt(rate??e.rate))+' / 60 s</strong></div>'+
+   '<div class="tipSub"><b>'+esc(choice.problem||choice.name+' · Capacity '+choice.capacity+' / 60 s')+'</b></div>'+
    '<div class="tipSub">'+esc(sub)+'</div>'+
-   (branch?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+mark+esc(fmt(e.rate))+' / 60 s</div>':'')+
+   (rate===null||Math.abs(rate-e.rate)>EPS?'<div class="tipSub">Total '+products[e.p].toLowerCase()+' flow · '+mark+esc(fmt(e.rate))+' / 60 s</div>':'')+
    (estimate?'<div class="tipSub">≈ '+estimate+'</div>':'');
  }
  function clearHover(){
@@ -258,8 +270,12 @@ const boardUI=(()=>{
   if(!el){clearHover();return}
   const key=el.dataset.key,branch=e.target.closest('[data-branch]');
   const target=branch||el;
-  if(hovered!==target){
-   clearHover();hovered=target;
+  const link=!key&&links[Number(el.dataset.edge)];
+  const part=branch&&link.parts[Number(branch.dataset.branch)];
+  const {x:px,y:py}=locate(e);
+  const rate=link&&sectionRate(link,el.dataset.pin,(px-tx)/scale,(py-ty)/scale,part);
+  if(hovered!==target||rate!==hoverRate){
+   clearHover();hovered=target;hoverRate=rate;
    if(key){
     tip.innerHTML=machineTip(key);
     el.classList.add('inspected');
@@ -273,11 +289,10 @@ const boardUI=(()=>{
      }
     }
    }else{
-    const link=links[Number(el.dataset.edge)],edge=link.e;
-    const part=branch&&link.parts[Number(branch.dataset.branch)];
+    const edge=link.e;
     const run=part?.run||plan.flowRoutes?.[edge.p]?.[el.dataset.pin];
     const stack=run?stackAt(pins,run):[];
-    tip.innerHTML=transferTip(link,part)+(stack.length>1?
+    tip.innerHTML=transferTip(link,part,rate)+(stack.length>1?
      '<div class="tipSub">'+stack.map(t=>'↑'+t.s[4]+' '+esc(products[t.p])).join(' · ')+'</div>':'');
     board.classList.add('tracing');el.classList.add('activeLink');
     for(const k of [...edge.from.keys(),...edge.to.keys()])nodes.get(k).classList.add('related');
@@ -621,7 +636,7 @@ const boardUI=(()=>{
  $('generateBlueprint').onclick=()=>showBlueprint(plan.name,items);
  $('selection').onclick=e=>{
   const button=e.target.closest('button'),id=button?.id;
-  if(line&&button?.dataset.level!==undefined)chooseRun(stackAt(pins,line.s)[+button.dataset.level]);
+  if(line&&button?.dataset.level!==undefined)chooseRun({...stackAt(pins,line.s)[+button.dataset.level],probe:line.probe});
   if(id==='pinRun'&&line)dropRun(line,{s:line.s});
   if(id==='resetRun'&&line)dropRun(line);
   if(id==='clearSelection')select(new Set());
@@ -637,7 +652,7 @@ const boardUI=(()=>{
  };
  $('geometry').onclick=()=>openBox('Machine footprints','<div class="block">'+
   '<p>One small grid square is one tile at normal zoom. Auto-arrange puts each production step in a column, with at least five tiles between recipe groups and at least one between copies. You can move them closer by hand.</p>'+
-  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Delete resets the selected segment. For input belts, stack one run per ingredient three or four tiles from the input face. The export extends each run to the stores and taps.</p>'+
+  '<p>Drag a flowline sideways or drop it onto a parallel line to stack them. Click a stack to pick a product below. Drag the count badge or Shift-drag to move the stack together. Drag either end dot to resize. Level 0 is on the ground. Hover or select a section to see the cheapest researched transport for its flow. Delete resets the selected segment. For input belts, stack one run per ingredient three or four tiles from the input face. The export extends each run to the stores and taps.</p>'+
   '<p>Blue sources supply imports. Orange sinks collect net outputs. Select one and choose Copy (D) to split its flow equally. Delete removes a spare copy. Input belts replace each source with Unit storage II. Sinks stay out of blueprints.</p>'+
   '<p>Sizes come from the game export. Assemblies face south, with three blue inputs and one orange output from the reference layout. The export does not specify other port positions.</p>'+
   '<p>'+selectionHint+'. Shift-click to toggle machines. Drag the selection, use arrow keys to nudge, or press R to rotate. Press F to fit the full layout.</p></div>');

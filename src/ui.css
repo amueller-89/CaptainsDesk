@@ -654,6 +654,7 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .beltLevels button{color:var(--level);border:1px solid currentColor;padding:5px 9px;font-size:13px}
 .beltLevels button[aria-pressed=true]{color:white;background:var(--level);border-color:var(--level)}
 .beltMap{width:100%;height:clamp(110px,88dvh - 460px,255px);background:#f1f5f4;border-radius:8px;margin-bottom:10px}
+.beltSizes{font-size:13px;font-weight:700;margin-bottom:5px}
 .dialog #bpInfo p.beltWarning{color:#9e4214;margin-top:5px}
 #bpActions{position:sticky;bottom:0;background:white}
 @media(max-height:760px){

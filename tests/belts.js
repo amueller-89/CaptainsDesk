@@ -34,7 +34,7 @@ function trace(entities,items,gap){
  for(const [j,e] of entities.entries()){
   const {Transform:t,Trajectory:path,Pillars:p}=e.vectors,kind=e.tags.Prototype;
   if(path){
-   assert.equal(kind,'FlatConveyorT2');
+   assert.equal(kind,'FlatConveyorT1');
    assert.equal(path.length,7+3*unsigned(path[6]));
    const cells=[path.slice(7,10)];
    for(let i=10;i<path.length;i+=3){
@@ -173,7 +173,35 @@ function trace(entities,items,gap){
  rejected(p=>p.layout['source:steel:0'][1]=2);
  rejected(p=>p.layout['wcp1:2'][2]=2);
  rejected(p=>p.layout['wcp1:1'][1]++);
- assert.throws(()=>trial('welecs','electronics',10),/200/);
+ assert.throws(()=>trial('welecs','electronics',19),/450/);
+ const split=trial('welecs','electronics',10);
+ const splitBelts=route(split),feeds=auditBelts(splitBelts);
+ const copper=splitBelts.parts.filter(a=>a.path&&feeds.get(a)==='copper');
+ assert.equal(copper[0].rate,240);
+ assert.equal(copper[0].type,'FlatConveyorT3');
+ assert.equal(copper[1].rate,24);
+ assert.equal(copper[1].type,'FlatConveyorT1');
+ assert.equal(copper[2].rate,216);
+ assert.equal(copper[2].type,'FlatConveyorT3');
+ assert.throws(()=>beltBlueprint(split,layout(split),{all:false,ids:['ResearchConveyorBelts','ResearchConveyorBeltsT2']}),/Conveyor belts III/);
+ const mixed=trial('welecs','electronics',10);
+ mixed.layout['source:copper:0']=[-5,0,0];mixed.layout['source:rubber:0']=[3,0,0];
+ mixed.flowRoutes.copper[0][4]=0;mixed.flowRoutes.rubber[0][4]=1;
+ for(let turn=0;turn<4;turn++){
+  const belts=route(mixed);
+  const code=await encodeBlueprint(mixed.name,layout(mixed),belts);
+  const wire=read(code,/Experimental input belts/).buildings.filter(a=>a.vectors.Trajectory);
+  // Ten assemblers use 24 copper each. The single-ended feed successively
+  // sheds 24 at every junction. All rubber inputs together need only 40.
+  const paths=belts.parts.filter(a=>a.path);
+  assert.deepEqual(paths.slice(0,10).map(a=>a.rate),[240,24,216,24,192,24,168,24,144,24]);
+  assert.deepEqual(wire.map(a=>a.tags.Prototype),paths.map(a=>'FlatConveyorT'+(a.rate<=60?1:a.rate<=200?2:3)));
+  assert.equal(wire.at(-1).tags.Prototype,'FlatConveyorT1');
+  paths[0].type='FlatConveyorT2';
+  await assert.rejects(encodeBlueprint(mixed.name,layout(mixed),belts),/Incorrect belt tier/);
+  rotate(mixed);
+ }
+ assert.throws(()=>beltBlueprint(good,layout(good),{all:false,ids:[]}),/Research Conveyor belts/);
  assert(!/captains-desk\.v2|coi\.factory\.standalone|indexedDB|showSaveFilePicker|showOpenFilePicker/.test(js));
  const storage=new Map([['captains-desk.v2','production']]);
  const init=Function('localStorage',js.slice(0,js.indexOf('function toast('))+'return plan');

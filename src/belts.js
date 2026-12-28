@@ -22,6 +22,39 @@ function beltTapPath(a,run,count){
  for(let i=1;i<=gap;i++)path.push([cx+dx*(i+2.5),cy+dy*(i+2.5)]);
  return path;
 }
+// Use the same offset outlet and inlet junction in the schematic and wire
+// model. Otherwise the displayed split can change sides by one tile.
+function beltFeed(su,taps){
+ const distance=f=>Math.min(...taps.map(t=>Math.abs(f-t)));
+ const outlet=[su-1,su+1].sort((a,b)=>distance(b)-distance(a))[0];
+ // Move one tile sideways before the junction if a centered store would
+ // otherwise put two splitters directly against one another.
+ const feed=distance(outlet)<2?outlet+Math.sign(outlet-su):outlet;
+ return {outlet,feed,clear:distance(feed)>=2};
+}
+function beltFeedPath(source,run,receivers,count){
+ if(source.kind!=='source'||!receivers.length||!beltProducts[source.p])return;
+ const r=receivers[0].r;
+ if(receivers.some(a=>a.r!==r||!beltTapPath(a,run,count)))return;
+ const [x,y,u,v,z]=run;
+ const [dx,dy]=[[0,1],[-1,0],[0,-1],[1,0]][r];
+ const along=([a,b])=>a*dy-b*dx,depth=([a,b])=>a*dx+b*dy;
+ const center=a=>[a.x+(a.w-1)/2,a.y+(a.h-1)/2];
+ const taps=receivers.map(a=>along(center(a))+beltOffsets[count][z]);
+ const {outlet,feed,clear}=beltFeed(along(center(source)),taps);
+ const face=depth(center(source))+2,spine=depth([x,y]);
+ if(!clear||spine-face>4096||spine-face<(z?4:2))return;
+ const point=(i,j)=>[i*dy+j*dx+.5,j*dy-i*dx+.5];
+ const path=[point(outlet,face+.5)];
+ for(let j=face+1;j<spine;j++)path.push(point(outlet,j));
+ if(feed!==outlet)path.push(point(feed,spine-1));
+ path.push(point(feed,spine));
+ const ends=[along([x,y]),along([u,v])];
+ const end=Math.min(Math.max(...ends),Math.max(Math.min(...ends),feed));
+ if(Math.abs(end-feed)>4096)return;
+ for(let i=1;i<=Math.abs(end-feed);i++)path.push(point(feed+i*Math.sign(end-feed),spine));
+ return path;
+}
 function beltExample(){
  const p=blank('Belt workshop',3);
  p.targets=[{p:'cp1',mode:'rate',value:72}];
@@ -36,7 +69,7 @@ function beltExample(){
  return p;
 }
 
-function beltBlueprint(p,items){
+function beltBlueprint(p,items,state=db?.research){
  const row=items.filter(a=>!a.kind),first=row[0];
  if(!first||row.some(a=>machines[a.type].style!=='assembly'))
   throw Error('Use a single row of assemblers. Other machine ports are unknown.');
@@ -59,7 +92,8 @@ function beltBlueprint(p,items){
   if(sources.length!==1)fail('Use one source marker per input.');
   const source=sources[0];
   if(solved.balance[product]?.shortage>EPS)fail('Resolve the ingredient shortage first.');
-  if(source.rate>200+EPS)fail('Exceeds 200 / 60 s on Flat conveyor II.');
+  const supply=pickTransport(product,source.rate,state);
+  if(supply.problem)fail(supply.problem);
   const consumers=row.filter(a=>recipes[a.id].i[product]);
   const centers=consumers.map(a=>along(center(a),across));
   const lo=Math.min(...centers),hi=Math.max(...centers);
@@ -86,12 +120,8 @@ function beltBlueprint(p,items){
   // A unit store has two outlets, one tile either side of center. Leave
   // room for the ascending lift and a level tile before a possible fork.
   if(sv+2+(z?4:2)>v)fail('Move the source behind the stack. Leave at least three empty tiles for raised feeds.');
-  const distance=f=>Math.min(...taps.map(t=>Math.abs(f-t)));
-  const outlet=[su-1,su+1].sort((a,b)=>distance(b)-distance(a))[0];
-  // Move one tile sideways before the junction if a centered store would
-  // otherwise put two splitters directly against one another.
-  const feed=distance(outlet)<2?outlet+Math.sign(outlet-su):outlet;
-  if(distance(feed)<2)fail('Shift the source sideways to clear the nearest split.');
+  const {outlet,feed,clear}=beltFeed(su,taps);
+  if(!clear)fail('Shift the source sideways to clear the nearest split.');
   if(Math.max(taps.at(-1),feed)-Math.min(taps[0],feed)>4096||v-sv>4096)fail('Shorten the feed or row to 4,096 tiles.');
   stores.push({type:'StorageUnitT2',product,transform:[...point(su,sv),rot,0]});
   function lift(u,y,down){
@@ -109,7 +139,7 @@ function beltBlueprint(p,items){
    const a=beltStep(points[0],back,-1),b=beltStep(points.at(-1),out,-1);
    const path=[a];
    for(const q of [...points.slice(1,-1),b])if(String(q)!==String(path.at(-1)))path.push(q);
-   parts.push({type:'FlatConveyorT2',back,out,path,pillars:[]});
+   parts.push({back,out,path,pillars:[]});
   }
   if(z)lift(outlet,sv+3,false);
   const inlet=[point(outlet,sv+(z?4:2),z)];
@@ -142,14 +172,16 @@ function beltBlueprint(p,items){
   AssemblyElectrified:{wvp1:'VehicleParts1AssemblyT2'}
  };
  for(const a of buildings)a.recipe=tiered[a.type]?.[a.id]||a.recipe;
- const data={buildings,stores,parts,lanes,gap:front-lanes[0].v};
+ const {rates}=materialFlows(p,solved,items);
+ for(const [i,b] of buildings.entries())b.demand=rates.get(row[i].key).i;
+ const data={buildings,stores,parts,lanes,gap:front-lanes[0].v,state};
  auditBelts(data,true);
  return data;
 }
 
 // Reconstruct physical ports from the fields going to the writer. No routing
 // coordinates, intended edges or product labels on transports are trusted.
-function auditBelts({buildings,stores,parts},placeSupports=false){
+function auditBelts({buildings,stores,parts,state},initialize=false){
  const occupied=new Map(),inputs=new Map(),outputs=new Map(),edges=new Map(),parents=new Map();
  const junctions=new Set(),columns=new Map(),lines=new Map();
  function reserve(a,q,axis=null){
@@ -166,7 +198,7 @@ function auditBelts({buildings,stores,parts},placeSupports=false){
  }
  for(const a of [...buildings,...stores,...parts]){
   edges.set(a,[]);parents.set(a,[]);
-  if(a.type==='FlatConveyorT2'){
+  if(a.path){
    let q=a.path[0];
    const cells=[q];
    for(const end of a.path.slice(1)){
@@ -234,11 +266,24 @@ function auditBelts({buildings,stores,parts},placeSupports=false){
   if(String(got)!==String(Object.keys(recipes[a.id].i).sort()))
    throw Error('Missing or incorrect ingredient at '+a.x+','+a.y+'.');
  }
+ // Sum only the consumers downstream of this exact connector. A branch
+ // heading the other way at the inlet has a separate capacity requirement.
+ const demand=new Map();
+ for(const a of queue.reverse()){
+  const product=flow.get(a);
+  const rate=edges.get(a).reduce((sum,b)=>sum+(b.demand?.[product]??demand.get(b)),0);
+  demand.set(a,rate);
+  if(!a.path)continue;
+  const choice=pickTransport(product,rate,state);
+  if(choice.problem)throw Error(products[product]+' · '+choice.problem);
+  if(initialize){a.type=choice.id;a.rate=rate}
+  if(a.type!==choice.id||Math.abs(a.rate-rate)>EPS)throw Error('Incorrect belt tier or flow at '+a.path[0]);
+ }
  // Only share pillars on straight parallel tracks. Aim for four tiles
  // between supports, allowing up to seven near a turn or connector.
  const supported=new Set(),key=q=>q.slice(0,2).join();
  function clear(c){return c.every(e=>e.axis&&e.axis===c[0].axis)}
- if(placeSupports){
+ if(initialize){
   for(const cells of lines.values()){
    if(!cells[0][2])continue;
    let last=-1;
@@ -299,11 +344,16 @@ function beltPreview(info,data,items){
   count(parts.filter(a=>a.type.startsWith(flatLift)).length,'lift'),count(parts.filter(a=>a.type===flatZip).length,'split')].join(' · ')+'</p>'+
   '<div class="beltLevels">'+lanes.map(({z,product})=>'<button style="--level:'+colors[z]+'">'+z+' · '+esc(products[product])+'</button>').join('')+'</div>'+
   '<svg class="beltMap" viewBox="'+[x-1,y-1,w+2,h+2].join(' ')+'" role="img" aria-label="Generated feed paths by level"></svg>'+
+  '<div class="beltSizes"></div>'+
   '<p>Fill Unit storage II and collect outputs separately.</p>'+
   '<p class="beltWarning">Offline checks only · Test '+(direct?'splitter-to-lift connections, ':'')+'final taps and recipes in Sandbox.</p>';
  const buttons=info.querySelectorAll('button'),svg=info.querySelector('svg');
  function draw(active){
   const {product,z}=lanes[active],color=colors[z];
+  const sizes=new Map();
+  for(const a of parts)if(a.path&&flow.get(a)===product)sizes.set(a.type,(sizes.get(a.type)||0)+1);
+  info.querySelector('.beltSizes').textContent=transportOptions.Unit.filter(t=>sizes.has(t.id))
+   .map(t=>sizes.get(t.id)+' × '+t.name+' ('+t.capacity+' / 60 s)').join(' · ');
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
   const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx=".32" fill="'+c+'"/>';
   let html=items.filter(a=>a.kind!=='sink').map(a=>rect(a.x,a.y,a.w,a.h,a.p===product?color:'#d2dcde')+
@@ -312,9 +362,9 @@ function beltPreview(info,data,items){
    if(flow.get(a)!==product)continue;
    if(a.path){
     const points=[beltStep(a.path[0],a.back,.5),...a.path,beltStep(a.path.at(-1),a.out,.5)];
-    html+='<polyline points="'+points.map(([u,v])=>(u+.5)+','+(.5-v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width=".58" stroke-linejoin="round"/>';
+    html+='<g><title>'+esc(transportLabel(product,a.rate))+'</title><polyline points="'+points.map(([u,v])=>(u+.5)+','+(.5-v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width=".58" stroke-linejoin="round"/>';
     const [u,v]=points.at(-1);
-    html+='<path d="M.36 0L-.22 .47V-.47Z" fill="'+color+'" transform="translate('+(u+.5)+' '+(.5-v)+') rotate('+(-90*beltDirections.findIndex(d=>String(d)===String(a.out)))+')"/>';
+    html+='<path d="M.36 0L-.22 .47V-.47Z" fill="'+color+'" transform="translate('+(u+.5)+' '+(.5-v)+') rotate('+(-90*beltDirections.findIndex(d=>String(d)===String(a.out)))+')"/></g>';
    }else{
     const [u,v,,r]=a.transform;
     if(a.type===flatZip)html+=rect(u,-v,1,1,'#243137');

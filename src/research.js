@@ -1,5 +1,6 @@
 // Research is a browser-wide preference for new choices. Never consult it
-// inside the solver, file validation, placement or blueprint generation.
+// inside the solver, file validation or placement. The dev build uses it
+// when choosing new transport tiers for the layout and belt export.
 const researchIds=Object.keys(research); // Parents precede children.
 function researchState(saved){
  const ids=new Set(Array.isArray(saved?.ids)?saved.ids:[]);

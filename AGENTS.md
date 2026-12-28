@@ -8,6 +8,8 @@ This branch builds the dev artifact as `docs/index.html`. Run all checks below i
 
 `src/belts.js` converts one parallel pinned run per ingredient to physical input belts. Run ends are extended or trimmed to actual stores and taps. A straight row of 5 × 6 assemblers can use one to three external unit products from one Unit storage II per ingredient. Place each source on the far side of the stack and leave three clear tiles before a raised feed. Shift the stack to the third tile from the input face for direct split-to-lift drops or the fourth for a short approach. Keep the two lift tiles clear. The sketch omits the physical drops. Inspect them by level in Generate blueprint. Rebuild the product table with `python3 scripts/belt_products.py /path/to/COI-0.8.9-wiki.zip`. Only known v4 tier-specific recipe assignments override the wiki IDs, and only in belted mode.
 
+The dev transport picker in `src/transport.js` uses each segment’s unrounded planned load. The importer orders the wiki’s compatible transports by construction units per tile, then by lower tier. Respect active Research for new transport choices, including newly generated belts. Never change existing plans or machine tiers. Hover or select a layout section to inspect its flow and capacity. Shared schematic lines use net flow between taps. Unresolved cycles and over-capacity sections must not claim a suitable tier. Pipes, U-shapes and molten channels are layout estimates only. For belted exports trace the physical graph back from every assembler to its store. Recheck all chosen prototypes before encoding. A single over-capacity inlet blocks belt export, even if its branches fit.
+
 The port audit checks matching faces, occupancy, elevation, support placement, one incoming path per split, reachability and every required recipe input. It cannot certify in-game behavior. Test File → Belt workshop, both pitches, stack changes, undo, reload and Buildings only. In Sandbox verify direct junctions, all end taps, rotations, support placement and recipe selection, then feed the three stores and drain outputs. The original reference worked well in game but a couple of late connections failed despite matching offline. Their cause remains unknown.
 
 ## Build and verify
@@ -25,6 +27,7 @@ node tests/machines.js
 node tests/layout.js
 node tests/blueprint.js
 node tests/belts.js
+node tests/transport.js
 node tests/panning.js
 node tests/flows.js
 node tests/routes.js

@@ -278,8 +278,10 @@ function flowRouter(items,routes){
    }
    if(pins.length===1){
     const stack=stackAt(routePins(routes),pins[0]);
-    for(const t of terminals)if(t.input){
-     const path=beltTapPath(t.a,pins[0],stack.length);
+    const inputs=terminals.filter(t=>t.input),sources=terminals.filter(t=>!t.input);
+    for(const t of terminals){
+     const path=t.input?beltTapPath(t.a,pins[0],stack.length):
+      sources.length===1&&beltFeedPath(t.a,pins[0],inputs.map(a=>a.a),stack.length);
      if(path&&!path.slice(1).some(([x,y])=>occupied.has(point(x-.5,y-.5))))attach(t,path);
     }
    }
