@@ -315,7 +315,14 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .flows .pic{display:inline-block;width:15px;height:15px;vertical-align:-3px;margin-right:3px}
 .option:has(.flows){align-items:flex-start}
 .option:has(.flows)>.ico{align-self:center}
-.dialog.pop:has(.flows){width:min(450px,calc(100vw - 20px))}
+#filterRecipes{margin-left:auto}
+#filterRecipes[aria-expanded=true]{background:#eaf5ee;color:var(--green)}
+.dialogHead #filterRecipes+.dialogClose{margin-left:0}
+#recipeFilter{margin:10px 16px 3px;padding:7px 10px;font-weight:400}
+.option+.lockedRecipes{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.lockedRecipes .lockedRecipe{min-height:32px;padding:6px 12px;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+.lockedRecipe:is(:hover,:focus-visible){color:var(--blue)}
+.dialog.pop:has(#recipeChoices){width:min(450px,calc(100vw - 20px))}
 @media(min-width:1081px){
 .gridrow{grid-template-columns:minmax(204px,1.18fr) 85px minmax(0,1fr) 16px minmax(0,1.18fr);min-height:74px;padding-block:11px}
 .part{padding:5px 6px;gap:4px;min-height:32px}

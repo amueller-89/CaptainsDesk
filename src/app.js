@@ -630,7 +630,7 @@ function add(){
   const score=k=>k===text||products[k].toLowerCase()===text?0:products[k].toLowerCase().startsWith(text)?1:2;
   hits.sort((a,b)=>score(a)-score(b)||(consume?Number(result.outputs.includes(b))-Number(result.outputs.includes(a)):0));
   $('results').innerHTML=hits.map(p=>{
-   const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume).length;
+   const key=consume?'-'+p:p,id=preferred(p,consume),choices=targetOptions(p,consume,true).length;
    const r=recipes[id],hint=r.name.toLowerCase()===products[p].toLowerCase()?machineName(r,choiceTier(id)):r.name;
    const quick='<button class="option" data-book="item:'+p+'"'+act('addTarget',key)+'>'+mat(p,27)+'<span>'+esc(products[p])+
     '<div class="hint" data-book="'+(hint===r.name?'recipe:'+id:'item:'+p)+'">'+esc(hint)+'</div></span>'+ico('plus',16)+'</button>';
@@ -662,15 +662,32 @@ function add(){
   }
  };
 }
-function targetOptions(p,consume){
+function targetOptions(p,consume,includeLocked=false){
  const ids=consume?users[p]:makers[p].filter(id=>outputsFor(recipes[id],result.rows)[p]);
- return filtering()?ids.filter(id=>choiceTier(id)!==null):ids;
+ return !includeLocked&&filtering()?ids.filter(id=>choiceTier(id)!==null):ids;
 }
 function preferred(p,consume=false){
  const options=targetOptions(p,consume);
  const allowed=id=>options.includes(id)?id:null;
  if(consume)return allowed(plan.sinks[p])||allowed(disposal[p])||options.find(id=>!Object.keys(recipes[id].o).length)||options.find(id=>result.rows.includes(id))||options[0];
  return allowed(plan.sources[p])||options.find(id=>result.rows.includes(id))||allowed(primary[p])||options[0];
+}
+// Locked rows are book links only. Keep them out of automatic recipe selection.
+function recipeChoices(ids,renderChoice,query=''){
+ const words=researchTerms(productQuery(query)).split(' ').filter(Boolean);
+ let available='',locked='';
+ for(const id of ids){
+  const r=recipes[id],t=choiceTier(id);
+  if(words.length){
+   const materials=Object.keys({...r.i,...r.o}).map(p=>p+' '+products[p]);
+   const text=researchTerms([recipeTerms(id,t===null?r.tiers:[t]),...materials].join(' '));
+   if(!words.every(word=>text.includes(word)))continue;
+  }
+  if(t===null){
+   locked+='<button class="option lockedRecipe" aria-haspopup="dialog" title="Locked · Open in recipe book" data-book="recipe:'+id+'">'+esc(r.name)+'</button>';
+  }else available+=renderChoice(id,t);
+ }
+ return available+(locked?'<div class="lockedRecipes" role="group" aria-label="Locked recipes">'+locked+'</div>':'');
 }
 function alternatives(key,button){
  const consume=key.startsWith('-'),p=consume?key.slice(1):key;
@@ -679,10 +696,10 @@ function alternatives(key,button){
  layer.querySelectorAll('.variants').forEach(n=>n.hidden=true);
  layer.querySelectorAll('.alternatives').forEach(n=>n.setAttribute('aria-expanded','false'));
  if(!expand)return;
- box.innerHTML=targetOptions(p,consume).map(id=>{
-  const r=recipes[id],t=choiceTier(id);
+ box.innerHTML=recipeChoices(targetOptions(p,consume,true),(id,t)=>{
+  const r=recipes[id];
   return '<button class="option" data-book="recipe:'+id+':'+t+'"'+act('addTarget',key+':'+id)+'>'+plant(id,34,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(id,multiplier(id,t),true)+'</span>'+ico('plus')+'</button>';
- }).join('');
+ });
  box.hidden=false;button.setAttribute('aria-expanded','true');
  button.parentElement.scrollIntoView({block:'start'});
 }
@@ -710,18 +727,23 @@ function formula(id,scale,named=false){
 }
 function routePicker(side,p,button){
  const source=side==='sources',isTarget=plan.targets.some(t=>t.p===p&&targetSide(t)===side),id=plan[side][p];
- const options=targetOptions(p,!source);
+ const options=targetOptions(p,!source,true);
  const b=result.balance[p];
  const signature=b?'Made '+fmt(b.made)+'  ·  Used '+fmt(b.used)+(b.need?'  ·  Target '+fmt(b.need):''):'';
  let content=explain(signature);
  if(!source&&b?.need>0)content+=explain('The target is reserved first. These recipes use any extra output.');
  if(!isTarget)content+=menu(option('route',side+':'+p+':',ico(source?'ins':'outs',20),source?'Import as needed':'Keep as output',source?'Import the remaining demand':'Leave surplus available for export',!id));
+ function choices(query){
+  return recipeChoices(options,(rid,t)=>{
+   const r=recipes[rid];
+   return '<button data-book="recipe:'+rid+':'+t+'" class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+esc(r.name)+'<div class="hint">'+esc(machineName(r,t))+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
+  },query)||'<div class="empty">No matching recipes</div>';
+ }
+ const lens=options.length?'<button class="icon" id="filterRecipes" aria-label="Filter recipes" title="Filter recipes" aria-expanded="false" aria-controls="recipeFilter">'+ico('search',18)+'</button>':'';
  if(options.length){
-  content+='<div class="line"><span class="eyebrow">One machine</span></div>'+menu(options.map(rid=>{
-   const r=recipes[rid],t=choiceTier(rid);
-   return '<button data-book="recipe:'+rid+':'+t+'" class="option '+(id===rid?'checked':'')+'"'+act('route',side+':'+p+':'+rid)+'>'+plant(rid,36,t)+'<span>'+r.name+'<div class="hint">'+machineName(r,t)+'</div>'+formula(rid,multiplier(rid,t),true)+'</span>'+(id===rid?ico('check'):'')+'</button>';
-  }).join(''));
- }else content+=filtering()?explain('No unlocked '+(source?'producer':'consumer')+'.')+menu(option('research','',ico('flask'),'Check research')):explain('No '+(source?'producer':'consumer')+' in this catalog.');
+  content+='<div class="line"><label class="search" id="recipeFilter" hidden><input type="search" autocomplete="off" placeholder="Filter recipes" aria-label="Filter recipes"></label>'+
+   '<div class="menu" id="recipeChoices">'+choices('')+'</div></div>';
+ }else content+=explain('No '+(source?'producer':'consumer')+' in this catalog.');
  const uses=result.rows.filter(id=>recipes[id].i[p]||result.yields[id][p]);
  if(uses.length){
   content+='<div class="line"><span class="eyebrow">In this plan</span></div><div class="formula">'+uses.map(id=>{
@@ -729,9 +751,25 @@ function routePicker(side,p,button){
    return '<div class="tinyrow" data-book="recipe:'+id+'"><span>'+r.name+'</span><b>'+(q>EPS?'+':'')+(r.variable?.includes(p)?'≈':'')+esc(fmt(q))+'</b></div>';
   }).join('')+'</div>';
  }
- openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button);
+ openBox((source?'Supply ':'Use ')+products[p].replace(/^./,c=>c.toLowerCase()),content,button,false,lens);
  layer.querySelector('.dialogHead strong').dataset.book='item:'+p;
- refreshResearch=()=>routePicker(side,p,button);
+ if(!options.length)return;
+ const toggle=$('filterRecipes'),filter=$('recipeFilter'),input=filter.querySelector('input'),list=$('recipeChoices');
+ function update(){list.innerHTML=choices(input.value)}
+ refreshResearch=update;
+ toggle.onclick=()=>{
+  filter.hidden=!filter.hidden;
+  toggle.setAttribute('aria-expanded',String(!filter.hidden));
+  if(filter.hidden){input.value='';update();toggle.focus()}
+  else input.focus();
+  place();
+ };
+ input.oninput=update;
+ input.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();toggle.click()}
+  if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}
+ };
 }
 function recipePicker(id,button){
  const links=result.links[id];
@@ -942,7 +980,7 @@ function action(a,k,button){
 }
 document.addEventListener('click',e=>{
  if(e.target===layer){dismiss();return}
- const lookup=e.target.closest('#tip[data-book],#techInfo button[data-book]');
+ const lookup=e.target.closest('#tip[data-book],#techInfo button[data-book],.lockedRecipe');
  if(lookup){recipeBook.open(bookTarget(e.target));return}
  const btn=e.target.closest('button[data-act]');if(!btn)return;
  if(btn.dataset.act==='dismiss'){dismiss();return}

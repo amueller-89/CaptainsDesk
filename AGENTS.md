@@ -68,6 +68,8 @@ The sorter uses the single producer's estimated composition when known. External
 
 Keep How to plan in `src/app.js` short. Give each row a two- or three-word goal, an action and one instruction using the visible controls. Check the stacked rows on narrow screens. The feedback link opens the public GitHub issue form in a new tab without attaching any planner data.
 
+In Supply and Use, the magnifying glass filters available recipes and locked names together. Keep the query when returning from the book. List locked recipes last as name-only book links in those pickers and expanded Add product alternatives. Keep them out of automatic choices and plan edits. Check an all-locked list, a mix, no matches and Unlock all.
+
 ## Tooltip policy
 
 Keep the footer free of tooltips. Avoid restating visible names, actions or utilization. Use hints for information hidden by the view, such as icon names, shortcuts, estimates, internal flows and consequences of disconnecting a recipe. Preserve accessible labels.

@@ -76,6 +76,30 @@ Function('assert','document',code+`
  db.research.all=false;
  assert.equal(targetOptions('steel',false).length,0);
  assert.deepEqual(targetOptions('moltenIron',false),['wironscrap']);
+ // Both supply and use pickers show locked recipes last, as plain book links.
+ const savedPlan=clone(plan);
+ const row=(id,t)=>'<button data-choice="'+id+'">'+t+'</button>';
+ for(const p of Object.keys(products))for(const consume of [true,false]){
+  const choices=targetOptions(p,consume,true),allowed=targetOptions(p,consume);
+  const links=choices.filter(id=>!allowed.includes(id));
+  const html=recipeChoices(choices,row);
+  const selectable=allowed.map(id=>row(id,choiceTier(id))).join('');
+  assert(html.startsWith(selectable));
+  const tail=html.slice(selectable.length);
+  assert(!tail.includes('data-act')&&!tail.includes('data-choice'));
+  assert.equal(!!tail,links.length>0);
+  assert.deepEqual([...tail.matchAll(/data-book="recipe:([^"]+)">([^<]+)<\\/button>/g)].map(m=>[m[1],m[2]]),
+   links.map(id=>[id,esc(recipes[id].name)]));
+ }
+ const iron=targetOptions('moltenIron',false,true);
+ assert(recipeChoices(iron,row,'IRON SCRAP').startsWith(row('wironscrap',1)));
+ assert(!recipeChoices(iron,row,'iron scrap').includes('recipe:wironbf"'));
+ assert.equal(recipeChoices(iron,row,'unknownrecipe'),'');
+ const steel=targetOptions('steel',false,true);
+ assert(recipeChoices(steel,row,'cooled caster').includes('data-book="recipe:wsteel"'));
+ assert(recipeChoices(steel,row,'molten steel').includes('data-book="recipe:wsteel"'));
+ assert(recipeChoices(steel,row,'steel smelting').includes('data-book="recipe:wsteel"'));
+ assert.deepEqual(plan,savedPlan);
  assert.equal(preferred('moltenIron'),'wironscrap');
  assert.equal(preferred('sour',true),undefined);
  assert.deepEqual(availableTiers('sortrecyclables'),[]);
@@ -84,6 +108,9 @@ Function('assert','document',code+`
  assert.deepEqual(availableTiers('wair'),[1]);
  assert(!recipeTerms('wsteel').includes('Advanced smelting'));
  assert.equal(choiceTier('wsteel'),1);
+ assert(recipeChoices(steel,row,'cooled caster').includes(row('wsteel',1)));
+ assert(!recipeChoices(steel,row).includes('data-book="recipe:wsteel"'));
+ assert.deepEqual(plan,savedPlan);
  assert.equal(preferred('moltenSteel'),'woxygen');
  addTarget('steel');
  assert.equal(tierFor(plan,'wsteel'),1);
@@ -140,4 +167,4 @@ Function('assert','document',code+`
  action('remove','vp2');assert.equal(targetRows(plan)[0].p,'cp3');
  assert(!plan.targetOrder.includes('vp2'));
 `)(assert,{getElementById(){return {focus(){},select(){}}}});
-console.log('Research graph, unlock tooltips, search, tier filtering, unlock persistence and target icons passed.');
+console.log('Research graph, unlock tooltips, search, picker filters, locked recipe links, tier filtering, unlock persistence and target icons passed.');

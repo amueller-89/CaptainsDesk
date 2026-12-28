@@ -102,9 +102,9 @@ function researchMatches(q){
  return matches.sort((a,b)=>a.rank-b.rank);
 }
 
-function recipeTerms(id){
+function recipeTerms(id,tiers=availableTiers(id)){
  const r=recipes[id],labels=[r.name];
- for(const t of availableTiers(id)){
+ for(const t of tiers){
   const v=r.variants[t];
   labels.push(machineName(r,t),machines[v.machine].name);
   for(const key of (v.requires||[]).flat())labels.push(research[key].name);
