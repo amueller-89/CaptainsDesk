@@ -24,6 +24,10 @@ header{position:sticky;top:0;z-index:10;background:#20282b;color:#fff}
 .icon{width:32px;height:32px;color:var(--muted);flex-shrink:0}
 .titlebar,.heading,.total,.subhead,.dialogHead{justify-content:space-between}
 .titlebar{margin:29px 0 22px;gap:14px}
+.planControls{display:flex;align-items:center;min-width:0;gap:3px}
+.planControls>.icon{color:#727e80}
+.planControls>.icon svg{width:21px;height:21px}
+.planControls>.icon:hover{background:#e5e9e7;color:var(--ink)}
 .planName{font-size:clamp(24px,2.4vw,34px);letter-spacing:-1.3px;gap:12px;min-width:0;text-align:left}
 .planName #name{display:flex;align-items:center;gap:10px;min-width:0}
 .planName #name svg{width:34px;height:34px}
@@ -122,6 +126,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 #layer.modal{background:#12212459;backdrop-filter:blur(2px)}
 .dialog{background:white;border:1px solid #d5dad9;border-radius:14px;box-shadow:0 12px 45px #14232926,0 3px 8px #1326260d;width:min(510px,100%);overflow:auto;max-height:88dvh;overscroll-behavior:contain}
 .dialog:has(.planGuide){width:min(780px,100%);padding-bottom:8px}
+.feedback{display:inline-flex;align-items:center;gap:4px;padding:6px 9px;margin-left:auto;border:1px solid #d3d8d6;border-radius:7px;letter-spacing:normal;font-size:13px;font-weight:700;color:var(--ink);text-decoration:none}
+.feedback:hover{background:var(--faint)}
+.feedback:focus-visible{outline:2px solid #d45e20;outline-offset:2px}
+.dialogHead .feedback+.dialogClose{margin-left:0}
+@media(max-width:420px){
+ .dialogHead:has(.feedback){gap:5px;padding-inline:12px}
+ .feedback{font-size:12px;padding:6px;gap:2px}
+ .feedback .ico{display:none}
+}
 .planGuide{width:100%;border-spacing:0;text-align:left;font-size:14px}
 .planGuide th,.planGuide td{padding:7px 10px;border-bottom:1px solid var(--line)}
 .planGuide th:where(:first-child){padding-left:19px}
@@ -555,9 +568,10 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 #bookList [aria-current]{background:#dfede6;color:#195a40}
 #bookList .pic{width:28px}
 #bookPage{padding:24px 28px 30px;outline:none}
-.bookHeading,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
+.bookHeading,.bookTitleRow,.bookMachine,.bookStats,.bookStats span,.bookResearch,.bookLocked,#bookPage h3{display:flex;align-items:center;gap:9px}
 .bookHeading{gap:15px;margin-bottom:18px}
-.bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;margin-top:4px}
+.bookTitleRow{margin-top:4px}
+.bookHeading h2{font-size:25px;line-height:1.15;letter-spacing:-.7px;overflow-wrap:anywhere}
 #recipeBook p{font-size:14px;color:#58676b;line-height:1.45;margin:10px 0}
 #bookList p{padding:0 10px}
 #bookPage h3{margin:20px 0 0;padding-bottom:8px;font-size:16px;letter-spacing:-.3px;border-bottom:1px solid var(--line)}
@@ -574,16 +588,13 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .bookRow small{font-size:13px}
 .bookLocked{color:#915623;gap:4px;font-size:12px;font-weight:500}
 .bookStats,.bookMachine,.bookMachine .seg{flex-wrap:wrap}
-.bookStats{gap:8px 20px;font-size:14px;margin:14px 0 18px}
+.bookStats{gap:8px 20px;font-size:14px;margin-top:18px;color:#536064}
 .bookStats span{gap:6px}
 .bookStats .ico,.bookResearch .ico{color:var(--muted)}
 .bookMachine .seg button{white-space:normal}
-.bookUnlock,.bookUnlock span{display:flex;align-items:center;gap:8px}
-.bookUnlock{flex-wrap:wrap;margin:15px 0;font-size:13px;color:var(--muted);gap:12px}
-.bookUnlock span{flex:1;min-width:145px}
-.bookUnlock button{font-size:13px;min-height:33px;padding:6px 10px}
-.bookUnlock.done{color:var(--green);font-weight:700;background:#eaf5ee;border-radius:8px;padding:4px 8px 4px 12px}
-.bookUnlock.done button:hover{background:#d8ecdf}
+.bookMachine+.bookResearch{margin-top:12px}
+#bookTechnology{margin:0;width:19px;height:19px;flex:none;accent-color:var(--green);cursor:pointer}
+#bookTechnology:disabled{cursor:default}
 .bookResearch{font-size:14px;color:#536064;margin-top:20px;align-items:baseline}
 .bookResearch .ico{align-self:flex-start;margin-top:2px}
 .bookResearch button{display:inline;padding:2px;color:var(--blue);font-weight:500;text-align:left}

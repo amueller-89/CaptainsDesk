@@ -806,6 +806,7 @@ function sourceList(){
   '<p>Power and staffing assume all installed machines run at full load. ≈ marks estimated recycling yields at '+recoveryPercent+'% recovery. Materials without a recipe are external supplies.</p>'+rows+'</div>');
 }
 function help(){
+ const feedback='<a class="feedback" href="https://github.com/amueller-89/CaptainsDesk/issues/new" target="_blank" rel="noopener noreferrer" title="Open a public issue on GitHub">Feedback / bug report'+ico('external',15)+'</a>';
  const steps=[
   ['Set a target','Add product','Press / and choose a product.'],
   ['Set net output','Edit Rate','Enter production minus use per 60 seconds.'],
@@ -816,7 +817,7 @@ function help(){
   ['Fix machine count','Set a quantity','Click a machine count and choose Fix count.'],
   ['Find recipes','Open Recipe book','Right-click an item or recipe.'],
   ['Filter recipes','Select technologies','In Research, check the technologies you have.'],
-  ['Unlock a recipe','Add research','Choose a tier in the book and click Unlock recipe.'],
+  ['Unlock a recipe','Open its research','Check the box beside each required technology’s title.'],
   ['Arrange machines','Move or rotate','In Layout, drag a selection or press R to rotate.'],
   ['Split a flow','Copy a marker','Select a source or sink in Layout and press D.'],
   ['Export buildings','Generate blueprint','Copy the code in Layout and press F4 in game.'],
@@ -825,7 +826,7 @@ function help(){
  ];
  openBox('How to plan','<table class="planGuide"><thead><tr><th scope="col">Goal</th><th scope="col">Action</th><th scope="col">How</th></tr></thead><tbody>'+
   steps.map(([goal,action,how])=>'<tr><th scope="row">'+esc(goal)+'</th><td>'+esc(action)+'</td><td>'+esc(how)+'</td></tr>').join('')+
-  '</tbody></table>');
+  '</tbody></table>',null,false,feedback);
 }
 function download(csv){
  let data;
@@ -952,7 +953,7 @@ document.addEventListener('keydown',e=>{
  if(!layer.hidden){
   if(e.key==='Escape'){e.preventDefault();dismiss();return}
   if(e.key==='Tab'){
-   const list=[...layer.querySelectorAll('button:not(:disabled),input,textarea')],first=list[0],last=list.at(-1);
+   const list=[...layer.querySelectorAll('button:not(:disabled),a[href],input,textarea')],first=list[0],last=list.at(-1);
    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
    if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
   }

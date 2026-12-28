@@ -16,6 +16,10 @@ Function('assert',code+`
  for(const id of researchIds){
   const n=research[id],page=bookTech(id);
   assert(page.includes(esc(n.name))&&!page.includes('undefined'));
+  const box=page.match(/<input type="checkbox" id="bookTechnology"[^>]*>/)[0];
+  assert(page.includes('<h2>'+esc(n.name)+'</h2>'+box));
+  assert.equal(box.includes(' disabled'),!!n.start);
+  assert.equal(box.includes(' checked'),db.research.ids.includes(id));
   for(const key of n.buildings||[])assert(page.includes('data-book="building:'+key+'"'));
   for(const key of n.recipes||[])assert(page.includes('data-book="recipe:'+key+':'));
  }
@@ -35,7 +39,8 @@ Function('assert',code+`
  for(const p of Object.keys(products)){
   for(const uses of [true,false]){
    const page=bookItem(p,uses);
-   assert(page.includes('per 60 s'));
+   assert(!page.includes('one machine at full load'));
+   if(page.includes('class="bookRow"'))assert(page.includes('class="bookUnit"> per 60 seconds'));
    assert(!/undefined|NaN/.test(page),p);
    const ids=[...page.matchAll(/data-book="recipe:([^"]+)"/g)].map(m=>m[1]);
    assert.deepEqual(ids,(uses?users:makers)[p]);
@@ -43,7 +48,10 @@ Function('assert',code+`
  }
  for(const [id,r] of Object.entries(recipes))for(const t of r.tiers){
   const page=bookRecipe(id,t),v=r.variants[t];
-  assert(page.includes('Per 60 s')&&page.includes(esc(machineName(r,t))));
+  assert(page.includes(esc(machineName(r,t))));
+  assert(!/One machine at full load|data-unlock|bookUnlock|Add to research/.test(page));
+  assert(page.indexOf('class="bookStats"')>page.indexOf('Outputs</h3>'));
+  if(v.requires?.length)assert(page.includes('class="bookResearch"')&&page.indexOf('class="bookResearch"')<page.indexOf('Inputs</h3>'));
   assert(!/undefined|NaN/.test(page),id);
   for(const side of [r.i,outputsFor(r,result.rows)])for(const [p,n] of Object.entries(side)){
    if(!n)continue;
@@ -68,44 +76,43 @@ Function('assert',code+`
  assert(bookItem('steel').includes('data-book="recipe:wsteel"'));
  assert.equal(search('','recipe').length,360);
  assert.deepEqual(db,before);
- assert(bookRecipe('wsteel',2).includes('Unlock recipe'));
- // Every exact variant becomes selectable without changing the saved plan.
+ // Reach every tier via the linked technologies, leaving the plan intact.
  const initial=db.research;
  for(const [id,r] of Object.entries(recipes))for(const t of r.tiers){
   db.research=initial;
-  const locked=!availableTiers(id).includes(t);
-  assert.equal(bookRecipe(id,t).includes('data-unlock'),locked);
-  db.research=researchForRecipe(initial,id,t);
-  assert(availableTiers(id).includes(t),id+':'+t);
-  assert.equal(db.research.all,false);
-  assert.equal(researchForRecipe(db.research,id,t),db.research);
-  assert(!bookRecipe(id,t).includes('data-unlock'));
-  assert.deepEqual(researchState(db.research),db.research);
-  for(const group of r.variants[t].requires||[])if(group.length>1){
-   const alternate=toggleResearch(initial,group.at(-1));
-   const added=researchForRecipe(alternate,id,t);
-   assert(alternate.ids.every(key=>added.ids.includes(key)));
+  const page=bookRecipe(id,t);
+  for(const group of r.variants[t].requires||[]){
+   for(const key of group)assert(page.includes('data-book="tech:'+key+'"'));
+   if(!group.some(k=>db.research.ids.includes(k)))db.research=toggleResearch(db.research,group[0]);
   }
+  assert(availableTiers(id).includes(t),id+':'+t);
+  assert(!bookRecipe(id,t).includes('Locked by research'));
+  assert.deepEqual(researchState(db.research),db.research);
  }
  let writes=0;
  function persist(){writes++}
  const document={getElementById:()=>({classList:{toggle(){}},removeAttribute(){}})};
+ const checked=id=>bookTech(id).match(/<input type="checkbox" id="bookTechnology"[^>]*>/)[0].includes(' checked');
+ const toggle=id=>saveResearch(toggleResearch(db.research,id));
  db.research=initial;
- saveResearch(researchForRecipe(db.research,'wsteel',1));
+ const iron='ResearchSteelSmelting',advanced='ResearchAdvancedSmelting';
+ toggle(iron);
+ assert(checked(iron)&&!checked(advanced));
  assert.deepEqual(availableTiers('wsteel'),[1]);
- assert(bookRecipe('wsteel',1,true).includes('data-undo-unlock'));
- assert(bookRecipe('wsteel',2).includes('Unlock recipe'));
  const tierOne=db.research;
- saveResearch(researchForRecipe(db.research,'wsteel',2));
+ toggle(advanced);
+ assert(checked(advanced));
  assert.deepEqual(availableTiers('wsteel'),[1,2]);
  assert.deepEqual(loadLibrary(clone(db),false).research,db.research);
+ toggle(advanced);assert(!checked(advanced));assert(checked(iron));
+ assert.deepEqual(availableTiers('wsteel'),[1]);
+ undoResearch();assert(checked(advanced));
  undoResearch();assert.equal(db.research,tierOne);
- undoResearch();assert.deepEqual(db,before);assert.equal(writes,4);
+ undoResearch();assert.deepEqual(db,before);assert.equal(writes,6);
  assert.deepEqual(plan,saved.plan);assert.deepEqual(result,saved.result);
  db.research={...initial,all:true};
- assert(bookRecipe('wsteel',2).includes('Add to research'));
- saveResearch(researchForRecipe(db.research,'wsteel',2));
- assert(db.research.all&&db.research.ids.includes('ResearchAdvancedSmelting'));
- assert(!bookRecipe('wsteel',2).includes('data-unlock'));
+ toggle(advanced);
+ assert(!db.research.all&&checked(advanced)&&checked(iron));
+ toggle(iron);assert(!checked(advanced)&&!checked(iron));
 `)(assert);
-console.log('Recipe book search, item links, machine rates, estimates and variant unlocks, research persistence and undo passed.');
+console.log('Recipe book search, item links, machine rates, estimates, technology checkboxes, tier availability, persistence and undo passed.');

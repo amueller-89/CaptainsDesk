@@ -22,7 +22,10 @@
 </div></header>
 <main>
  <div class="titlebar">
-  <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
+  <div class="planControls">
+   <button class="planName" data-act="plans" aria-label="Switch or manage plans" title="Switch or manage plans"><span id="name"></span><i data-icon="down"></i></button>
+   <button class="icon" data-act="new" title="New plan" aria-label="New plan" aria-haspopup="dialog"><i data-icon="plus"></i></button>
+  </div>
   <div class="tools">
    <button id="syncStatus" data-act="sync" aria-haspopup="dialog" hidden><i data-icon="sync"></i><span></span></button>
    <div id="historyControls" role="group" aria-label="Plan history">
@@ -31,7 +34,6 @@
     <span class="divider"></span>
    </div>
    <button class="neutral" data-act="files" title="Import and export files" aria-label="Import and export files"><i data-icon="file"></i><span>File</span><i data-icon="down"></i></button>
-   <button class="neutral" data-act="new" aria-label="New plan"><i data-icon="plus"></i><span>New plan</span></button>
   </div>
  </div>
  <div id="storageNotice" hidden>Browser storage is unavailable. Use File to export your plan before closing.</div>

@@ -29,15 +29,6 @@ function toggleResearch(state,id){
  // A forward pass also removes dependents that lost their last route.
  return researchState({all:false,ids:[...selected]});
 }
-// A recipe may require several groups, each with alternative technologies.
-// Reuse the tree's prerequisite policy and never toggle off existing research.
-function researchForRecipe(state,id,t){
- let next=state;
- for(const group of recipes[id].variants[t].requires||[]){
-  if(!group.some(key=>next.ids.includes(key)))next=toggleResearch(next,group[0]);
- }
- return next===state?state:{...next,all:state.all};
-}
 const researchHistory=[];
 let refreshResearch;
 function saveResearch(next){
