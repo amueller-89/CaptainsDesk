@@ -1,6 +1,17 @@
 // Research is a browser-wide preference for new choices. Never consult it
 // inside the solver, file validation, placement or blueprint generation.
 const researchIds=Object.keys(research); // Parents precede children.
+// A checkpoint replaces the selection through that lab, in tree order.
+// Unlock all remains a temporary bypass of the saved selection.
+const labLabels=['Basic lab','Lab I','Lab II','Lab III','Lab IV'];
+function labCheckpoint(level){
+ return {all:false,ids:researchIds.filter(id=>research[id].lab<=level)};
+}
+function selectedLab(state){
+ if(state.all)return -1;
+ const selected=new Set(state.ids);
+ return labLabels.findIndex((_,level)=>researchIds.every(id=>selected.has(id)===(research[id].lab<=level)));
+}
 function researchState(saved){
  const ids=new Set(Array.isArray(saved?.ids)?saved.ids:[]);
  const selected=new Set();
@@ -156,15 +167,19 @@ function researchDialog(){
  openBox('Research',
   '<div class="researchBar"><label class="search">'+ico('search',18)+'<input autofocus type="search" autocomplete="off" placeholder="Technology, building or recipe" aria-label="Search research"></label>'+
   '<label class="allTech"><input type="checkbox" id="unlockAll">Unlock all</label>'+
-  '<span id="techStatus"></span><div class="push"></div>'+
+  '<div class="seg labChoices" role="group" aria-label="Research through lab">'+
+  labLabels.map((label,level)=>'<button data-lab="'+level+'" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
+  '<div class="researchTools">'+
   '<button class="icon" id="undoTech" aria-label="Undo research change" title="Undo research change">'+ico('undo')+'</button>'+
-  '<button class="icon" id="resetTech" aria-label="Reset research" title="Reset to starting technologies">'+ico('reset')+'</button></div>'+
+  '<button class="icon" id="resetTech" aria-label="Reset research" title="Reset to starting technologies">'+ico('reset')+'</button>'+
+  '<span id="techStatus" aria-live="polite"></span></div></div>'+
   '<div class="researchBody"><div id="techList"></div><div class="techMain">'+
   '<div class="treeWindow"><div id="treeScroll"><div id="treeSize"><div id="techMap"></div></div></div>'+
   '<div class="treeZoom"><button id="treeOut" class="icon" aria-label="Zoom out">'+ico('minus')+'</button><button id="treeScale" title="Reset zoom"></button><button id="treeIn" class="icon" aria-label="Zoom in">'+ico('plus')+'</button></div></div>'+
   '<ul id="techInfo" class="unlocks"></ul></div></div>');
  const box=layer.firstElementChild,search=box.querySelector('input'),list=$('techList'),map=$('techMap'),view=$('treeScroll');
  box.classList.add('researchDialog');
+ const checkpoints=box.querySelectorAll('[data-lab]');
  const nodes=Object.values(research);
  const top=Math.min(...nodes.map(n=>n.y)),left=Math.min(...nodes.map(n=>n.x));
  const x=n=>24+(n.x-left)*54,y=n=>20+(n.y-top)*17;
@@ -215,8 +230,13 @@ function researchDialog(){
  function paint(){
   const {all,ids}=db.research,selected=new Set(ids),found=new Set(matches.map(item=>item.id));
   $('unlockAll').checked=all;
-  $('techStatus').textContent=all?'Click a technology to browse. Check its box to filter recipes.':
-   selected.size+' of '+researchIds.length+' selected · Prerequisites included';
+  const current=selectedLab(db.research);
+  for(const button of checkpoints){
+   const on=Number(button.dataset.lab)===current;
+   button.classList.toggle('on',on);
+   button.setAttribute('aria-pressed',String(on));
+  }
+  $('techStatus').textContent=(all?researchIds.length:selected.size)+' / '+researchIds.length;
   $('undoTech').disabled=!researchHistory.length;
   for(const label of list.children){
    if(!label.dataset.node)continue;
@@ -256,6 +276,9 @@ function researchDialog(){
   active=id;
   if(!research[id].start)save(toggleResearch(db.research,id));else paint();
  }
+ for(const button of checkpoints)button.onclick=()=>{
+  if(button.getAttribute('aria-pressed')!=='true')save(labCheckpoint(Number(button.dataset.lab)));
+ };
  $('unlockAll').onchange=e=>save({...db.research,all:e.target.checked});
  $('resetTech').onclick=()=>save(researchState({all:false}));
  $('undoTech').onclick=()=>{undoResearch();paint()};

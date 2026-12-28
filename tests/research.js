@@ -17,6 +17,28 @@ Function('assert','document',code+`
  const reload=()=>{db=loadLibrary(clone(db),false);plan=db.plans[db.index];render()};
  start(blank());
  assert.equal(researchIds.length,209);
+ // The fresh-library default must not change existing selections or old plans.
+ const fresh=loadLibrary(null,true);
+ assert.deepEqual(fresh.research,labCheckpoint(0));
+ assert.deepEqual(loadLibrary(null,false).research,fresh.research);
+ assert.deepEqual(fresh.plans,defaultPlans());
+ const totals=[40,86,141,176,209];
+ assert.equal(labLabels.length,totals.length);
+ for(const [level,count] of totals.entries()){
+  const checkpoint=labCheckpoint(level);
+  assert.equal(checkpoint.ids.length,count);
+  assert(!checkpoint.all);
+  assert.equal(selectedLab(checkpoint),level);
+  assert.deepEqual(researchState(checkpoint),checkpoint);
+  assert.deepEqual(loadLibrary({...db,research:checkpoint},false).research,checkpoint);
+  for(const id of researchIds)assert.equal(checkpoint.ids.includes(id),research[id].lab<=level);
+  if(level<4)assert(checkpoint.ids.includes('ResearchResearchLab'+(level+2)));
+  assert.equal(selectedLab({...checkpoint,all:true}),-1);
+ }
+ const custom=toggleResearch(labCheckpoint(0),'ResearchSteelSmelting');
+ assert.equal(selectedLab(custom),-1);
+ assert.deepEqual(loadLibrary({...db,research:custom},false).research,custom);
+ assert.equal(selectedLab(researchState({all:false})),-1);
  assert.equal(db.research.all,true);
  assert.equal(db.research.ids.length,5);
  assert.equal(researchMatches('steel smelting')[0].id,'ResearchSteelSmelting');

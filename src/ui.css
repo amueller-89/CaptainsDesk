@@ -494,7 +494,10 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .researchBar .search{margin:0 14px 0 0;width:278px;padding:8px 10px;font-weight:400}
 .researchDialog input[type=checkbox]{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--green);flex:none}
 .allTech{gap:7px;cursor:pointer;white-space:nowrap;padding:6px 0}
-#techStatus{color:var(--muted);font-size:13px;font-weight:400;margin-left:10px}
+.labChoices{margin-left:8px}
+.labChoices .on{color:#195a40;background:#fff}
+.researchTools{display:flex;align-items:center;margin-left:auto;gap:4px}
+#techStatus{color:var(--muted);font-size:13px;font-weight:400;white-space:nowrap;min-width:76px;text-align:right;border-left:1px solid var(--line);margin-left:6px;padding-left:12px}
 .researchBody{display:grid;grid-template-columns:310px minmax(0,1fr);flex:1;min-height:0}
 #techList,#techInfo,#treeScroll{overflow:auto;overscroll-behavior:contain}
 #techList{padding:7px;border-right:1px solid var(--line)}
@@ -544,11 +547,12 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
  #tip.unlocks li{min-height:23px}
 }
 @media(max-width:980px){
- #techStatus{order:6;width:100%;margin:2px 0 0}
+ .researchBar .search{width:100%;margin:0}
  .researchBody{grid-template-columns:260px minmax(0,1fr)}
 }
 @media(max-width:680px){
- .researchBar .search{width:100%;margin:0}
+ .labChoices{order:3;flex:1 0 100%;margin:0}
+ .labChoices button{flex:1;padding-inline:3px;font-size:12px}
  .researchBody{grid-template-columns:1fr;grid-template-rows:40% minmax(0,1fr)}
  #techList{border-right:none;border-bottom:1px solid var(--line)}
  .researchBar{padding:0 12px 9px}
