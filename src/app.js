@@ -67,25 +67,31 @@ function loadLibrary(saved,upgrade){
  const previous=Array.isArray(saved?.recent)?saved.recent:[];
  const recent=[...new Set([index??0,...previous.filter(i=>restoredIndices.has(i)).map(i=>restoredIndices.get(i)),...plans.keys()])];
  const link=saved?.link;
- const linked=link&&restoredIndices.has(link.index)&&typeof link.id==='string'&&typeof link.base==='string'&&Number.isSafeInteger(link.revision);
+ const linked=link&&typeof link.id==='string'&&typeof link.base==='string'&&Number.isSafeInteger(link.revision)&&
+  (link.workspace===true?plans.length&&!unread.length&&!upgrade&&saved.plans?.length===plans.length:restoredIndices.has(link.index));
  const research=saved==null?labCheckpoint(0):researchState(saved.research);
- return {...(linked?{link:{...link,index:restoredIndices.get(link.index)}}:{}),version:game.version,research,plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
+ const restoredLink=linked&&(link.workspace?link:{...link,index:restoredIndices.get(link.index)});
+ return {...(restoredLink?{link:restoredLink}:{}),
+  backups:saved?.backups||[],layoutView:saved?.layoutView===true,flowlines:saved?.flowlines!==false,
+  version:game.version,research,plans,index:index??0,recent,unread:[...(saved?.unread||[]),...unread]};
 }
 try{
  const saved=localStorage.getItem(storeKey);
  lastStored=saved;
- db=loadLibrary(JSON.parse(saved??localStorage.getItem(previousKey)),saved===null);
+ const library=JSON.parse(saved??localStorage.getItem(previousKey));
+ db=loadLibrary(library,saved===null);
+ if(library?.flowlines===undefined)db.flowlines=(localStorage.getItem(storeKey+'.flowlines')??localStorage.getItem(previousKey+'.flowlines'))!=='off';
  if(saved===null)persist();
 }catch{storageAvailable=false;$('storageNotice').hidden=false}
 db??=loadLibrary(null,false);
 plan=db.plans[db.index];
-function persist(){
+function persist(notify=true){
  if(!storageAvailable)return false;
  try{
   if(planSync?.stale())return false;
   const data=JSON.stringify(db);
   localStorage.setItem(storeKey,data);lastStored=data;
-  planSync?.changed();
+  if(notify)planSync?.changed();
   return true;
  }catch{$('storageNotice').hidden=false;return false}
 }
@@ -305,14 +311,15 @@ function calculate(){
  $('buildLabel').textContent=installed===1?'machine':'machines';
  $('summary').innerHTML=group(result.imports,true)+group(result.outputs,false);
 }
-function render(){
+function render(restoreView=false){
  hideTip();
  document.title=plan.name+" · Captain's Desk";
  $('name').innerHTML=planIcon(plan,34)+'<span>'+esc(plan.name)+'</span>';
  $('default').innerHTML='Default <b>Tier '+roman[plan.tier]+'</b>'+down;
  $('targets').innerHTML=targetRows(plan).map(targetRow).join('')||'<div class="empty">Choose a product, then set its net rate or machine count.</div>';
  calculate();
- if(!$('layout').hidden)boardUI.refresh();
+ if(restoreView)boardUI.restore();
+ else if(!$('layout').hidden)boardUI.refresh();
 }
 function finishEdit(){
  if(!edit)return;
@@ -634,7 +641,7 @@ function managePlan(action,index){
   });
  }
  if(db.link?.index===index)return planSync.dialog('Unlink this plan before deleting it.');
- formBox('Delete plan?','<p>Delete <b>'+esc(source.name)+'</b> from this browser? This cannot be undone.</p>','Delete',()=>{
+ formBox('Delete plan?','<p>Delete <b>'+esc(source.name)+'</b> from '+(db.link?.workspace?'the synced workspace':'this browser')+'? This cannot be undone.</p>','Delete',()=>{
   db.plans.splice(index,1);
   if(db.link?.index>index)db.link.index--;
   db.recent=db.recent.filter(i=>i!==index).map(i=>i>index?i-1:i);
@@ -645,7 +652,7 @@ function managePlan(action,index){
  });
 }
 function files(button){
- openBox('File',menu(option('sync','',ico('sync'),'Sync plan',db.link?'Linked · '+db.plans[db.link.index].name:'Use a file on both computers')+
+ openBox('File',menu(option('sync','',ico('sync'),'Sync workspace',db.link?.workspace?db.link.name:db.link?'One plan · '+db.plans[db.link.index].name:'All plans, layouts and research')+
  option('export','',ico('save'),'Export plan','Editable JSON file')+option('import','',ico('load'),'Import plan','Open a saved JSON file')+
  option('csv','',ico('layers'),'Export balance','Spreadsheet-ready CSV')+
  (db.unread.length?option('recover','',ico('save'),'Download older plans',db.unread.length+' with unavailable recipes or invalid data'):''))
@@ -906,7 +913,7 @@ function help(){
   ['Split a flow','Copy a marker','Select a source or sink in Layout and press D.'],
   ['Export buildings','Generate blueprint','Copy the code in Layout and press F4 in game.'],
   ['Save a backup','File → Export plan','Save the current plan as a JSON file.'],
-  ['Sync a plan','File → Sync plan','Open the same sync file on both computers.']
+  ['Sync workspace','File → Sync workspace','Open the same private Drive file on both computers.']
  ];
  openBox('How to plan','<table class="planGuide"><thead><tr><th scope="col">Goal</th><th scope="col">Action</th><th scope="col">How</th></tr></thead><tbody>'+
   steps.map(([goal,action,how])=>'<tr><th scope="row">'+esc(goal)+'</th><td>'+esc(action)+'</td><td>'+esc(how)+'</td></tr>').join('')+

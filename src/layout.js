@@ -15,8 +15,7 @@ const boardUI=(()=>{
   return machineName(recipes[a.id],tierFor(plan,a.id));
  }
  const flowLayer=$('flowLayer'),tip=$('flowTip'),toggle=$('flowToggle');
- let enabled=true,graph={rates:new Map(),edges:[]},links=[],hovered=null;
- try{enabled=(localStorage.getItem(storeKey+'.flowlines')??localStorage.getItem(previousKey+'.flowlines'))!=='off'}catch{}
+ let enabled=db?.flowlines!==false,graph={rates:new Map(),edges:[]},links=[],hovered=null;
  toggle.setAttribute('aria-pressed',String(enabled));
  function endpoint(key){
   const u=graph.rates.get(key);
@@ -292,7 +291,7 @@ const boardUI=(()=>{
  }
  toggle.onclick=()=>{
   clearHover();if(line)select(new Set());enabled=!enabled;toggle.setAttribute('aria-pressed',String(enabled));
-  try{localStorage.setItem(storeKey+'.flowlines',enabled?'on':'off')}catch{}
+  db.flowlines=enabled;persist();
   drawLinks();
  };
  board.addEventListener('pointerover',hover);
@@ -427,7 +426,14 @@ const boardUI=(()=>{
   else $('syncStatus').after(history);
   $('production').hidden=on;$('layout').hidden=!on;
   $('productionTab').setAttribute('aria-pressed',String(!on));$('layoutTab').setAttribute('aria-pressed',String(on));
+  if(db.layoutView!==on){db.layoutView=on;persist()}
   if(on)refresh();
+ }
+ function restore(){
+  enabled=db.flowlines;
+  toggle.setAttribute('aria-pressed',String(enabled));
+  lastPlan=-1;autofit=true;
+  show(db.layoutView);
  }
  function mode(value){
   pan=value;
@@ -662,5 +668,6 @@ const boardUI=(()=>{
  window.addEventListener('keyup',e=>{if(e.key===' ')resetSpace()});
  window.addEventListener('blur',()=>{cancel();resetSpace()});
  new ResizeObserver(()=>{if(!$('layout').hidden&&autofit&&!gesture)fit()}).observe(board);
- return {refresh,show,busy:()=>!!gesture};
+ if(db.layoutView)restore();
+ return {refresh,show,restore,busy:()=>!!gesture};
 })();
