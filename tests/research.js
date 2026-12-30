@@ -35,6 +35,31 @@ Function('assert','document',code+`
   if(level<4)assert(checkpoint.ids.includes('ResearchResearchLab'+(level+2)));
   assert.equal(selectedLab({...checkpoint,all:true}),-1);
  }
+ // Exercise the shipped handlers separately from checkbox toggles.
+ {
+  const list={querySelector:()=>null},map={},id='ResearchSteelSmelting';
+  let active,highlight,centered;
+  const center=(...args)=>centered=args,paint=()=>{},toggle=select;
+  const click=(view,checkbox=false)=>view.onclick({target:{
+   closest:()=>({dataset:{node:id}}),matches:q=>q==='input'&&checkbox
+  }});
+  ${section(' list.onclick=e=>{', ' box.locateTechnology=id=>')}
+  const before=db.research;
+  click(list);
+  assert.deepEqual(centered,[id,true]);
+  assert.equal(highlight,id);
+  assert.equal(db.research,before);
+  click(map);
+  const unlocked=db.research;
+  assert(unlocked.ids.includes(id));
+  click(map);
+  assert.equal(db.research,unlocked);
+  click(map,true);
+  assert(!db.research.ids.includes(id));
+  click(list,true);
+  assert.deepEqual(db.research,unlocked);
+  db.research=before;
+ }
  const custom=toggleResearch(labCheckpoint(0),'ResearchSteelSmelting');
  assert.equal(selectedLab(custom),-1);
  assert.deepEqual(loadLibrary({...db,research:custom},false).research,custom);

@@ -193,7 +193,7 @@ function researchDialog(focusId){
   researchIds.map(id=>{
    const n=research[id];
    return '<div class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
-    '<button aria-haspopup="dialog" data-book="tech:'+id+'">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
+    '<button aria-description="Click to research. Right-click for Recipe book.">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
     '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
  const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
@@ -264,7 +264,7 @@ function researchDialog(focusId){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
+    '<button aria-controls="treeScroll" aria-description="Center in tree. Right-click for Recipe book."><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   highlight=search.value.trim()&&matches.length?matches[0].id:null;
@@ -277,7 +277,7 @@ function researchDialog(focusId){
   // Do not replace touch targets between pointerdown and click.
   box.querySelectorAll('.techRow.active,.techNode.active,.near').forEach(el=>el.classList.remove('active','near'));
  }
- box.addEventListener('pointerdown',clearHighlight,true);
+ box.addEventListener('pointerdown',e=>{if(e.button===0)clearHighlight()},true);
  box.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')clearHighlight()});
  refreshResearch=paint;
  function save(next){saveResearch(next);paint()}
@@ -297,18 +297,17 @@ function researchDialog(focusId){
  };
  list.onclick=e=>{
   const row=e.target.closest('[data-node]');if(!row)return;
-  const link=e.target.closest('[data-book]');
-  if(link){recipeBook.open(link.dataset.book);return}
-  active=row.dataset.node;
-  if(e.target.matches('input'))toggle(active);else{highlight=active;paint()}
-  center(active,!!highlight);
+  active=highlight=row.dataset.node;
+  if(e.target.matches('input'))toggle(active);else paint();
+  center(active,true);
  };
  map.onclick=e=>{
   const card=e.target.closest('.techNode');if(!card)return;
-  if(e.target.matches('input')){
-   toggle(card.dataset.node);
-   list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
-  }else recipeBook.open('tech:'+card.dataset.node);
+  active=card.dataset.node;
+  // Only an explicit uncheck should remove dependent research.
+  if(e.target.matches('input')||!db.research.ids.includes(active))toggle(active);
+  else paint();
+  list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
  };
  box.locateTechnology=id=>{
   hideTip();

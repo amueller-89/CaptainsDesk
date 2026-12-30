@@ -612,8 +612,6 @@ input[type=number].field{width:100%;border:1px solid #d6dcda;padding:10px 12px}
 .techRow:has(input:checked){color:#145c40;background:#e6f4ec}
 .techRow.active:has(input:checked){box-shadow:inset 3px 0 var(--orange)}
 .techRow button{flex:1;justify-content:space-between;text-align:left;background:none;padding:10px 9px 10px 0;font-weight:500;min-width:0}
-.techRow .locateTech{flex:none;padding:9px}
-.techRow .locateTech:hover{background:#dce7e1}
 .techRow button .hint{display:block;color:#596967}
 .techRow button .ico{color:#859291}
 .techMain{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
@@ -2540,7 +2538,7 @@ function researchDialog(focusId){
   researchIds.map(id=>{
    const n=research[id];
    return '<div class="techNode" data-node="'+id+'" style="left:'+x(n)+'px;top:'+y(n)+'px;width:'+w+'px;height:'+h+'px" data-tip>'+
-    '<button aria-haspopup="dialog" data-book="tech:'+id+'">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
+    '<button aria-description="Click to research. Right-click for Recipe book.">'+(n.icon?pic(n.icon,25):ico('flask',19))+'<span>'+esc(n.name)+'</span></button>'+
     '<input type="checkbox" aria-label="Select '+esc(n.name)+'"'+(n.start?' disabled':'')+'></div>';
   }).join('');
  const cards=[...map.querySelectorAll('.techNode')],paths=[...map.querySelectorAll('path[data-to]')];
@@ -2611,7 +2609,7 @@ function researchDialog(focusId){
   list.innerHTML=matches.map(({id,detail})=>{
    const n=research[id];
    return '<div class="techRow" data-tip data-node="'+id+'"><input type="checkbox" aria-label="'+esc(n.name)+'"'+(n.start?' disabled':'')+'>'+
-    '<button data-book="tech:'+id+'" aria-haspopup="dialog"><span>'+esc(n.name)+(detail?'<span class="hint"'+bookDetail(detail)+'>'+esc(detail)+'</span>':'')+'</span></button><button class="locateTech" aria-label="Locate '+esc(n.name)+' in tree">'+ico('right',15)+'</button></div>';
+    '<button aria-controls="treeScroll" aria-description="Center in tree. Right-click for Recipe book."><span>'+esc(n.name)+(detail?'<span class="hint">'+esc(detail)+'</span>':'')+'</span>'+ico('right',15)+'</button></div>';
   }).join('')||'<div class="empty">No matches</div>';
   list.scrollTop=0;
   highlight=search.value.trim()&&matches.length?matches[0].id:null;
@@ -2624,7 +2622,7 @@ function researchDialog(focusId){
   // Do not replace touch targets between pointerdown and click.
   box.querySelectorAll('.techRow.active,.techNode.active,.near').forEach(el=>el.classList.remove('active','near'));
  }
- box.addEventListener('pointerdown',clearHighlight,true);
+ box.addEventListener('pointerdown',e=>{if(e.button===0)clearHighlight()},true);
  box.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Enter')clearHighlight()});
  refreshResearch=paint;
  function save(next){saveResearch(next);paint()}
@@ -2644,18 +2642,17 @@ function researchDialog(focusId){
  };
  list.onclick=e=>{
   const row=e.target.closest('[data-node]');if(!row)return;
-  const link=e.target.closest('[data-book]');
-  if(link){recipeBook.open(link.dataset.book);return}
-  active=row.dataset.node;
-  if(e.target.matches('input'))toggle(active);else{highlight=active;paint()}
-  center(active,!!highlight);
+  active=highlight=row.dataset.node;
+  if(e.target.matches('input'))toggle(active);else paint();
+  center(active,true);
  };
  map.onclick=e=>{
   const card=e.target.closest('.techNode');if(!card)return;
-  if(e.target.matches('input')){
-   toggle(card.dataset.node);
-   list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
-  }else recipeBook.open('tech:'+card.dataset.node);
+  active=card.dataset.node;
+  // Only an explicit uncheck should remove dependent research.
+  if(e.target.matches('input')||!db.research.ids.includes(active))toggle(active);
+  else paint();
+  list.querySelector('[data-node="'+active+'"]')?.scrollIntoView({block:'nearest'});
  };
  box.locateTechnology=id=>{
   hideTip();
@@ -5871,14 +5868,6 @@ function bookMatches(index,query,filter){
  return index.filter(a=>(filter==='all'||filter===a.kind)&&
   (a.kind==='item'&&a.id===alias||words.every(w=>a.terms.includes(w)))).sort((a,b)=>rank(a)-rank(b));
 }
-function bookDetail(name){
- const entry=bookNames.get(name);
- return entry?' data-book="'+entry+'"':'';
-}
-const bookNames=new Map([
- ...Object.values(recipes).map(r=>[r.name,'recipe:'+r.id]),
- ...Object.entries(products).map(([id,name])=>[name,'item:'+id])
-]);
 function bookHeading(icon,kind,name,control=''){
  return '<div class="bookHeading">'+icon+'<div><div class="eyebrow">'+kind+'</div><div class="bookTitleRow"><h2>'+esc(name)+'</h2>'+control+'</div></div></div>';
 }
@@ -6099,15 +6088,16 @@ const recipeBook=(()=>{
  return {open};
 })();
 function bookTarget(target){
- const el=target.closest('.unlocks button[data-book],.techNode button[data-book]')||target.closest('[data-book],[data-material],[data-recipe],[data-count-target]');
+ const el=target.closest('.unlocks button[data-book],[data-node]')||target.closest('[data-book],[data-material],[data-recipe],[data-count-target]');
  if(!el)return;
+ if(el.dataset.node)return 'tech:'+el.dataset.node;
  // Look up the current choice because a sign change can switch the recipe.
  if(el.dataset.countTarget!==undefined)return 'recipe:'+el.closest('.target').querySelector('.choose').dataset.recipe;
  const {book,material,recipe}=el.dataset;
  return book||(material?'item:'+material:'recipe:'+recipe);
 }
 document.addEventListener('contextmenu',e=>{
- if(e.defaultPrevented||e.target.closest('input:not([data-amount]),textarea,#board'))return;
+ if(e.defaultPrevented||e.target.closest('input:not([data-amount],[data-node] input),textarea,#board'))return;
  const ref=bookTarget(e.target);
  if(ref){e.preventDefault();recipeBook.open(ref)}
 });

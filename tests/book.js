@@ -77,6 +77,10 @@ Function('assert',code+`
  assert.equal(bookTarget({closest:()=>({dataset:{material:'water'}})}),'item:water');
  assert.equal(bookTarget({closest:()=>({dataset:{recipe:'wsteel'}})}),'recipe:wsteel');
  assert.equal(bookTarget({closest:()=>({dataset:{book:'recipe:wsteel:1'}})}),'recipe:wsteel:1');
+ // The enclosing unlock or technology wins over a nested product icon.
+ const nested=(selector,dataset)=>({closest:q=>({dataset:q.includes(selector)?dataset:{material:'water'}})});
+ assert.equal(bookTarget(nested('.unlocks button',{book:'recipe:wsteel:1'})),'recipe:wsteel:1');
+ assert.equal(bookTarget(nested('[data-node]',{node:'ResearchSteelSmelting'})),'tech:ResearchSteelSmelting');
  assert.equal(bookTarget({closest:()=>null}),undefined);
  const countChoice={dataset:{recipe:'wsteel'}};
  const countField={dataset:{countTarget:''},closest:()=>({querySelector:()=>countChoice})};
