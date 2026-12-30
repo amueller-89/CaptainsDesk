@@ -74,3 +74,43 @@ for(const platform of ['Win32','MacIntel']){
  }
 }
 console.log('Mac pan and pinch, PC wheel zoom, box selection, right-drag and machine presses passed.');
+
+// Tab uses the header actions, preserving the sheet position. Keyboard users
+// can continue tabbing from an editor through adjacent buttons.
+{
+ const els={},$=id=>els[id]??={click(){this.onclick()}};
+ const window={scrollY:640,scrollTo(x,y){this.scrollY=y}};
+ const handlers={},document={addEventListener:(type,fn)=>handlers[type]=fn};
+ const layer={hidden:true,querySelectorAll:()=>[{},{}]};
+ const boardUI={busy:()=>false};
+ const section=(a,b)=>program.slice(program.indexOf(a),program.indexOf(b,program.indexOf(a)));
+ const setup=section('let keyboardFocus;', "window.addEventListener('blur'")+
+  section('let productionScroll='," $('pointerMode').onclick")+
+  section("document.addEventListener('keydown',e=>{\n if(dragRow)", "window.addEventListener('resize'");
+ Function('$','window','document','layer','boardUI',`
+  let dragRow,searchHandler;
+  const show=on=>$('layout').hidden=!on,traceAt=()=>{},previewSelector='';
+  ${setup}
+ `)($,window,document,layer,boardUI);
+ const element=tag=>({matches:q=>q===':focus-visible'||q.split(',').includes(tag),closest:()=>null});
+ const body=element('body'),button=element('button'),floor=element('div');
+ function tab(target=body,options={}){
+  let prevented=false;
+  handlers.keydown({target,key:'Tab',preventDefault(){prevented=true},...options});
+  return prevented;
+ }
+ $('layout').hidden=true;
+ for(const key of ['shiftKey','ctrlKey','altKey','metaKey','isComposing','defaultPrevented'])assert(!tab(body,{[key]:true}));
+ assert(!tab(element('input')));
+ handlers.focusin({target:button});assert(!tab(button));
+ layer.hidden=false;assert(!tab());layer.hidden=true;
+ assert($('layout').hidden);
+ handlers.pointerdown();assert(tab(button));
+ assert.equal(window.scrollY,0);
+ assert(tab(body,{repeat:true}));
+ assert(!$('layout').hidden);
+ handlers.focusin({target:floor});assert(tab(floor));
+ assert($('layout').hidden);
+ assert.equal(window.scrollY,640);
+ console.log('Tab view switching, keyboard navigation and production scroll restoration passed.');
+}

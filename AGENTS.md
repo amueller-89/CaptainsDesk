@@ -99,7 +99,7 @@ Drag a second target to the top and check the title and plan menu icons, undo an
 
 In the recipe book, follow Steel casting’s research link for Cooled caster I and check Steel smelting at the right edge of its title row. Check that Cooled caster II remains locked, then select and clear Advanced smelting. Test Undo in Research. Verify selection in the underlying tree and after reload.
 
-Scroll Production on desktop and a narrow screen. Keep the dark header pinned above the page and below dialogs. The desktop balance panel, keyboard focus and the upper drag scroll zone must clear the actual header height. Switch to Layout from a lower recipe, check the toolbar and return to the same position in Production.
+Scroll Production on desktop and a narrow screen. Keep the dark header pinned above the page and below dialogs. The desktop balance panel, keyboard focus and the upper drag scroll zone must clear the actual header height. Switch to Layout from a lower recipe, check the toolbar and return to the same position in Production. Plain Tab uses the same view buttons. Keep normal Tab navigation in fields, dialogs and keyboard-focused controls. Check both directions after mouse interaction, key repeat and Shift+Tab.
 
 When a change needs user review before publication, include a direct link to the preview.
 

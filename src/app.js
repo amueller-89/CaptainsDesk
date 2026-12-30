@@ -530,13 +530,17 @@ document.addEventListener('pointerout',e=>{
   else hideTip();
  }
 });
+// Remember keyboard navigation before pressing Tab changes :focus-visible.
+let keyboardFocus;
+document.addEventListener('pointerdown',()=>{keyboardFocus=null},true);
 document.addEventListener('focusin',e=>{
  if(!e.target.matches(':focus-visible'))return;
+ if(e.target.matches('button,a'))keyboardFocus=e.target;
  traceAt(e.target);
  const el=e.target.closest(previewSelector)||e.target.closest('[data-node][data-tip]');
  if(el)showTip(el);
 });
-document.addEventListener('focusout',e=>{clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
+document.addEventListener('focusout',e=>{keyboardFocus=null;clearTrace();if(!$('tip')?.contains(e.relatedTarget))hideTip()});
 window.addEventListener('blur',()=>{clearTrace();hideTip()});
 window.addEventListener('scroll',e=>{if(e.target!==$('tip'))hideTip()},true);
 const layer=$('layer');
@@ -1053,6 +1057,12 @@ document.addEventListener('keydown',e=>{
  if(e.target.matches('input')){
   if(e.key==='Enter')e.target.blur();
   if(e.key==='Escape'&&edit){plan=edit.start;db.plans[db.index]=plan;if(edit.recorded)historyBack.pop();edit=null;e.target.blur();persist();render()}
+  return;
+ }
+ if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(e.defaultPrevented||e.isComposing||e.target===keyboardFocus||e.target.isContentEditable||e.target.matches('textarea,select'))return;
+  e.preventDefault();
+  if(!e.repeat&&!boardUI.busy())$($('layout').hidden?'layoutTab':'productionTab').click();
   return;
  }
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();travel(!e.shiftKey)}
