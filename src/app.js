@@ -19,6 +19,13 @@ function validate(input,refit=false){
   if(!own(recipes,id)||!recipes[id].tiers.includes(t))throw Error('Unknown machine tier');
   p.tiers[id]=t;
  }
+ if(input.boosts!==undefined){
+  if(!input.boosts||typeof input.boosts!=='object'||Array.isArray(input.boosts))throw Error('Invalid boosts');
+  for(const [id,on] of Object.entries(input.boosts)){
+   if(!own(recipes,id)||on!==true||!boostCost(p,id))throw Error('Invalid machine boost');
+   (p.boosts??={})[id]=true;
+  }
+ }
  for(const [id,q] of Object.entries(input.fixed||{})){
   if(!own(recipes,id)||!Number.isFinite(q)||q<0||q>1e9)throw Error('Invalid machine count');
   p.fixed[id]=q;
@@ -245,6 +252,11 @@ function parts(id,source){
   part(p,v*process,source,!source&&r.variable?.includes(p)&&estimateNote(r,result.rows))).join('');
  return '<div class="stack '+(source?'inputs':'outputs')+'">'+(items||'<span class="unit">'+(source?'Extraction':'Disposal')+'</span>')+'</div>';
 }
+function boostButton(id){
+ const cost=boostCost(plan,id),on=!!plan.boosts?.[id];
+ const hint=cost?'Boost · 2× speed · No power · '+fmt(cost)+' Unity per machine / month':'Boost unavailable';
+ return '<button class="boost"'+act('boost',id)+tip(hint)+' aria-label="Boost '+esc(recipes[id].name)+'" aria-pressed="'+on+'"'+(cost?'':' disabled')+'>'+ico('boost',17)+'</button>';
+}
 function processRow(id){
  const r=recipes[id],count=result.count[id],installed=Math.ceil(count-EPS),locked=result.locked[id]||own(plan.fixed,id);
  const usage=installed?Math.round(100*count/installed+EPS)+'%':'Idle';
@@ -259,7 +271,7 @@ function processRow(id){
   '<button class="reorder"'+building+' aria-label="Reorder '+esc(r.name)+'" aria-keyshortcuts="ArrowUp ArrowDown"'+tip('Drag to reorder · ↑ / ↓')+'>'+plant(id,40)+'</button>';
  return '<div class="gridrow" data-recipe="'+id+'"><div class="entry">'+handle+'<div>'+
  chooseButton('recipe',id,r.name)+
- machine+'</div></div>'+
+ '<div class="machineLine">'+machine+boostButton(id)+'</div></div></div>'+
  '<div class="count"><button'+act('fix',id)+' class="'+(locked?'locked':'')+'" aria-label="Set machine count for '+r.name+' · '+(locked?'Fixed':'Automatic')+' · '+installed+' built · '+usage+' average load">'+esc(fmt(count))+(locked?ico('lock',13):'')+'</button>'+
  '<span class="util">'+(installed&&count<installed-EPS?installed+' at '+usage:locked?'Fixed':installed?'100%':'Idle')+'</span></div>'+
  parts(id,true)+'<span class="arrow">'+ico('next',16)+'</span>'+parts(id,false)+
@@ -308,6 +320,8 @@ function calculate(){
  $('buildCount').textContent=installed;
  $('powerTotal').textContent=result.kw>=1000?fmt(result.kw/1000)+' MW':fmt(result.kw)+' kW';
  $('workerTotal').textContent=fmt(result.workers);
+ $('unityUsage').hidden=!result.unity;
+ $('unityTotal').textContent=fmt(result.unity)+'/mo';
  $('buildLabel').textContent=installed===1?'machine':'machines';
  $('summary').innerHTML=group(result.imports,true)+group(result.outputs,false);
 }
@@ -872,6 +886,7 @@ function replaceMachine(key){
  change(next=>{
   for(const {side,p} of result.links[id])next[side][p]=rid;
   if(own(next.fixed,id))next.fixed[rid]=next.fixed[id];
+  if(next.boosts?.[id])next.boosts[rid]=true;
   if(recipes[rid].tiers.length>1)next.tiers[rid]=Number(t);
   if(next.recipeOrder)next.recipeOrder=next.recipeOrder.map(k=>k===id?rid:k);
   if(next.layout)replacePositions(next.layout,id,rid);
@@ -893,7 +908,7 @@ function fix(id,button){
 function sourceList(){
  const rows=recipeRows(plan,result.rows).map(id=>{
   const r=recipes[id],v=r.variants[tierFor(plan,id)];
-  return '<div class="sourceRow" data-book="recipe:'+id+'"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+fmt(v.kw)+' kW · '+machines[v.machine].workers+' workers</small></div>';
+  return '<div class="sourceRow" data-book="recipe:'+id+'"><span>'+r.name+'<br><small>'+r.proto+'</small></span><small>'+(plan.boosts?.[id]?fmt(boostCost(plan,id))+' Unity / month':fmt(v.kw)+' kW')+' · '+machines[v.machine].workers+' workers</small></div>';
  }).join('');
  openBox('Recipe data','<div class="block"><p>Captain of Industry '+game.version+' · build '+game.build+' · '+game.difficulty+' difficulty</p>'+
   '<p>'+Object.keys(recipes).length+' recipes and '+Object.keys(machines).length+' machines from the game’s wiki export. Game data and icons © MaFi Games.</p>'+
@@ -928,10 +943,11 @@ function download(csv){
  if(csv){
   const grid=[['Material','Made / 60 s','Used / 60 s','Target / 60 s','Imported / 60 s','Net output / 60 s','Shortfall','Unprocessed surplus or unmet consumption','Overconsumption']];
   for(const [k,b] of Object.entries(result.balance))grid.push([products[k]+(b.estimate?' (estimated)':''),...[b.made,b.used,b.need,b.shortage?0:b.input,Math.max(0,b.made-b.used),b.shortage,b.left,b.over].map(plain)]);
-  grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines to build']);
+  grid.push([],['Recipe','Machine','Tier','Full-load equivalents','Machines','Boost','Unity / month']);
   for(const id of recipeRows(plan,result.rows)){
    const r=recipes[id],t=tierFor(plan,id);
-   grid.push([r.name,buildingName(r,t),tierText(r,t),plain(result.count[id]),Math.ceil(result.count[id]-EPS)]);
+   const n=Math.ceil(result.count[id]-EPS),boost=plan.boosts?.[id];
+   grid.push([r.name,buildingName(r,t),tierText(r,t),plain(result.count[id]),n,boost?'Yes':'No',boost?n*boostCost(plan,id):0]);
   }
   data=grid.map(row=>row.join(',')).join('\r\n');
  }else data=JSON.stringify({format:fileFormat,version:game.version,plan},null,2);
@@ -957,6 +973,7 @@ async function showBlueprint(name,layout){
  try{code=await encodeBlueprint(name,items)}
  catch(err){toast('Blueprint failed. '+err.message);return}
  openBox('Buildings only','<div class="block"><p>'+items.length+' building'+(items.length===1?'':'s')+' · '+w+' × '+h+' tiles</p>'+
+  (items.some(a=>plan.boosts?.[a.id])?'<p>Enable boosts in game after importing.</p>':'')+
   '<textarea id="blueprintString" class="field" rows="4" aria-label="Blueprint string" readonly spellcheck="false"></textarea>'+
   '<p>In game, press F4 and choose <b>Import from string</b>.</p></div>'+
   '<div class="dialogActions"><button class="neutral" id="saveBlueprint">Save .txt</button>'+
@@ -988,6 +1005,11 @@ function action(a,k,button){
  case 'recipe':return recipePicker(k,button);
  case 'default':return tierPicker('',button);
  case 'machine':return tierPicker(k,button);
+ case 'boost':return change(next=>{
+  if(!boostCost(next,k))return;
+  if(next.boosts?.[k])delete next.boosts[k];
+  else (next.boosts??={})[k]=true;
+ });
  case 'fix':return fix(k,button);
  }
  dismiss(false);

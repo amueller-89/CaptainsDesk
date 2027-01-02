@@ -86,7 +86,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .labels>span:nth-child(2){text-align:center}
 .entry{gap:9px;min-width:0}
 .entry>div{min-width:0}
-.machine{font-size:13px;font-weight:400;color:#647074;padding:3px;gap:5px;text-align:left;justify-content:flex-start;max-width:100%}
+.machineLine{display:flex;align-items:center;gap:3px}
+.boost{flex:none;width:25px;height:24px;color:#818b90;border-radius:6px}
+.boost:enabled:is(:hover,:focus-visible){color:#70429d;background:#f1eafa}
+.boost[aria-pressed=true]:enabled{color:white;background:#8054ad}
+.boost[aria-pressed=true]:hover{background:#694095}
+.machine{min-width:0;font-size:13px;font-weight:400;color:#647074;padding:3px;gap:5px;text-align:left;justify-content:flex-start;max-width:100%}
 .machine b{color:#55646b;background:#eef1f1;font-size:12px;line-height:16px;padding:1px 5px;border-radius:4px;white-space:nowrap}
 .machine.override b{background:#fff0df;color:#a84914}
 .count{display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -101,10 +106,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .part.linked{background:#eff6f2;border-color:#dbeae0}
 .part.linked .ico{color:var(--green)}
 .arrow{color:#9ba6a5}
-.total{padding:15px 21px;gap:12px;font-size:14px;color:#626e71;background:#fbfcfb}
+.total{flex-wrap:wrap;padding:15px 21px;gap:12px;font-size:14px;color:#626e71;background:#fbfcfb}
 .total>span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .total b{color:var(--ink)}
 .total .ico{color:#576568}
+#unityUsage .ico{color:#8054ad}
 .unit{font-size:13px;color:var(--muted);white-space:nowrap}
 .subhead{padding:16px 20px 8px}
 .subhead h2{gap:8px;font-size:15px;font-weight:700;letter-spacing:-.2px}

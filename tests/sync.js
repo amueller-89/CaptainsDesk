@@ -48,7 +48,7 @@ const wait=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  const mac=device(),pc=device();
  let a=mac.start(),b=pc.start();
- a.switchPlan(1);a.change(p=>p.name='My steel');a.marker();
+ a.switchPlan(1);a.change(p=>{p.name='My steel';p.boosts={wsteel:true}});a.marker();
  a.checkpoint(2);a.view(true,false);
  await a.action('create');
  assert.equal(mac.status.textContent,'Saved to file');
@@ -61,7 +61,7 @@ const wait=()=>new Promise(resolve=>setImmediate(resolve));
  const original=structuredClone(b.state());
  await b.action('open');
  assert.deepEqual(a.state(),b.state());assert.equal(b.db.backups.length,1);
- assert.equal(b.plan().name,'My steel');
+ assert.equal(b.plan().name,'My steel');assert.deepEqual(b.plan().boosts,{wsteel:true});
  assert.equal(b.db.layoutView,true);assert.equal(b.db.flowlines,false);
  a.add('Couch');a.checkpoint(3);a.view(false,true);await mac.tick();
  assert.equal(writes,2);

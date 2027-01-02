@@ -190,7 +190,7 @@ const boardUI=(()=>{
     (estimate?'<div class="tipSub">≈ '+esc(estimate)+'</div>':'')+
     '<div class="tipSub">Select to copy · Drag to move</div>';
   }
-  return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
+  return '<div class="tipTitle">'+recipes[u.a.id].name+'</div><div class="tipSub">'+endpoint(key)+(plan.boosts?.[a.id]?' · Boosted':'')+' · '+Math.round(100*u.load+EPS)+'% load</div>'+
    '<div class="tipUnit">Per 60 s</div>'+rateRows(r,false,u.i)+rateRows(r,true,u.o)+(r.variable?'<div class="tipSub">≈ '+estimateNote(r,result.rows)+'</div>':'');
  }
  function transferTip(link,part){

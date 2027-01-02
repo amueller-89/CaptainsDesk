@@ -21,6 +21,32 @@ Function('assert',code+`
   assert(!result.rows.includes(id));assert(result.rows.includes(rid));
   assert.deepEqual(validate(clone(plan)),plan);
  }
+ // A rate pins output. A count pins machines and changes the upstream demand.
+ const boostPlan={...blank('Boost',3),sources:{cp3:'wcp3'},targets:[{p:'cp3',mode:'rate',value:15}]};
+ start(boostPlan);
+ eq(result.count.wcp3,2.5);eq(result.kw,450);
+ action('boost','wcp3');
+ assert(processRow('wcp3').includes('aria-pressed="true"'));
+ eq(result.count.wcp3,1.25);eq(result.installed,2);eq(result.workers,16);
+ eq(result.kw,0);eq(result.unity,.5);eq(result.balance.steel.input,15);
+ assert.deepEqual(validate(clone(plan)),plan);
+ action('undo');assert.deepEqual(plan,boostPlan);eq(result.unity,0);
+ action('redo');eq(result.unity,.5);
+ action('boost','wcp3');assert.deepEqual(plan,boostPlan);
+ start({...boostPlan,targets:[{p:'cp3',mode:'count',value:1}],sources:{...boostPlan.sources,steel:'wsteel'}});
+ const steel=result.count.wsteel;
+ action('boost','wcp3');
+ eq(result.count.wcp3,1);eq(result.count.wsteel,2*steel);eq(result.balance.cp3.made,12);
+ action('boost','wsteel');eq(result.count.wsteel,steel);eq(result.unity,.5);
+ action('disconnect','wcp3');assert(!plan.boosts);
+ start({...blank(),targets:[{p:'water',mode:'rate',value:-48}],sinks:{water:'wsteam'}});
+ action('boost','wsteam');eq(result.count.wsteam,.5);eq(result.balance.water.used,48);
+ swap('wsteam','wsteame',1);assert(!plan.boosts);
+ assert(processRow('wsteame').includes('Boost unavailable'));
+ action('boost','wsteame');assert(!plan.boosts);
+ assert.throws(()=>validate({...plan,boosts:{wsteame:true}}));
+ assert.throws(()=>validate({...boostPlan,boosts:{wcp3:1}}));
+ assert.throws(()=>validate({...boostPlan,boosts:{bogus:true}}));
  // Verify every catalog family and tier with a rate target.
  assert.equal(new Set(machineFamilies.flat()).size,machineFamilies.flat().length);
  for(const family of machineFamilies)for(const id of family){

@@ -14,7 +14,11 @@ for idx,case in enumerate(json.load(open(sys.argv[1]))):
            [0]*n+[1]*k+[0]*k,[1]*n+[0]*(2*k)]
     for j,c in enumerate(costs):
         v=linprog(c,A_eq=A,b_eq=b,bounds=bounds,method='highs')
-        assert v.success,(idx,v.message)
+        # The previous solution is feasible for this pass by construction.
+        # HiGHS presolve can misclassify tightly pinned earlier objectives.
+        if v.status == 2:
+            v=linprog(c,A_eq=A,b_eq=b,bounds=bounds,method='highs',options={'presolve':False})
+        assert v.success,(idx,j,v.message)
         assert abs(v.fun-case['cost'][j])<1e-5,(idx,j,v.fun,case['cost'][j])
         A=np.vstack([A,c])
         b=np.append(b,v.fun)

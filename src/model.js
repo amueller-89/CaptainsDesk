@@ -9,7 +9,11 @@ function tierFor(plan,id){
  return plan.tiers[id]??allowed.reduce((a,b)=>Math.abs(a-plan.tier)<=Math.abs(b-plan.tier)?a:b);
 }
 function multiplier(id,t){return recipes[id].variants[t].scale}
-function factor(plan,id){return multiplier(id,tierFor(plan,id))}
+function boostCost(plan,id){return machines[machineId(plan,id)].boostUnity||0}
+function factor(plan,id){
+ const speed=plan.boosts?.[id]&&boostCost(plan,id)?2:1;
+ return multiplier(id,tierFor(plan,id))*speed;
+}
 // A zero rate or a machine count needs an explicit direction. Otherwise the sign decides.
 function consuming(t){return t.mode==='rate'&&t.value!==0?t.value<0:t.consume===true}
 function targetSide(t){return consuming(t)?'sinks':'sources'}
@@ -61,6 +65,10 @@ function prune(plan){
  }
  for(const side of ['sources','sinks'])for(const [p,id] of Object.entries(plan[side])){
   if(!links[id]?.some(l=>l.p===p&&l.side===side))delete plan[side][p];
+ }
+ if(plan.boosts){
+  for(const id in plan.boosts)if(!rows.includes(id)||!boostCost(plan,id))delete plan.boosts[id];
+  if(!Object.keys(plan.boosts).length)delete plan.boosts;
  }
  for(const side of ['fixed','tiers'])for(const id in plan[side])if(!rows.includes(id))delete plan[side][id];
 }
@@ -183,13 +191,15 @@ function solve(plan){
  const x=n?simplex(A,b,basis,cost):[];
  scales.forEach((scale,j)=>x[j]/=scale);
  const count={},balance={},imports=[],outputs=[],issues=[];
- let equivalents=0,installed=0,kw=0,workers=0;
+ let equivalents=0,installed=0,kw=0,workers=0,unity=0;
  for(const id of rows){
   const v=own(fixed,id)?fixed[id]:x[free.indexOf(id)];
   count[id]=v<EPS?0:v;
   const n=Math.ceil(count[id]-EPS),variant=recipes[id].variants[tierFor(plan,id)];
   equivalents+=count[id];installed+=n;
-  kw+=n*variant.kw;workers+=n*machines[variant.machine].workers;
+  const cost=plan.boosts?.[id]?boostCost(plan,id):0;
+  if(cost)unity+=n*cost;else kw+=n*variant.kw;
+  workers+=n*machines[variant.machine].workers;
  }
  for(const p of goods){
   let made=0,used=0,estimate;
@@ -211,5 +221,5 @@ function solve(plan){
   if((own(target,p)&&!consume)||excess)outputs.push(p);
   if(shortage||left||over)issues.push(p);
  }
- return {rows,yields,count,locked,links,target,machines:equivalents,installed,kw,workers,balance,imports,outputs,issues};
+ return {rows,yields,count,locked,links,target,machines:equivalents,installed,kw,workers,unity,balance,imports,outputs,issues};
 }

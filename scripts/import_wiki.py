@@ -258,6 +258,14 @@ def convert(z):
             recipes[rid]['variable'] = variable
     assert not pairs
     recycling_recipes(recipes, machines, buildings, keys, icon)
+    for key, machine in machines.items():
+        b = buildings[key]
+        cost = b.get('boostUnity')
+        if b.get('machineRecipes'):
+            assert b['cannotBeBoosted'] == (cost is None), key
+        if cost:
+            assert cost['product'] == 'Product_Virtual_Upoints' and cost['perMonth'] > 0
+            machine['boostUnity'] = cost['perMonth']
     scrap_content(recipes, materials, keys)
     tree = research_tree(z, read('researchNode'), processes, buildings, recipes, machines, keys)
     research_buildings = {k: buildings[k]['name'] for node in tree.values() for k in node.get('buildings', [])}

@@ -8,6 +8,7 @@ assert(!defs.includes('undefined'));
 const wiki=Object.values(recipes);
 assert.equal(Object.keys(products).length,225);
 assert.equal(Object.keys(machines).length,96);
+assert.equal(Object.values(machines).filter(m=>m.boostUnity===.25).length,72);
 assert.equal(wiki.length,360);
 assert.equal(new Set(wiki.map(r=>r.proto)).size,360);
 for(const key of [...Object.keys(products).map(p=>'mat-'+p),...Object.keys(machines).map(m=>'plant-'+m)]){

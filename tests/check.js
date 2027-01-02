@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs');
-const {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}=Function(
+const {boostCost,recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}=Function(
  ['model','catalog','wiki','placement'].map(f=>fs.readFileSync(__dirname+'/../src/'+f+'.js','utf8')).join('\n')+
- ';return {recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
+ ';return {boostCost,recipes,makers,users,products,blank,solve,dieselPlan,wastePlan,wikiStarter,tierFor,factor,network,prune,competingSupplies,layoutFor,layoutLimit,intersects}')();
 const eq=(a,b)=>assert(Math.abs(a-b)<1e-6,a+' ≠ '+b);
 // A disposal route can return useful inputs. Remelt the actual byproduct
 // and supply the balance from glass mix, even when cullet is cheaper.
@@ -54,10 +54,11 @@ for(const [id,rec] of Object.entries(recipes))for(const p of Object.keys(rec.o))
  const val=solve(q);eq(val.balance[p].made,17);assert(!val.issues.length)
 }
 console.log('All single-source recipes and expected balances passed.');
+let cases=[];
+function checkNetworks(boosted){
 let seed=312;
 const rand=()=>((seed=seed*16807%2147483647)/2147483647);
 const pick=a=>a[Math.floor(rand()*a.length)];
-let cases=[];
 for(let n=0;n<480;n++){
  const t=blank();
  for(const p of Object.keys(products)){
@@ -71,6 +72,7 @@ for(let n=0;n<480;n++){
  t.tier=pick([1,2,3,4,5]);prune(t);
  const {rows}=network(t);
  for(const id of rows)if(rand()<.09)t.fixed[id]=Math.floor(rand()*4);
+ if(boosted)for(const [i,id] of rows.entries())if(i%3===0&&boostCost(t,id))(t.boosts??={})[id]=true;
  const res=solve(t);
  if(res.installed<=layoutLimit){
   const items=layoutFor(t,res);
@@ -108,5 +110,9 @@ for(let n=0;n<480;n++){
    total((b,p)=>(avoidable(p)?b.excess:0)+(handlerImport(p)?b.input:0)),
    total(b=>b.consume?b.over:b.input),res.machines]});
 }
+}
+// Replay the same networks with eligible machines boosted.
+checkNetworks(false);
+checkNetworks(true);
 if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(cases));
 console.log(cases.length,'randomized networks balanced');
